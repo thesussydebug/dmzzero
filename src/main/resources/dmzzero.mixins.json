@@ -39,6 +39,7 @@
     "OverhaulZenkaiMixin",
     "PunchMachineHurtMixin",
     "PunchMachineMixin",
+    "SagaCopyHurtMixin",
     "SaiyanZenkaiMixin",
     "StatsDataHtcTpMixin",
     "StatsDataKiOverchargeMixin",

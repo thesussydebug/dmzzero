@@ -393,7 +393,8 @@ public final class Training {
         p.putString(QuestService.QUEST_KEY_TAG, QUEST_KEY);
         p.putString(QuestService.QUEST_OWNER_TAG, player.getStringUUID());
         // one dmz quest team for every copy: dmz's fighters ignore a teammate's blows before any forge event, so a
-        // lethal one can't set off a transformation either
+        // lethal one can't set off a transformation either. that only holds while the hitter is alive: a blast whose
+        // copy is gone names no one, and SagaCopyHurtMixin stops it instead
         p.putString(QuestService.QUEST_TEAM_TAG, QUEST_KEY);
         if (difficulty != Difficulty.NORMAL) p.putString("dmz_difficulty", difficulty.name());
         p.putDouble("dmz_quest_hp", Math.max(1.0, o.health()));
