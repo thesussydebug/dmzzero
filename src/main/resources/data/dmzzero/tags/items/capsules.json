@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "dragonminez:red_capsule",
+    "dragonminez:purple_capsule",
+    "dragonminez:yellow_capsule",
+    "dragonminez:green_capsule",
+    "dragonminez:orange_capsule",
+    "dragonminez:blue_capsule",
+    "dragonminez:gete_red_capsule",
+    "dragonminez:gete_purple_capsule",
+    "dragonminez:gete_yellow_capsule",
+    "dragonminez:gete_green_capsule",
+    "dragonminez:gete_orange_capsule",
+    "dragonminez:gete_blue_capsule",
+    "dragonminez:mastery_capsule",
+    "dragonminez:empty_capsule"
+  ]
+}

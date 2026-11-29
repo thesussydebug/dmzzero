@@ -1,6 +1,10 @@
 package com.dmzzero.client;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.music.FightTrack;
+import com.dmzzero.settings.ConfigFiles;
+import com.dmzzero.settings.ServerSettings;
+import com.dmzzero.settings.SettingsEdits;
 import com.dmzzero.settings.SettingsText;
 import com.dmzzero.settings.SettingsTree;
 import com.dragonminez.client.util.PanelSkin;
@@ -21,7 +25,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraftforge.client.ConfigScreenHandler;
-import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.ModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 
@@ -67,7 +70,8 @@ public final class SettingsScreen extends Screen {
 
     private final Screen parent;
     private boolean world;
-    private boolean clientChanged, worldChanged;
+    private final SettingsEdits mineEdits = SettingsEdits.of(ZeroConfig.CLIENT_SPEC, ConfigFiles.CLIENT);
+    private final SettingsEdits worldEdits = SettingsEdits.of(ZeroConfig.SERVER_SPEC, ConfigFiles.SERVER);
     private String query = "";
     private EditBox search;
     private EditBox typing;
@@ -113,6 +117,8 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         open = this;
+        // resizing the window runs this again with a number still being typed
+        stopTyping(true);
         if (!worldEditable(minecraft)) world = false;
         int total = Math.min(width - 16, 460);
         valW = Mth.clamp(Math.round(total * 0.36f), 104, 160);
@@ -138,8 +144,6 @@ public final class SettingsScreen extends Screen {
             rebuild();
         });
         addRenderableWidget(search);
-        typing = null;
-        typingItem = null;
         rebuild();
     }
 
@@ -207,11 +211,24 @@ public final class SettingsScreen extends Screen {
         return i.type() == Integer.class || i.type() == Long.class || i.type() == Double.class;
     }
 
-    private static boolean changed(SettingsTree.Item i) {
-        return !Objects.equals(i.value().get(), i.value().getDefault());
+    // one of a fixed list: the arrows go through them
+    private static boolean isChoice(SettingsTree.Item i) {
+        return i.type().isEnum();
     }
 
-    private static int changedCount(List<SettingsTree.Item> items) {
+    private SettingsEdits edits() {
+        return world ? worldEdits : mineEdits;
+    }
+
+    private Object current(SettingsTree.Item i) {
+        return edits().get(i);
+    }
+
+    private boolean changed(SettingsTree.Item i) {
+        return !Objects.equals(current(i), i.value().getDefault());
+    }
+
+    private int changedCount(List<SettingsTree.Item> items) {
         int n = 0;
         for (SettingsTree.Item i : items) if (changed(i)) n++;
         return n;
@@ -224,17 +241,15 @@ public final class SettingsScreen extends Screen {
         return side < 0 ? cmp <= 0 : cmp >= 0;
     }
 
-    @SuppressWarnings("unchecked")
     private void set(SettingsTree.Item item, Object value) {
-        ForgeConfigSpec.ConfigValue<Object> v = (ForgeConfigSpec.ConfigValue<Object>) item.value();
-        if (value == null || Objects.equals(v.get(), value)) return;
-        v.set(value);
-        if (world) worldChanged = true;
-        else clientChanged = true;
+        if (value == null || Objects.equals(current(item), value)) return;
+        edits().set(item, value);
+        if (value instanceof FightTrack track) FightMusic.preview(track);
     }
 
     private void nudge(SettingsTree.Item item, int dir) {
-        set(item, SettingsText.nudge(item.value().get(), item.type(), item.min(), item.max(), item.value().getDefault(), dir));
+        if (isChoice(item)) set(item, SettingsText.cycle(current(item), item.type().getEnumConstants(), dir));
+        else set(item, SettingsText.nudge(current(item), item.type(), item.min(), item.max(), item.value().getDefault(), dir));
     }
 
     private void click() {
@@ -349,18 +364,22 @@ public final class SettingsScreen extends Screen {
         g.fill(optLeft(), y + 1, optRight(), y + ROW - 2, hover ? HEADER_HOVER : HEADER);
         g.fill(valLeft(), y + 1, valRight(), y + ROW - 2, hover ? HEADER_HOVER : HEADER);
         // dmz's section arrow, turned down while the section is open
-        g.pose().pushPose();
-        g.pose().translate(optLeft() + 7, y + 9.5, 0);
-        if (h.open()) g.pose().mulPose(Axis.ZP.rotationDegrees(90));
-        g.pose().scale(0.6f, 0.6f, 1);
-        g.blit(BUTTONS, -4, -7, 20, 0, 8, 14);
-        g.pose().popPose();
+        arrow(g, optLeft() + 7, y, h.open() ? 90 : 0);
         g.drawString(font, fit(h.name().getString(), optRight() - optLeft() - 18), optLeft() + 14, y + 6, CYAN);
         // a closed section still says where the changed settings are
         int changed = changedCount(h.items());
         if (changed > 0) {
             g.drawCenteredString(font, fit(changedTitle(changed).getString(), valRight() - valLeft() - 8), (valLeft() + valRight()) / 2, y + 6, CHANGED);
         }
+    }
+
+    private static void arrow(GuiGraphics g, int x, int y, int degrees) {
+        g.pose().pushPose();
+        g.pose().translate(x, y + 9.5, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(degrees));
+        g.pose().scale(0.6f, 0.6f, 1);
+        g.blit(BUTTONS, -4, -7, 20, 0, 8, 14);
+        g.pose().popPose();
     }
 
     private void renderSetting(GuiGraphics g, SettingsTree.Item item, int y, boolean hover) {
@@ -371,7 +390,7 @@ public final class SettingsScreen extends Screen {
         // the edge bar marks a changed setting by shape too, not only by the orange number
         if (changed(item)) g.fill(optLeft(), y + 2, optLeft() + 2, y + ROW - 3, 0xFF000000 | CHANGED);
         g.drawString(font, fit(label(item).getString(), optRight() - optLeft() - 8), optLeft() + 5, y + 6, WHITE);
-        Object value = item.value().get();
+        Object value = current(item);
         int vy = y + 5, cx = (valLeft() + valRight()) / 2;
         if (value instanceof Boolean on) {
             g.blit(BUTTONS, cx - 10, vy, 122, on ? 0 : 10, 20, 10);
@@ -390,6 +409,10 @@ public final class SettingsScreen extends Screen {
                 String text = fit(SettingsText.show(value), valRight() - valLeft() - 34);
                 g.drawCenteredString(font, text, cx, y + 6, changed(item) ? CHANGED : WHITE);
             }
+        } else if (isChoice(item)) {
+            arrow(g, valLeft() + 8, y, 180);
+            arrow(g, valRight() - 8, y, 0);
+            g.drawCenteredString(font, fit(shown(value).getString(), valRight() - valLeft() - 32), cx, y + 6, changed(item) ? CHANGED : WHITE);
         } else {
             g.drawCenteredString(font, fit(SettingsText.show(value), valRight() - valLeft() - 8), cx, y + 6, MUTED);
         }
@@ -421,6 +444,8 @@ public final class SettingsScreen extends Screen {
             footer.add(Component.translatableWithFallback("dmzzero.settings.range", "From %s to %s",
                     SettingsText.show(i.min()), SettingsText.show(i.max())).withStyle(Style.EMPTY.withColor(MUTED)));
         }
+        // the column is narrow, so the whole name is here
+        if (isChoice(i)) footer.add(shownInFull(current(i)));
         footer.add(Component.translatableWithFallback("dmzzero.settings.default", "Default: %s", shown(i.value().getDefault()))
                 .withStyle(Style.EMPTY.withColor(MUTED)));
         if (changed(i)) footer.add(Component.translatableWithFallback("dmzzero.settings.reset", "Right-click to reset")
@@ -438,6 +463,14 @@ public final class SettingsScreen extends Screen {
         if (value instanceof Boolean b) {
             return b ? Component.translatableWithFallback("dmzzero.settings.on", "On") : Component.translatableWithFallback("dmzzero.settings.off", "Off");
         }
+        if (value instanceof FightTrack track) return Component.literal(FightTrack.title(shownInFull(track).getString()));
+        return Component.literal(SettingsText.show(value));
+    }
+
+    // dmz's own name for the disc, with its show
+    private static Component shownInFull(Object value) {
+        if (value == FightTrack.RANDOM) return Component.translatableWithFallback("dmzzero.settings.randomTrack", "Random Dragon Ball track");
+        if (value instanceof FightTrack track) return Component.literal(FightTrack.withoutLead(Component.translatable(track.discKey()).getString()));
         return Component.literal(SettingsText.show(value));
     }
 
@@ -458,7 +491,7 @@ public final class SettingsScreen extends Screen {
         typing = new EditBox(font, 0, 0, valRight() - valLeft() - 36, 10, label(item));
         typing.setBordered(false);
         typing.setMaxLength(24);
-        typing.setValue(SettingsText.show(item.value().get()));
+        typing.setValue(SettingsText.show(current(item)));
         typing.setResponder(text -> typing.setTextColor(SettingsText.parse(text, item.type(), item.min(), item.max()) == null ? BAD : WHITE));
         addRenderableWidget(typing);
         setFocused(typing);
@@ -499,8 +532,9 @@ public final class SettingsScreen extends Screen {
         click();
         if (rows.get(index) instanceof Header h) toggleSection(h);
         else if (rows.get(index) instanceof Setting s) {
-            if (s.item().value().get() instanceof Boolean b) set(s.item(), !b);
+            if (current(s.item()) instanceof Boolean b) set(s.item(), !b);
             else if (isNumber(s.item())) startTyping(s.item());
+            else if (isChoice(s.item())) nudge(s.item(), 1);
         }
     }
 
@@ -570,7 +604,7 @@ public final class SettingsScreen extends Screen {
             return true;
         }
         if (button != 0) return false;
-        Object value = item.value().get();
+        Object value = current(item);
         if (value instanceof Boolean b) {
             click();
             set(item, !b);
@@ -579,6 +613,8 @@ public final class SettingsScreen extends Screen {
             if (inside(mx, my, valLeft() + 1, y + 3, 14, 14)) hold(item, -1);
             else if (inside(mx, my, valRight() - 15, y + 3, 14, 14)) hold(item, 1);
             else if (mx >= valLeft()) startTyping(item);
+        } else if (isChoice(item) && mx >= valLeft()) {
+            hold(item, mx < (valLeft() + valRight()) / 2.0 ? -1 : 1);
         }
         return true;
     }
@@ -663,8 +699,8 @@ public final class SettingsScreen extends Screen {
 
     private void adjust(int index, int dir) {
         if (index < 0 || index >= rows.size() || !(rows.get(index) instanceof Setting s)) return;
-        if (s.item().value().get() instanceof Boolean) set(s.item(), dir > 0);
-        else if (isNumber(s.item())) nudge(s.item(), dir);
+        if (current(s.item()) instanceof Boolean) set(s.item(), dir > 0);
+        else if (isNumber(s.item()) || isChoice(s.item())) nudge(s.item(), dir);
     }
 
     // typing anywhere searches
@@ -705,13 +741,14 @@ public final class SettingsScreen extends Screen {
 
     @Override
     public void removed() {
+        FightMusic.stopPreview();
         save();
     }
 
     private void save() {
-        if (clientChanged) ZeroConfig.CLIENT_SPEC.save();
-        if (worldChanged && ZeroConfig.SERVER_SPEC.isLoaded()) ZeroConfig.SERVER_SPEC.save();
-        clientChanged = worldChanged = false;
+        mineEdits.save();
+        // forge's reload of the file doesn't come after every write, and players on an opened world need the new values
+        if (worldEdits.any() && worldEdits.save()) ServerSettings.sendToAll();
     }
 
     // for the dev autotest
@@ -730,7 +767,7 @@ public final class SettingsScreen extends Screen {
     /** Clicks the on/off toggle of the setting at this path on the open screen. */
     static boolean press(String path) {
         SettingsTree.Item i = find(path);
-        if (i == null || !(i.value().get() instanceof Boolean b)) return false;
+        if (i == null || !(open.current(i) instanceof Boolean b)) return false;
         open.set(i, !b);
         return true;
     }
@@ -746,7 +783,7 @@ public final class SettingsScreen extends Screen {
     /** One click of the setting's - (dir -1) or + (dir 1) button. */
     static boolean nudgeSetting(String path, int dir) {
         SettingsTree.Item i = find(path);
-        if (i == null || !isNumber(i)) return false;
+        if (i == null || !isNumber(i) && !isChoice(i)) return false;
         open.nudge(i, dir);
         return true;
     }
@@ -812,7 +849,7 @@ public final class SettingsScreen extends Screen {
     /** How many changed settings a listed section's header counts, or -1 when the section isn't listed. */
     static int changedIn(String section) {
         int i = indexOf(section);
-        return i >= 0 && open.rows.get(i) instanceof Header h ? changedCount(h.items()) : -1;
+        return i >= 0 && open.rows.get(i) instanceof Header h ? open.changedCount(h.items()) : -1;
     }
 
     static boolean sectionOpen(String section) {

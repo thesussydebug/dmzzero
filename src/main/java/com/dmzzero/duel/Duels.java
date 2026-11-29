@@ -3,6 +3,8 @@ package com.dmzzero.duel;
 import com.dmzzero.DMZZero;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.network.FightMusicS2C;
+import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.Battles;
 import com.dmzzero.rival.Rivals;
 import com.dragonminez.server.world.tournament.Tournament;
@@ -78,6 +80,8 @@ public final class Duels {
         final boolean bFist;
         // a duel between party members lifts their party's friendly fire until it ends
         UUID party;
+        // the tick the duel last ran
+        long now;
 
         Arena(DuelMath.Duel duel, ServerLevel level, Vec3 center, double radius, ServerPlayer a, ServerPlayer b, boolean aFist, boolean bFist) {
             this.duel = duel;
@@ -202,7 +206,10 @@ public final class Duels {
         Arena arena = new Arena(new DuelMath.Duel(a.getUUID(), b.getUUID(), now, ZeroConfig.SERVER.duelMinutes.get() * 1200,
                         ZeroConfig.SERVER.ringOutSeconds.get() * 20),
                 level, center, ZeroConfig.SERVER.duelRadius.get(), a, b, aFist, bFist);
+        arena.now = now;
         ARENAS.add(arena);
+        CHALLENGES.withdraw(a.getUUID());
+        CHALLENGES.withdraw(b.getUUID());
         prepare(a, da);
         prepare(b, db);
         if (PartyManager.areInSameParty(a, b)) {
@@ -271,6 +278,7 @@ public final class Duels {
 
     private static DuelMath.Outcome tick(MinecraftServer server, Arena arena, long now) {
         DuelMath.Duel d = arena.duel;
+        arena.now = now;
         long age = now - d.start;
         int say = d.announce(now);
         if (say > 0) {
@@ -284,6 +292,7 @@ public final class Duels {
             for (ServerPlayer p : List.of(arena.a, arena.b)) {
                 Titles.show(p, fight, Component.empty(), 0, 20, 10);
                 p.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 1.0f, 0.7f);
+                ZeroNetwork.send(p, new FightMusicS2C(true));
             }
         }
         if (age % 20 == 0) ring(arena);
@@ -348,6 +357,10 @@ public final class Duels {
             Titles.show(arena.a, title, sub, 5, 50, 15);
             Titles.show(arena.b, title, sub, 5, 50, 15);
             news = Component.translatableWithFallback("message.dmzzero.duel.news_draw", "%s and %s fought to a draw.", an, bn);
+            if (o.reason() == DuelMath.Reason.KNOCKDOWN) {
+                GET_UP.put(arena.a.getUUID(), now + GET_UP_DELAY);
+                GET_UP.put(arena.b.getUUID(), now + GET_UP_DELAY);
+            }
         } else {
             ServerPlayer winner = arena.of(o.winner()), loser = arena.of(o.loser());
             record(winner, DuelMath.Result.WIN);
@@ -393,6 +406,7 @@ public final class Duels {
     private static void release(Arena arena) {
         restore(arena.a, arena.aFist);
         restore(arena.b, arena.bFist);
+        for (ServerPlayer p : List.of(arena.a, arena.b)) ZeroNetwork.send(p, new FightMusicS2C(false));
         if (arena.party != null) {
             PartyLift.drop(arena.level.getServer(), arena.party);
             arena.party = null;
@@ -420,7 +434,12 @@ public final class Duels {
         if (attacker == null || !(event.getEntity() instanceof ServerPlayer victim) || attacker == victim) return;
         Arena va = arena(victim), aa = arena(attacker);
         if (va == null && aa == null) return;
-        if (va != null && va == aa) return;
+        if (va != null && va == aa) {
+            if (va.duel.phase(va.now) == DuelMath.Phase.FIGHTING) return;
+            event.setCanceled(true);
+            attacker.displayClientMessage(waitForCountdown(), true);
+            return;
+        }
         event.setCanceled(true);
         if (aa != null) {
             attacker.displayClientMessage(Component.translatableWithFallback("message.dmzzero.duel.focus", "You're in a duel with %s.",
@@ -510,6 +529,16 @@ public final class Duels {
         if (ARENAS.isEmpty() || a == b) return false;
         Arena arena = arena(a);
         return arena != null && arena == arena(b);
+    }
+
+    /** Whether one of them is in a duel or a Null Realm battle the other isn't fighting in: neither may hit or shove the other. */
+    public static boolean keptApart(ServerPlayer a, ServerPlayer b) {
+        return arena(a) != arena(b) || Battles.keptApart(a, b);
+    }
+
+    /** The action-bar line for a hit before "Fight!", here and in battles. */
+    public static Component waitForCountdown() {
+        return Component.translatableWithFallback("message.dmzzero.battle.countdown", "Wait for the countdown.").withStyle(ChatFormatting.GRAY);
     }
 
     // ends a duel straight away, as if time ran out (self-test cleanup)

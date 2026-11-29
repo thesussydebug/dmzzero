@@ -4,6 +4,8 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.ChamberDepths;
 import com.dmzzero.chamber.ClientChamber;
+import com.dmzzero.chamber.TimeLimit;
+import com.dragonminez.client.util.TextUtil;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,11 +17,16 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// a line at the top of the screen in the time chamber: what the depth multiplies tp by
+// the top of the screen in the time chamber: what the depth multiplies tp by, and under it the time you have left
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class ChamberClient {
     private static Component lastLine = Component.empty();
+    private static final int TOP = 4;
+    private static final int LINE = 11;
+    // twelve, six and one in-game hours left: white, yellow, gold, then red
+    private static final int[] CLOCK = {0xFFFFFF, 0xFFFF55, 0xFFAA00, 0xFF5555};
     private static int drawn;
+    private static Component lastClock = Component.empty();
 
     private ChamberClient() {
     }
@@ -34,16 +41,30 @@ public final class ChamberClient {
 
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
-        if (!ClientChamber.active() || !ZeroConfig.CLIENT.chamberReadout.get()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        Component line = line();
-        lastLine = line;
-        if (line.getString().isEmpty()) return;
-        drawn++;
         GuiGraphics g = event.getGuiGraphics();
-        int w = event.getWindow().getGuiScaledWidth();
-        g.drawCenteredString(mc.font, line, w / 2, 4, 0xFFFFFF);
+        int x = event.getWindow().getGuiScaledWidth() / 2, y = TOP;
+        if (ClientChamber.active() && ZeroConfig.CLIENT.chamberReadout.get()) {
+            lastLine = line();
+            if (!lastLine.getString().isEmpty()) {
+                drawn++;
+                TextUtil.drawCenteredStringWithBorder(g, mc.font, lastLine, x, y, 0xFFFFFF);
+                y += LINE;
+            }
+        }
+        long left = ClientChamber.left();
+        lastClock = left == TimeLimit.NO_LIMIT || !ZeroConfig.CLIENT.chamberClock.get() ? Component.empty() : clock(left);
+        // bordered, as the chamber is white all round
+        if (!lastClock.getString().isEmpty()) TextUtil.drawCenteredStringWithBorder(g, mc.font, lastClock, x, y, CLOCK[TimeLimit.urgency(left)]);
+    }
+
+    // in-game days, hours and minutes, like everything else the chamber says about time
+    static Component clock(long left) {
+        long[] t = TimeLimit.clock(left);
+        if (t[0] > 0) return Component.translatableWithFallback("gui.dmzzero.chamber.clock_days", "%sd %sh %sm left", t[0], t[1], t[2]);
+        if (t[1] > 0) return Component.translatableWithFallback("gui.dmzzero.chamber.clock_hours", "%sh %sm left", t[1], t[2]);
+        return Component.translatableWithFallback("gui.dmzzero.chamber.clock_minutes", "%sm left", t[2]);
     }
 
     // just the depth's tp multiplier; nothing by the house, where it pays no more than dmz does
@@ -56,6 +77,10 @@ public final class ChamberClient {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientChamber.clear();
+    }
+
+    public static String lastClock() {
+        return lastClock.getString();
     }
 
     public static String lastLine() {

@@ -33,6 +33,22 @@ public final class SenzuMath {
         return now >= since && now - since >= ripen;
     }
 
+    /** A comparator beside the bush reads its stage: 0, 5, 10, or 15 once it is ripe. */
+    public static int signal(int age) {
+        return Math.max(0, Math.min(age, RIPE)) * 5;
+    }
+
+    /** A length of time in in-game days, as a player reads it: "3", or "1.5". */
+    public static String days(long ticks) {
+        return plain(ticks / (double) DAY);
+    }
+
+    /** A whole number without its ".0", else one decimal. */
+    public static String plain(double value) {
+        double tenths = Math.round(value * 10) / 10.0;
+        return tenths == Math.floor(tenths) ? String.valueOf((long) tenths) : String.format(java.util.Locale.ROOT, "%.1f", tenths);
+    }
+
     /** True for the first {@code every} ticks after ripening, so a check that often sees each ripening once. */
     public static boolean justRipened(long now, long since, long ripen, long every) {
         long past = now - since - ripen;

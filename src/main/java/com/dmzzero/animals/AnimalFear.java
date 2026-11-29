@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Wolf;
@@ -82,7 +83,7 @@ public final class AnimalFear {
             boolean fresh = FearMath.fresh(SCARED.get(a.getUUID()), now);
             SCARED.put(a.getUUID(), now + REMEMBER);
             scared++;
-            if (friendly(a, player)) {
+            if (friendly(a, player) || a instanceof TamableAnimal pet && pet.isOrderedToSit()) {
                 if (fresh && a instanceof Wolf) a.playSound(SoundEvents.WOLF_WHINE, 1.0f, 1.0f);
                 continue;
             }
@@ -98,7 +99,7 @@ public final class AnimalFear {
         return a.isAlive() && !a.isNoAi() && !a.isPassenger() && !a.isVehicle() && !a.isLeashed() && a.getTarget() == null && !(a instanceof Enemy);
     }
 
-    // your own pets, and your party's, know you
+    // your own pets, and your party's, know you. anyone's pet told to sit stays put, or it would slide off still sitting
     static boolean friendly(Animal a, ServerPlayer player) {
         if (!(a instanceof OwnableEntity pet) || pet.getOwnerUUID() == null) return false;
         if (pet.getOwnerUUID().equals(player.getUUID())) return true;

@@ -2,6 +2,7 @@ package com.dmzzero.beam;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.impact.ImpactWorld;
 import com.dmzzero.status.TickCost;
@@ -76,6 +77,7 @@ public final class CannonDrill {
             if (state.hasBlockEntity() || !DrillMath.breaks(state.getDestroySpeed(level, pos), hardest)
                     || !MainGameRules.canKiGrief(level, pos, player)) break;
             BlockPos at = pos.immutable();
+            DoubleBlocks.takeOther(level, at, state, true, player.getUUID());
             if (!level.destroyBlock(at, false, player)) break;
             WorldHealing.record(level, at, state, level.getBlockState(at), true, player.getUUID());
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,

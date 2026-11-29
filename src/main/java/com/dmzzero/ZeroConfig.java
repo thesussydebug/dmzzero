@@ -1,5 +1,6 @@
 package com.dmzzero;
 
+import com.dmzzero.music.FightTrack;
 import com.dmzzero.potential.Potential;
 import com.dmzzero.settings.SettingsTree;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -238,6 +239,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue animalFearRadius;
         public final ForgeConfigSpec.DoubleValue animalFearRatio;
         public final ForgeConfigSpec.DoubleValue animalFearSpeed;
+        public final ForgeConfigSpec.BooleanValue standPoses;
+        public final ForgeConfigSpec.BooleanValue standFusionPoses;
+        public final ForgeConfigSpec.BooleanValue standGinyuPoses;
         public final ForgeConfigSpec.BooleanValue lifts;
         public final ForgeConfigSpec.DoubleValue liftReach;
         public final ForgeConfigSpec.IntValue liftFloatSeconds;
@@ -375,6 +379,15 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue mightDrainSeconds;
         public final ForgeConfigSpec.IntValue mightMaxDrained;
         public final ForgeConfigSpec.IntValue mightTrees;
+        public final ForgeConfigSpec.BooleanValue gravityRoomOff;
+        public final ForgeConfigSpec.IntValue gravityRoomEmptySeconds;
+        public final ForgeConfigSpec.BooleanValue senzuAutoStore;
+        public final ForgeConfigSpec.BooleanValue senzuBottomlessBag;
+        public final ForgeConfigSpec.BooleanValue battleCries;
+        public final ForgeConfigSpec.BooleanValue punchChampion;
+        public final ForgeConfigSpec.BooleanValue gravityFuelWarning;
+        public final ForgeConfigSpec.IntValue gravityFuelSeconds;
+        public final ForgeConfigSpec.BooleanValue capsuleCase;
 
         Server(ForgeConfigSpec.Builder b) {
             b.push("growth");
@@ -564,6 +577,8 @@ public final class ZeroConfig {
                     .define("techniqueNames", true);
             strikeNames = b.comment("Strike attacks send their technique name to DMZ Zero clients nearby, shown over the striker.")
                     .define("strikeNames", true);
+            battleCries = b.comment("Players can write what they shout for each of their techniques, instead of its name.")
+                    .define("battleCries", true);
             b.pop();
 
             b.push("techniqueSets");
@@ -913,6 +928,15 @@ public final class ZeroConfig {
                     .defineInRange("runSpeed", 1.6, 0.5, 3.0);
             b.pop();
 
+            b.push("armorStands");
+            standPoses = b.comment("Crouch and right-click an armor stand with an empty hand to pose it. A click on its legs goes back a pose.")
+                    .define("enabled", true);
+            standFusionPoses = b.comment("Posing an armor stand goes through the Fusion Dance's two poses too.")
+                    .define("fusionPoses", true);
+            standGinyuPoses = b.comment("Posing an armor stand goes through the Ginyu Force's five poses too.")
+                    .define("ginyuPoses", true);
+            b.pop();
+
             b.push("diets");
             namekianDiet = b.comment("Water bottles feed Namekians, and other food fills them less.")
                     .define("namekianDiet", true);
@@ -1064,13 +1088,38 @@ public final class ZeroConfig {
                     .define("enabled", true);
             punchWindow = b.comment("Seconds a total runs from your first hit. Changing it starts the totals' records over.")
                     .defineInRange("windowSeconds", 10, 1, 60);
+            punchChampion = b.comment("The server keeps the hardest Punch Machine hit. /dmzzero pmchampion shows it.")
+                    .define("champion", true);
             b.pop();
 
             b.push("patternWish");
-            patternWish = b.comment("Shenron can grant clothing patterns of the wisher's choice, picked from a list in chat.")
+            patternWish = b.comment("Shenron can grant clothing patterns of the wisher's choice, picked from a menu.")
                     .define("enabled", true);
             patternPicks = b.comment("Clothing patterns each wish lets you pick.")
                     .defineInRange("picks", 3, 1, 20);
+            b.pop();
+
+            b.push("gravityRoom");
+            gravityRoomOff = b.comment("A Gravity Device switches itself off once no player has been in its room for a while.")
+                    .define("enabled", true);
+            gravityRoomEmptySeconds = b.comment("Seconds the room stays empty before the device switches off.")
+                    .defineInRange("emptySeconds", 30, 1, 3600);
+            gravityFuelWarning = b.comment("Players in a gravity room are warned when its Gravity Device is about to run out of star energy.")
+                    .define("fuelWarning", true);
+            gravityFuelSeconds = b.comment("Seconds of star energy left when the warning comes.")
+                    .defineInRange("fuelWarningSeconds", 30, 5, 600);
+            b.pop();
+
+            b.push("capsuleCase");
+            capsuleCase = b.comment("The Capsule Case opens. Off, it stays shut and keeps its capsules.")
+                    .define("enabled", true);
+            b.pop();
+
+            b.push("senzuBag");
+            senzuAutoStore = b.comment("Senzu you pick up go into a Senzu Bag you carry. Each player: /dmzzero senzustore off.")
+                    .define("autoStore", true);
+            senzuBottomlessBag = b.comment("The Bottomless Senzu Bag (creative tab) works. Off, it does nothing and keeps its beans.")
+                    .define("bottomless", true);
             b.pop();
             b.pop();
 
@@ -1215,6 +1264,11 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue gather;
         public final ForgeConfigSpec.DoubleValue gatherAt;
         public final ForgeConfigSpec.BooleanValue landingCrouch;
+        public final ForgeConfigSpec.BooleanValue waterRipples;
+        public final ForgeConfigSpec.BooleanValue fightMusic;
+        public final ForgeConfigSpec.EnumValue<FightTrack> fightTrack;
+        public final ForgeConfigSpec.DoubleValue fightMusicVolume;
+        public final ForgeConfigSpec.BooleanValue chamberClock;
 
         Client(ForgeConfigSpec.Builder b) {
             b.push("fighting");
@@ -1227,6 +1281,17 @@ public final class ZeroConfig {
                     .define("skyReactions", true);
             landingCrouch = b.comment("Landing hard puts you in a crouch for a moment. Players around you see it too.")
                     .define("landingCrouch", true);
+            waterRipples = b.comment("Charging ki over water sends rings across it. Your screen only.")
+                    .define("waterRipples", true);
+            b.pop();
+
+            b.push("fightMusic");
+            fightMusic = b.comment("Your duels and Null Realm battles play one of DragonMineZ's music disc tracks. Your speakers only.")
+                    .define("enabled", true);
+            fightTrack = b.comment("The track your fights play. RANDOM picks a Dragon Ball one each time.")
+                    .defineEnum("track", FightTrack.THE_SUPER_WARRIOR_CANT_REST);
+            fightMusicVolume = b.comment("Fight music volume, on top of Minecraft's Music volume.")
+                    .defineInRange("volume", 0.7, 0.0, 1.0);
             b.pop();
 
             b.push("callouts");
@@ -1290,6 +1355,8 @@ public final class ZeroConfig {
             b.push("timeChamber");
             chamberReadout = b.comment("Show the Time Chamber depth's TP multiplier at the top of the screen.")
                     .define("readout", true);
+            chamberClock = b.comment("Show the time you have left in the Time Chamber at the top of the screen.")
+                    .define("clock", true);
             b.pop();
             b.pop();
 

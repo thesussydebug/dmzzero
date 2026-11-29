@@ -38,7 +38,9 @@ public final class KamiWatchClient {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || ENTRIES.isEmpty()) return;
-        if (Minecraft.getInstance().player == null || ++age > LIFE) ENTRIES.clear();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.isPaused()) return;
+        if (mc.player == null || ++age > LIFE) ENTRIES.clear();
     }
 
     @SubscribeEvent

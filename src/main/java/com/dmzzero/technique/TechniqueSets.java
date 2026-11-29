@@ -38,8 +38,23 @@ import java.util.function.BiFunction;
 public final class TechniqueSets {
     private static final String K = "message.dmzzero.techniques.";
     private static final TossMath.Cooldowns WAITS = new TossMath.Cooldowns();
+    private static Rules testRules;
 
     private TechniqueSets() {
+    }
+
+    /** What the server allows: the feature at all, sets per character, and seconds between two switches. */
+    public record Rules(boolean on, int max, int waitSeconds) {
+    }
+
+    private static Rules rules() {
+        return testRules != null ? testRules : new Rules(ZeroConfig.SERVER.techniqueSets.get(),
+                ZeroConfig.SERVER.techniqueSetMax.get(), ZeroConfig.SERVER.techniqueSetSeconds.get());
+    }
+
+    /** Self-test only: rules kept in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
+    public static void setTestRules(Rules rules) {
+        testRules = rules;
     }
 
     @SubscribeEvent
@@ -66,7 +81,7 @@ public final class TechniqueSets {
 
     private static int list(ServerPlayer player) {
         List<String> names = TechniqueSetMath.names(persisted(player));
-        if (!ZeroConfig.SERVER.techniqueSets.get()) say(player, false, "off", "Technique sets are turned off on this server.");
+        if (!rules().on()) say(player, false, "off", "Technique sets are turned off on this server.");
         else if (names.isEmpty()) say(player, false, "none", "No technique sets yet. Equip your techniques, then /dmzzero techniques save <name>.");
         else say(player, false, "list", "Technique sets: %s.", String.join(", ", names));
         return 1;
@@ -75,7 +90,8 @@ public final class TechniqueSets {
     /** Saves what's in the slots now. Returns "saved", or why not: off, cannot, form, name, empty, full. */
     public static String save(ServerPlayer player, String name) {
         StatsData data = character(player);
-        if (!ZeroConfig.SERVER.techniqueSets.get()) return refuse(player, false, "off", "Technique sets are turned off on this server.");
+        Rules rules = rules();
+        if (!rules.on()) return refuse(player, false, "off", "Technique sets are turned off on this server.");
         if (data == null) return refuse(player, false, "cannot", "You can't do that right now.");
         Techniques techniques = data.getTechniques();
         if (techniques.isFormLoadoutActive()) return refuse(player, false, "form", "Your form holds its own techniques. Try again once it ends.");
@@ -83,8 +99,9 @@ public final class TechniqueSets {
         String[] slots = techniques.getEquippedSlots();
         if (Arrays.stream(slots).allMatch(id -> id == null || id.isEmpty())) return refuse(player, false, "empty", "Equip a technique first.");
         CompoundTag persisted = persisted(player);
-        int max = ZeroConfig.SERVER.techniqueSetMax.get();
-        if (!TechniqueSetMath.put(persisted, name, slots, max)) return refuse(player, false, "full", "You can keep %s sets. Delete one first.", max);
+        if (!TechniqueSetMath.put(persisted, name, slots, rules.max())) {
+            return refuse(player, false, "full", "You can keep %s sets. Delete one first.", rules.max());
+        }
         TechniqueSetMath.used(persisted, name);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         say(player, false, "saved", "Saved your technique set as %s.", name);
@@ -94,7 +111,8 @@ public final class TechniqueSets {
     /** Switches to a saved set. Returns "used", or why not: off, cannot, form, charging, unknown, wait. */
     public static String use(ServerPlayer player, String name) {
         StatsData data = character(player);
-        if (!ZeroConfig.SERVER.techniqueSets.get()) return refuse(player, true, "off", "Technique sets are turned off on this server.");
+        Rules rules = rules();
+        if (!rules.on()) return refuse(player, true, "off", "Technique sets are turned off on this server.");
         if (data == null) return refuse(player, true, "cannot", "You can't do that right now.");
         Techniques techniques = data.getTechniques();
         if (techniques.isFormLoadoutActive()) return refuse(player, true, "form", "Your form holds its own techniques. Try again once it ends.");
@@ -105,7 +123,7 @@ public final class TechniqueSets {
         long now = player.server.getTickCount();
         if (WAITS.remaining(player.getUUID(), now) > 0) return refuse(player, true, "wait", "Wait a moment before switching again.");
         int missed = equip(data, wanted);
-        WAITS.start(player.getUUID(), now, ZeroConfig.SERVER.techniqueSetSeconds.get() * 20L);
+        WAITS.start(player.getUUID(), now, rules.waitSeconds() * 20L);
         TechniqueSetMath.used(persisted, name);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         // what dmz sends after its own equip
@@ -119,7 +137,7 @@ public final class TechniqueSets {
     public static String next(ServerPlayer player) {
         String name = TechniqueSetMath.next(persisted(player));
         if (name != null) return use(player, name);
-        if (!ZeroConfig.SERVER.techniqueSets.get()) return refuse(player, true, "off", "Technique sets are turned off on this server.");
+        if (!rules().on()) return refuse(player, true, "off", "Technique sets are turned off on this server.");
         return refuse(player, true, "none", "No technique sets yet. Equip your techniques, then /dmzzero techniques save <name>.");
     }
 
@@ -173,5 +191,6 @@ public final class TechniqueSets {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         WAITS.clear();
+        testRules = null;
     }
 }

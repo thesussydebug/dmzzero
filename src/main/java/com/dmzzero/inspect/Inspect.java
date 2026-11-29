@@ -1,6 +1,7 @@
 package com.dmzzero.inspect;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.callout.BattleCryMath;
 import com.dmzzero.chamber.ChamberDepths;
 import com.dmzzero.diet.DietMath;
 import com.dmzzero.diet.Diets;
@@ -126,7 +127,8 @@ public final class Inspect {
                 .destructionOff(ImpactData.destructionOff(persisted))
                 .realmReturn(NullRealm.hasReturn(persisted))
                 .duelsOff(DuelMath.optedOut(persisted))
-                .scouterMutes(ScouterMutes.names(persisted));
+                .scouterMutes(ScouterMutes.names(persisted))
+                .battleCries(BattleCryMath.listed(persisted));
     }
 
     private static void live(InspectReport.Facts.Builder f, ServerPlayer p) {

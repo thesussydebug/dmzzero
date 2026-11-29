@@ -68,7 +68,7 @@ public final class RivalData {
         CompoundTag r = rivalTag(persisted);
         boolean same = r.hasUUID(ID) && r.getUUID(ID).equals(winner);
         if (!same) {
-            r = new CompoundTag();
+            r = onlyBonus(r);
             r.putUUID(ID, winner);
             r.putLong(SINCE, nowMs);
         }
@@ -137,9 +137,18 @@ public final class RivalData {
     }
 
     public static void clear(CompoundTag persisted) {
+        CompoundTag kept = onlyBonus(rivalTag(persisted));
         CompoundTag root = persisted.getCompound(ROOT);
-        root.remove(RIVAL);
+        if (kept.isEmpty()) root.remove(RIVAL);
+        else root.put(RIVAL, kept);
         persisted.put(ROOT, root);
+    }
+
+    // the wait between two bonuses outlasts the rivalry, or ending it and starting over would pay at once
+    private static CompoundTag onlyBonus(CompoundTag rival) {
+        CompoundTag kept = new CompoundTag();
+        if (rival.contains(BONUS_AT)) kept.putLong(BONUS_AT, rival.getLong(BONUS_AT));
+        return kept;
     }
 
     public static CompoundTag persisted(Player player) {

@@ -160,6 +160,7 @@ public final class WorldHealing {
                 continue;
             }
             BlockState after = level.getFluidState(pos).createLegacyBlock();
+            DoubleBlocks.takeOther(level, pos, before, true, by);
             if (!level.setBlock(pos, after, Block.UPDATE_ALL)) continue;
             record(level, pos, before, after, true, by);
             it.remove();
@@ -313,6 +314,11 @@ public final class WorldHealing {
         return back;
     }
 
+    private static void giveUp(ServerLevel level) {
+        dropped++;
+        GIVEN_UP.merge(level.dimension(), 1, Integer::sum);
+    }
+
     // one block, if it's still as the damage left it; a block due later under it makes it wait for that one
     private static int healOne(ServerLevel level, HealQueue q, HealQueue.Entry e, long now) {
         BlockPos pos = BlockPos.of(e.pos());
@@ -323,15 +329,17 @@ public final class WorldHealing {
         BlockState current = level.getBlockState(pos);
         boolean loose = current.getBlock() instanceof LiquidBlock && !current.getFluidState().isSource();
         if (!HealMath.restore(Block.getId(current), e.left(), e.original(), loose)) {
-            if (Block.getId(current) != e.original()) {
-                dropped++;
-                GIVEN_UP.merge(level.dimension(), 1, Integer::sum);
-            }
+            if (Block.getId(current) != e.original()) giveUp(level);
             return 0;
         }
         BlockState original = Block.stateById(e.original());
         if (q.waitBelow(e, pos.below().asLong(), now, BELOW_RETRY)) {
             belowWaits++;
+            return 0;
+        }
+        // half a door or plant without its other half would float there
+        if (DoubleBlocks.half(original) && !original.canSurvive(level, pos)) {
+            giveUp(level);
             return 0;
         }
         if (!original.getCollisionShape(level, pos).isEmpty() && !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty()) {

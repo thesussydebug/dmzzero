@@ -27,7 +27,8 @@ public final class StrikeCallouts {
         ServerPlayer p = event.getPlayer();
         StrikeAttackData strike = event.getStrike();
         if (p == null || strike == null) return;
-        send(p, strike.getName(), strike.getId(), PowerSense.color(event.getStatsData().getCharacter().getActiveAuraColor()));
+        String cry = BattleCries.of(p, strike.getId());
+        send(p, cry != null ? cry : strike.getName(), strike.getId(), PowerSense.color(event.getStatsData().getCharacter().getActiveAuraColor()));
     }
 
     public static void send(ServerPlayer p, String name, String technique, int color) {

@@ -1,5 +1,6 @@
 package com.dmzzero.mixin;
 
+import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.HealBlame;
 import com.dmzzero.heal.WorldHealing;
 import com.dragonminez.common.init.MainGameRules;
@@ -32,7 +33,9 @@ public abstract class KiTerrainHealMixin {
             target = "Lnet/minecraft/server/level/ServerLevel;setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"))
     private boolean dmzzero$remember(ServerLevel level, BlockPos pos, BlockState state, int flags) {
         BlockState before = level.getBlockState(pos);
+        DoubleBlocks.Taken other = DoubleBlocks.half(before) ? DoubleBlocks.takeOther(level, pos, before, true, dmzzero$by()) : null;
         boolean changed = level.setBlock(pos, state, flags);
+        if (!changed && other != null) other.putBack(level);
         if (changed) WorldHealing.record(level, pos, before, state, true, dmzzero$by());
         return changed;
     }

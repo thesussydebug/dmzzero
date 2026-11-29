@@ -1,6 +1,7 @@
 package com.dmzzero.magic;
 
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.duel.Duels;
 import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
@@ -52,9 +53,13 @@ final class SpellKit {
         return true;
     }
 
-    /** PvP on and not on the same team without friendly fire: vanilla's rule, which a FakePlayer always refuses. */
+    /**
+     * PvP on and not on the same team without friendly fire: vanilla's rule, which a FakePlayer always refuses. Nor
+     * someone in a duel or battle that isn't the caster's: a wave or a rock could push them out of their ring.
+     */
     static boolean mayHurt(ServerPlayer caster, Player other) {
         if (other.isCreative() || other.isSpectator() || !caster.server.isPvpAllowed()) return false;
+        if (other instanceof ServerPlayer p && Duels.keptApart(caster, p)) return false;
         var team = caster.getTeam();
         return team == null || !team.isAlliedTo(other.getTeam()) || team.isAllowFriendlyFire();
     }

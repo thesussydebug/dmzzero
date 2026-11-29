@@ -1,5 +1,6 @@
 package com.dmzzero.form;
 
+import com.dmzzero.duel.Duels;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.server.events.players.combat.KnockbackHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,10 +15,14 @@ public final class Shove {
     private Shove() {
     }
 
-    /** Whether source's power may move this one: never party members, creative or spectating players, or a player DMZ wouldn't let you hit. */
+    /**
+     * Whether source's power may move this one: never party members, creative or spectating players, a player DMZ wouldn't
+     * let you hit, or someone in a duel or battle that isn't source's.
+     */
     public static boolean shovable(ServerPlayer source, LivingEntity e) {
         if (e == source || !e.isAlive() || e.isSpectator() || e.isRemoved()) return false;
         if (e.isPassenger() && e.getVehicle() == source) return false;
+        if (e instanceof ServerPlayer p && Duels.keptApart(source, p)) return false;
         TargetHelper.Relation rel = TargetHelper.getRelation(source, e);
         if (e instanceof Player p) return !p.isCreative() && rel == TargetHelper.Relation.HOSTILE;
         return rel != TargetHelper.Relation.FRIENDLY;

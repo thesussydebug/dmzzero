@@ -170,6 +170,8 @@ public final class Lifts {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        // vanilla removes whatever a leaving player rides from the world, and here that's the carrier
+        if (event.getEntity().getVehicle() instanceof ServerPlayer) event.getEntity().stopRiding();
         PENDING.remove(event.getEntity().getUUID());
         CROUCHING.remove(event.getEntity().getUUID());
     }

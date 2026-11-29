@@ -2,6 +2,8 @@ package com.dmzzero.chamber;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.network.ChamberClockS2C;
+import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.server.world.dimension.HTCDimension;
 import com.mojang.brigadier.CommandDispatcher;
@@ -79,6 +81,7 @@ public final class ChamberTime {
             sendOut(p);
             return;
         }
+        ZeroNetwork.send(p, new ChamberClockS2C(after));
         if (TimeLimit.warning(before, after) > 0) {
             p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.chamber.left", "%s left in the Time Chamber.", time(after))
                     .withStyle(ChatFormatting.GOLD));

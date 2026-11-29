@@ -14,8 +14,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// "clothing patterns of your choice": a wish Shenron can grant. dmz's own command wish, like Heal the land, so players
-// without dmz zero can pick it too; the picking happens in chat
+// "clothing patterns of your choice": a wish Shenron can grant, dmz's own command wish like Heal the land. the command
+// opens the menu (PatternPicks)
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PatternWish {
     public static final String NAME = "Clothing patterns of your choice";

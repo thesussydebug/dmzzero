@@ -38,6 +38,7 @@ public final class AwayNotice {
     private static final int HARVEST_DELAY = 100;
     private static final Map<UUID, Integer> HARVEST_DUE = new HashMap<>();
     private static final int COST = TickCost.id("world.garden", HARVEST_DUE::size);
+    private static Integer testMax;
 
     private AwayNotice() {
     }
@@ -70,6 +71,16 @@ public final class AwayNotice {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         HARVEST_DUE.clear();
+        testMax = null;
+    }
+
+    /** Self-test only: awayNoticeMax in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
+    public static void setTestMax(Integer max) {
+        testMax = max;
+    }
+
+    private static int max() {
+        return testMax != null ? testMax : ZeroConfig.SERVER.awayNoticeMax.get();
     }
 
     @SubscribeEvent
@@ -97,7 +108,7 @@ public final class AwayNotice {
     public static Component notice(ServerPlayer player) {
         List<Component> ready = ready(player).stream().map(AwayNotice::phrase).toList();
         if (ready.isEmpty()) return null;
-        int named = Math.min(ready.size(), ZeroConfig.SERVER.awayNoticeMax.get());
+        int named = Math.min(ready.size(), max());
         MutableComponent list = ComponentUtils.formatList(ready.subList(0, named), Component.literal("; ")).copy();
         if (named < ready.size()) list = line("more", "%s; and %s more", list, ready.size() - named);
         return line("header", "While you were away: %s.", list).withStyle(ChatFormatting.GREEN);

@@ -21,7 +21,7 @@ public final class ZeroKeys {
 
     /** Every DMZ Zero key. A new key goes in this list, not in an event handler of its own. */
     public static List<KeyMapping> all() {
-        return List.of(ScouterClient.PING, BeamCancelKey.CANCEL, TrainingKey.OPEN, TechniqueSetKey.NEXT);
+        return List.of(ScouterClient.PING, BeamCancelKey.CANCEL, TrainingKey.OPEN, TechniqueSetKey.NEXT, BattleCryKey.OPEN);
     }
 
     /** Runs a DMZ Zero command for each press in the world, when the server has DMZ Zero. */

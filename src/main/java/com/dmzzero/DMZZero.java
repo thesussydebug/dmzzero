@@ -22,6 +22,7 @@ public final class DMZZero {
 
     public DMZZero() {
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::setup);
+        ZeroRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
         // every toml file lives in config/dmzzero/; the server one is common so it isn't kept per world
         ServerSettings.prepare(FMLPaths.CONFIGDIR.get());
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ZeroConfig.SERVER_SPEC, ConfigFiles.SERVER);

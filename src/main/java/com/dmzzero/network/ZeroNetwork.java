@@ -12,10 +12,12 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ZeroNetwork {
-    // 12: the time chamber training menu (TrainingMenuS2C) and ki boost's overcharge for the hud (KiOverchargeS2C)
-    private static final String PROTOCOL = "12";
+    // 13: fight music (FightMusicS2C), battle cries (BattleCryC2S, BattleCriesS2C), the time chamber clock (ChamberClockS2C) and
+    // jade's senzu bush readout (SenzuBushInfoC2S, SenzuBushInfoS2C), and the clothing pattern menu (PatternMenuS2C, PatternPickC2S)
+    private static final String PROTOCOL = "13";
 
-    // either side may lack dmz zero, a server-only install still works
+    // either side may lack the channel, so a client with dmz zero can join a server without it. the other way round, forge's
+    // registry check turns away a client without dmz zero (ZeroRegistry)
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(DMZZero.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -105,6 +107,46 @@ public final class ZeroNetwork {
                 .encoder(KiOverchargeS2C::encode)
                 .decoder(KiOverchargeS2C::decode)
                 .consumerMainThread(KiOverchargeS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(FightMusicS2C.class, 16, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(FightMusicS2C::encode)
+                .decoder(FightMusicS2C::decode)
+                .consumerMainThread(FightMusicS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(BattleCryC2S.class, 17, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(BattleCryC2S::encode)
+                .decoder(BattleCryC2S::decode)
+                .consumerNetworkThread(BattleCryC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(BattleCriesS2C.class, 18, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(BattleCriesS2C::encode)
+                .decoder(BattleCriesS2C::decode)
+                .consumerMainThread(BattleCriesS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(ChamberClockS2C.class, 19, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ChamberClockS2C::encode)
+                .decoder(ChamberClockS2C::decode)
+                .consumerNetworkThread(ChamberClockS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(SenzuBushInfoC2S.class, 20, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SenzuBushInfoC2S::encode)
+                .decoder(SenzuBushInfoC2S::decode)
+                .consumerNetworkThread(SenzuBushInfoC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(SenzuBushInfoS2C.class, 21, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SenzuBushInfoS2C::encode)
+                .decoder(SenzuBushInfoS2C::decode)
+                .consumerMainThread(SenzuBushInfoS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(PatternMenuS2C.class, 22, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PatternMenuS2C::encode)
+                .decoder(PatternMenuS2C::decode)
+                .consumerMainThread(PatternMenuS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(PatternPickC2S.class, 23, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PatternPickC2S::encode)
+                .decoder(PatternPickC2S::decode)
+                .consumerNetworkThread(PatternPickC2S::handle)
                 .add();
     }
 

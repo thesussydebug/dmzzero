@@ -1,5 +1,6 @@
 package com.dmzzero.mixin;
 
+import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.HealBlame;
 import com.dmzzero.heal.WorldHealing;
 import com.dragonminez.common.init.entities.ki.AbstractKiProjectile;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,10 +24,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class KiBlockHealMixin {
     @Unique
     private BlockState dmzzero$before;
+    @Unique
+    private DoubleBlocks.Taken dmzzero$other;
+
+    @Shadow
+    protected abstract boolean canKiDestroyBlock(BlockPos pos);
 
     @Inject(method = "setKiBlockToAir", at = @At("HEAD"), require = 0)
     private void dmzzero$beforeAir(BlockPos pos, int flags, CallbackInfoReturnable<Boolean> cir) {
-        dmzzero$before = ((Entity) (Object) this).level().getBlockState(pos);
+        Level level = ((Entity) (Object) this).level();
+        dmzzero$before = level.getBlockState(pos);
+        dmzzero$takeOther(level, pos);
     }
 
     @Inject(method = "setKiBlockToAir", at = @At("RETURN"), require = 0)
@@ -38,6 +47,7 @@ public abstract class KiBlockHealMixin {
     private boolean dmzzero$noDrops(boolean drop, BlockPos pos) {
         Level level = ((Entity) (Object) this).level();
         dmzzero$before = level.getBlockState(pos);
+        dmzzero$takeOther(level, pos);
         return drop && !(level instanceof ServerLevel server && WorldHealing.willRecord(server, pos, dmzzero$before, true));
     }
 
@@ -46,14 +56,21 @@ public abstract class KiBlockHealMixin {
         dmzzero$record(pos, cir.getReturnValueZ());
     }
 
+    @Unique
+    private void dmzzero$takeOther(Level level, BlockPos pos) {
+        dmzzero$other = level instanceof ServerLevel server && DoubleBlocks.half(dmzzero$before) && canKiDestroyBlock(pos)
+                ? DoubleBlocks.takeOther(server, pos, dmzzero$before, true, HealBlame.playerBehind((Entity) (Object) this)) : null;
+    }
+
     // dmz's own check (canKiDestroyBlock) or overhaul's support-block protection returns false with nothing changed
     @Unique
     private void dmzzero$record(BlockPos pos, boolean changed) {
         BlockState before = dmzzero$before;
+        DoubleBlocks.Taken other = dmzzero$other;
         dmzzero$before = null;
-        Level level = ((Entity) (Object) this).level();
-        if (changed && before != null && level instanceof ServerLevel server) {
-            WorldHealing.record(server, pos, before, level.getBlockState(pos), true, HealBlame.playerBehind((Entity) (Object) this));
-        }
+        dmzzero$other = null;
+        if (before == null || !(((Entity) (Object) this).level() instanceof ServerLevel server)) return;
+        if (changed) WorldHealing.record(server, pos, before, server.getBlockState(pos), true, HealBlame.playerBehind((Entity) (Object) this));
+        else if (other != null) other.putBack(server);
     }
 }

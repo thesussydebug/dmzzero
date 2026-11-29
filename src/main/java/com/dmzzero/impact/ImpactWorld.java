@@ -1,6 +1,7 @@
 package com.dmzzero.impact;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.WorldHealing;
 import com.dragonminez.common.init.MainGameRules;
 import com.dragonminez.common.init.MainParticles;
@@ -115,6 +116,7 @@ public final class ImpactWorld {
     private static boolean breakFragile(ServerLevel level, ServerPlayer player, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (!fragile(state) || !MainGameRules.canKiGrief(level, pos, player)) return false;
+        DoubleBlocks.takeOther(level, pos, state, false, player.getUUID());
         boolean broken = level.destroyBlock(pos, false, player);
         if (broken) WorldHealing.record(level, pos, state, level.getBlockState(pos), false, player.getUUID());
         return broken;

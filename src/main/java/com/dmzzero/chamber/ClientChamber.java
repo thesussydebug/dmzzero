@@ -13,6 +13,8 @@ public final class ClientChamber {
     private static volatile float tp = 1f;
     private static volatile boolean winded;
     private static volatile long at;
+    private static volatile long left;
+    private static volatile long leftAt;
 
     private ClientChamber() {
     }
@@ -27,6 +29,18 @@ public final class ClientChamber {
 
     public static void clear() {
         set(-1, 0f, 1f, false);
+        leftAt = 0;
+    }
+
+    /** ChamberClockS2C: it comes once a second only while the time counts, so it goes stale by itself outside. */
+    public static void setLeft(long ticks) {
+        left = ticks;
+        leftAt = System.currentTimeMillis();
+    }
+
+    /** Ticks left in the chamber, or TimeLimit.NO_LIMIT while none are counted. */
+    public static long left() {
+        return System.currentTimeMillis() - leftAt < STALE_MS ? left : TimeLimit.NO_LIMIT;
     }
 
     public static boolean active() {

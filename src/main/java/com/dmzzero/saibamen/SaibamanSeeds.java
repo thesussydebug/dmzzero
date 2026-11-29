@@ -35,12 +35,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -50,8 +52,8 @@ import java.util.Set;
 import java.util.UUID;
 
 // nappa planted six seeds and saibamen climbed out of the ground. dmz's saibamen drop a seed now and then; plant it and one
-// of the six climbs out a minute later. the seed is wheat seeds with a tag, so no new item reaches the registry and a
-// server-only install still lets players without dmz zero join; dmz zero clients draw it with its own texture
+// of the six climbs out a minute later. the seed is wheat seeds with a tag, drawn with its own texture through custom
+// model data
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class SaibamanSeeds {
     public static final int MODEL = 8401001;
@@ -86,10 +88,18 @@ public final class SaibamanSeeds {
         return stack.is(Items.WHEAT_SEEDS) && stack.hasTag() && stack.getTag().getCompound(DMZZero.MOD_ID).getBoolean(SEED);
     }
 
-    // both sides cancel, so a dmz zero client never shows wheat sprouting from it; the server sends the real blocks back anyway
+    // both sides cancel, so a dmz zero client never shows wheat sprouting from it; the server sends the real blocks back anyway.
+    // a click that can't plant it only keeps the seed from being used, so chests and doors still open with it in hand
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!isSeed(event.getItemStack())) return;
+        BlockState clicked = event.getLevel().getBlockState(event.getPos());
+        if (event.getFace() != Direction.UP || !soil(clicked)) {
+            event.setUseItem(Event.Result.DENY);
+            // a composter takes the seed as wheat seeds
+            if (clicked.getBlock() instanceof ComposterBlock) event.setUseBlock(Event.Result.DENY);
+            return;
+        }
         event.setCanceled(true);
         if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof ServerPlayer player) {
             String r = plant(player, level, event.getPos(), event.getFace(), event.getItemStack());

@@ -40,6 +40,8 @@ public final class Plowing {
     private static final String ROOT = "dmzzero";
     private static final String DAY = "plowDay";
     private static final String COUNT = "plowCount";
+    // the same slack vanilla gives a punch
+    private static final double REACH_SLACK = 1.5;
 
     private Plowing() {
     }
@@ -60,7 +62,8 @@ public final class Plowing {
     /** Plows one block by hand. "plowed", or why not: not_soil, blocked. */
     public static String plow(ServerPlayer p, ServerLevel level, BlockPos pos, Direction face) {
         if (face == null || face == Direction.DOWN || !level.getBlockState(pos.above()).isAir()) return "blocked";
-        if (!p.mayUseItemAt(pos, face, ItemStack.EMPTY)) return "blocked";
+        // vanilla checks reach and spawn protection only after the click event
+        if (!p.canReach(pos, REACH_SLACK) || !level.mayInteract(p, pos) || !p.mayUseItemAt(pos, face, ItemStack.EMPTY)) return "blocked";
         BlockState state = level.getBlockState(pos);
         // forge's tilling asks whether the item in hand can till; a bare hand counts as a wooden hoe
         UseOnContext ctx = new UseOnContext(level, p, InteractionHand.MAIN_HAND, new ItemStack(Items.WOODEN_HOE),

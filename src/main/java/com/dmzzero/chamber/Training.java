@@ -58,7 +58,10 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
@@ -82,16 +85,20 @@ import java.util.function.Function;
 
 // training in the time chamber: a menu lists the bosses of the quests you finished and the mobs you've beaten, and puts
 // a training copy in front of you. copies carry dmz's quest tags under a quest key no quest has, so dmz scales them like
-// the quest did and credits no quest. they drop nothing, and a blow of theirs that would kill you knocks you down instead
+// the quest did and credits no quest. they fight no one but their trainee, drop nothing, and a blow of theirs that would
+// kill you knocks you down instead
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Training {
     /** Persistent data on a training copy: its owner's UUID. */
     public static final String TAG = "dmzzero_training";
     private static final String QUEST_KEY = "dmzzero_training";
     private static final String ROOT = "dmzzero";
+    // on a blast or arrow a copy fired: the copy's name, as json
+    private static final String SHOT = "dmzzero_training_shot";
     private static final String LOG = "trainingLog";
     private static final int MENU_COOLDOWN = 10;
     private static final int FIGHT_COOLDOWN = 20;
+    private static final int AIM_EVERY = 20;
     private static final double AHEAD = 8.0;
     private static final double CLOSE = 3.0;
 
@@ -385,6 +392,9 @@ public final class Training {
         p.putString(TAG, player.getStringUUID());
         p.putString(QuestService.QUEST_KEY_TAG, QUEST_KEY);
         p.putString(QuestService.QUEST_OWNER_TAG, player.getStringUUID());
+        // one dmz quest team for every copy: dmz's fighters ignore a teammate's blows before any forge event, so a
+        // lethal one can't set off a transformation either
+        p.putString(QuestService.QUEST_TEAM_TAG, QUEST_KEY);
         if (difficulty != Difficulty.NORMAL) p.putString("dmz_difficulty", difficulty.name());
         p.putDouble("dmz_quest_hp", Math.max(1.0, o.health()));
         p.putDouble("dmz_quest_melee", Math.max(0.0, o.melee()));
@@ -419,21 +429,38 @@ public final class Training {
         return at;
     }
 
-    /** The training copy behind a blow (its own hit, or a blast or projectile it fired), or null. */
-    public static LivingEntity trainer(DamageSource source) {
+    /** The name of the training copy behind a blow (its own hit, or a blast or projectile it fired), or null when there is none. */
+    public static Component trainer(DamageSource source) {
         for (Entity e : new Entity[]{source.getEntity(), source.getDirectEntity()}) {
-            Entity who = e instanceof Projectile p && p.getOwner() != null ? p.getOwner() : e;
-            if (who instanceof LivingEntity l && isCopy(l)) return l;
+            Component name = e instanceof Projectile shot ? shooter(shot) : copyName(e);
+            if (name != null) return name;
         }
         return null;
+    }
+
+    private static Component copyName(Entity e) {
+        return e instanceof LivingEntity && isCopy(e) ? e.getDisplayName() : null;
+    }
+
+    // a projectile can't find its owner once they're gone, so the shot itself remembers. one knocked away has a new owner
+    // and is theirs
+    private static Component shooter(Projectile shot) {
+        if (shot.getOwner() != null) return copyName(shot.getOwner());
+        CompoundTag data = shot.getPersistentData();
+        return data.contains(SHOT) ? Component.Serializer.fromJson(data.getString(SHOT)) : null;
+    }
+
+    private static void markShot(Projectile shot) {
+        Component name = copyName(shot.getOwner());
+        if (name != null) shot.getPersistentData().putString(SHOT, Component.Serializer.toJson(name));
     }
 
     // a copy's blow that would kill you knocks you down instead, the way a lost spar ends, and your copies leave
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLoss(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        LivingEntity winner = trainer(event.getSource());
-        StatsData data = winner == null ? null : stats(player);
+        Component name = trainer(event.getSource());
+        StatsData data = name == null ? null : stats(player);
         if (data == null) return;
         event.setCanceled(true);
         player.setHealth(1f);
@@ -442,7 +469,6 @@ public final class Training {
         data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_DURATION, ticks);
         data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_INVULN, ticks);
         if (player.connection != null) NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
-        Component name = winner.getDisplayName();
         clear(player);
         knockouts++;
         player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.training.lost", "%s knocked you out. Training's over.", name)
@@ -494,10 +520,58 @@ public final class Training {
             if (nearest != null && nearest.copy()) event.setCanceled(true);
             return;
         }
+        if (e instanceof Projectile shot) {
+            if (!OUT.isEmpty()) markShot(shot);
+            return;
+        }
+        if (!isCopy(e)) {
+            if (!QUEST_KEY.equals(e.getPersistentData().getString(QuestService.QUEST_KEY_TAG))) return;
+            adoptForm(e, event);
+        }
         // a copy left over from before a restart, or from a player who has left, has no one to train
-        if (!isCopy(e)) return;
         Out out = OUT.get(ownerOf(e));
         if (out == null || !out.level().equals(event.getLevel().dimension()) || !out.ids().contains(e.getUUID())) event.setCanceled(true);
+    }
+
+    // a transforming copy's new form gets dmz's quest tags from the old one but not ours, so it's made a copy here
+    private static void adoptForm(Entity form, EntityJoinLevelEvent event) {
+        CompoundTag data = form.getPersistentData();
+        data.putString(TAG, data.getString(QuestService.QUEST_OWNER_TAG));
+        Out out = OUT.get(ownerOf(form));
+        if (!event.loadedFromDisk() && out != null && out.level().equals(event.getLevel().dimension())) out.ids().add(form.getUUID());
+    }
+
+    // copies go for their trainee and no one else, whatever their own ai picks
+    @SubscribeEvent
+    public static void onChangeTarget(LivingChangeTargetEvent event) {
+        LivingEntity next = event.getNewTarget();
+        if (next != null && isCopy(event.getEntity()) && !next.getUUID().equals(ownerOf(event.getEntity()))) event.setCanceled(true);
+    }
+
+    // and their blows, blasts and arrows don't hurt each other
+    @SubscribeEvent
+    public static void onAttack(LivingAttackEvent event) {
+        if (isCopy(event.getEntity()) && trainer(event.getSource()) != null) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.getServer().getTickCount() % AIM_EVERY != 0) return;
+        for (UUID owner : OUT.keySet()) {
+            ServerPlayer player = event.getServer().getPlayerList().getPlayer(owner);
+            if (player != null) aim(player);
+        }
+    }
+
+    /** Turns the player's loaded copies that have let go of them back to them. */
+    public static void aim(ServerPlayer player) {
+        Out out = OUT.get(player.getUUID());
+        ServerLevel level = out == null ? null : player.server.getLevel(out.level());
+        if (level == null) return;
+        // not opponents(): that forgets a copy it can't see, and this runs often
+        for (UUID id : out.ids()) {
+            if (level.getEntity(id) instanceof Mob mob && mob.isAlive() && mob.getTarget() != player) mob.setTarget(player);
+        }
     }
 
     private static UUID ownerOf(Entity e) {
@@ -611,7 +685,7 @@ public final class Training {
             }
         }
         if (shown.isEmpty()) {
-            out.add(Component.translatableWithFallback("gui.dmzzero.training.no_match", "Nothing matches \"%s\".", search.trim())
+            out.add(Component.translatableWithFallback("gui.dmzzero.list.no_match", "Nothing matches \"%s\".", search.trim())
                     .withStyle(ChatFormatting.GRAY));
         }
         return out;

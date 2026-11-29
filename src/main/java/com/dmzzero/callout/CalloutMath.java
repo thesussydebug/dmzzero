@@ -78,7 +78,7 @@ public final class CalloutMath {
     /** What a chanted technique shouts on release: its last beat. */
     public static String finale(List<String> beats) {
         if (beats.size() < 2) return null;
-        return beats.get(beats.size() - 1).toUpperCase(Locale.ROOT) + "!";
+        return shout(beats.get(beats.size() - 1).toUpperCase(Locale.ROOT));
     }
 
     /** What a technique fired before any chant shouts: the whole name, with the stacked form in front. */

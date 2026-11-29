@@ -37,4 +37,17 @@ public final class TimeLimit {
         long t = Math.max(0, ticks);
         return new long[]{t / DAY, t % DAY / HOUR};
     }
+
+    /** In-game days, hours and minutes, for the clock. */
+    public static long[] clock(long ticks) {
+        long t = Math.max(0, ticks);
+        return new long[]{t / DAY, t % DAY / HOUR, t % HOUR * 60 / HOUR};
+    }
+
+    /** How many of the warning marks (twelve, six and one hour) this time left is at or under: 0 to 3. */
+    public static int urgency(long ticks) {
+        int n = 0;
+        for (long mark : MARKS) if (ticks <= mark) n++;
+        return n;
+    }
 }

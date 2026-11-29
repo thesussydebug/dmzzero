@@ -15,9 +15,11 @@
     "CakeBlockMixin",
     "CarryOverheadMixin",
     "CharacterMasteryMixin",
+    "DmzDamageSourceAccess",
     "DragonWishRegistryMixin",
     "FoodDataMixin",
     "FusionLogicMixin",
+    "GravityDeviceMixin",
     "InstantTransmissionToPlayerMixin",
     "InstantTransmissionTravelMixin",
     "KiAttackCostMixin",
@@ -25,6 +27,7 @@
     "KiGriefGateAccess",
     "KiGriefMixin",
     "KiLaserMixin",
+    "KiProjectileNameMixin",
     "KiTerrainHealMixin",
     "KiWaveAccess",
     "KiWaveMixin",
@@ -34,6 +37,7 @@
     "EntityCarriedSaveMixin",
     "NpcActionMixin",
     "OverhaulZenkaiMixin",
+    "PunchMachineHurtMixin",
     "PunchMachineMixin",
     "SaiyanZenkaiMixin",
     "StatsDataHtcTpMixin",
@@ -44,7 +48,8 @@
     "TickHandlerMasteryMixin",
     "TransformationsMoonMixin",
     "VillagerHostilesMixin",
-    "VillagerPricesMixin"
+    "VillagerPricesMixin",
+    "WishManagerMixin"
   ],
   "client": [
     "client.AuraLayerTintMixin",

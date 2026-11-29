@@ -40,6 +40,7 @@ public final class LandingCrouch {
             crouch = 0;
             return;
         }
+        if (Minecraft.getInstance().isPaused()) return;
         ticks++;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
         boolean fly = d != null && d.getSkills().isSkillActive("fly");

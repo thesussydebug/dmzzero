@@ -1,12 +1,13 @@
 package com.dmzzero.chamber;
 
+import com.dmzzero.WordSearch;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -173,25 +174,18 @@ public final class TrainingMath {
      */
     public static <S, F> List<Shown<S, F>> filter(List<S> sections, Function<S, List<F>> foesOf, Function<S, String> header,
                                                   Function<F, String> text, String query) {
-        String[] words = query == null ? new String[0] : query.trim().toLowerCase(Locale.ROOT).split("\\s+");
-        boolean all = words.length == 0 || words[0].isEmpty();
+        WordSearch search = WordSearch.of(query);
         List<Shown<S, F>> out = new ArrayList<>();
         for (S section : sections) {
             List<F> foes = foesOf.apply(section);
-            if (all || matches(header.apply(section), words)) {
+            if (search.matches(header.apply(section))) {
                 out.add(new Shown<>(section, foes));
                 continue;
             }
             List<F> found = new ArrayList<>();
-            for (F foe : foes) if (matches(text.apply(foe), words)) found.add(foe);
+            for (F foe : foes) if (search.matches(text.apply(foe))) found.add(foe);
             if (!found.isEmpty()) out.add(new Shown<>(section, found));
         }
         return out;
-    }
-
-    private static boolean matches(String text, String[] words) {
-        String t = text == null ? "" : text.toLowerCase(Locale.ROOT);
-        for (String word : words) if (!t.contains(word)) return false;
-        return true;
     }
 }

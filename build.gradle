@@ -77,6 +77,11 @@ dependencies {
     // the pack's appleskin, for the diets' food numbers (optional at runtime)
     implementation fg.deobf('blank:appleskin-forge-mc1.20.1:2.5.1')
     runtimeOnly fg.deobf('blank:TerraBlender-forge-1.20.1:3.0.1.10')
+
+    compileOnly fg.deobf('blank:jei-1.20.1-forge:15.56.0.205')
+    compileOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
+    if (project.hasProperty('withJei')) runtimeOnly fg.deobf('blank:jei-1.20.1-forge:15.56.0.205')
+    if (project.hasProperty('withJade')) runtimeOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
     // -PwithSparking loads dmz sparking in the dev game, -PwithSparking=custom the instance's custom build
     if (project.hasProperty('withSparking')) {
         runtimeOnly fg.deobf(project.property('withSparking') == 'custom' ? 'blank:dmzsparking-custom:1.5.1' : 'blank:dmzsparking:1.5.1')

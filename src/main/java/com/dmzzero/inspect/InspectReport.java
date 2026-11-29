@@ -12,6 +12,7 @@ import java.util.Locale;
 public final class InspectReport {
     private static final String K = "command.dmzzero.inspect.";
     static final int MAX_NAMES = 8;
+    static final int MAX_CRIES = 5;
 
     private InspectReport() {
     }
@@ -31,7 +32,7 @@ public final class InspectReport {
                         String rival, int rivalWins, int rivalLosses, String rivalSince, boolean rivalShadow,
                         int duelWins, int duelLosses, int duelDraws, int battlesPlayed, int battlesWon, int battleKos,
                         List<String> knownKi, int firstForms, int fusions, boolean destructionOff, boolean realmReturn,
-                        boolean duelsOff, List<String> scouterMutes, List<Line> now) {
+                        boolean duelsOff, List<String> scouterMutes, List<String> battleCries, List<Line> now) {
 
         public static Builder builder(String name) {
             return new Builder(name);
@@ -62,6 +63,7 @@ public final class InspectReport {
             private boolean realmReturn;
             private boolean duelsOff;
             private List<String> scouterMutes = List.of();
+            private List<String> battleCries = List.of();
             private final List<Line> now = new ArrayList<>();
 
             private Builder(String name) {
@@ -139,6 +141,12 @@ public final class InspectReport {
                 return this;
             }
 
+            /** Each as the technique's id and the cry. */
+            public Builder battleCries(List<String> cries) {
+                this.battleCries = List.copyOf(cries);
+                return this;
+            }
+
             public Builder now(Line line) {
                 this.now.add(line);
                 return this;
@@ -147,7 +155,7 @@ public final class InspectReport {
             public Facts build() {
                 return new Facts(name, online, race, form, potential, awakened, rival, rivalWins, rivalLosses, rivalSince, rivalShadow,
                         duelWins, duelLosses, duelDraws, battlesPlayed, battlesWon, battleKos, knownKi, firstForms, fusions,
-                        destructionOff, realmReturn, duelsOff, scouterMutes, List.copyOf(now));
+                        destructionOff, realmReturn, duelsOff, scouterMutes, battleCries, List.copyOf(now));
             }
         }
     }
@@ -185,6 +193,9 @@ public final class InspectReport {
                 ? line("known_none", "Knows nobody's ki yet.")
                 : line("known", "Known ki (%s): %s.", f.knownKi().size(), names(f.knownKi(), MAX_NAMES)));
 
+        if (!f.battleCries().isEmpty()) {
+            out.add(line("battle_cries", "Battle cries (%s): %s.", f.battleCries().size(), names(f.battleCries(), MAX_CRIES)));
+        }
         out.add(line("forms", "Forms reached: %s. Fusion partners: %s.", f.firstForms(), f.fusions()));
         out.add(f.destructionOff()
                 ? line("destruction_off", "Destruction: off (they switched it off for themselves).")

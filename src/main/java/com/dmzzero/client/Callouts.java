@@ -153,7 +153,7 @@ public final class Callouts {
 
     // the words to shout for a name from the server. it can still be a lang key: from a server on 0.17.13 or older, which
     // sent dmz's keys as text and cut them short, or for a technique this client has no translation of
-    private static String readable(String name, String techniqueId) {
+    static String readable(String name, String techniqueId) {
         if (name == null || name.isEmpty()) return langName(techniqueId);
         if (!CalloutMath.isNameKey(name)) return name;
         if (I18n.exists(name)) return I18n.get(name);
@@ -199,7 +199,7 @@ public final class Callouts {
     }
 
     // "Kaioken x3" from dmz's own lang names for the stacked form, or null without one
-    private static String stackName(Entity owner) {
+    static String stackName(Entity owner) {
         if (!ZeroConfig.CLIENT.stackForms.get() || !(owner instanceof Player player)) return null;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         if (d == null) return null;

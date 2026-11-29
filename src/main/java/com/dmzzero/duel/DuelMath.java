@@ -118,13 +118,11 @@ public final class DuelMath {
     }
 
     public static final class Challenges {
-        private record Pending(UUID to, long at) {
-        }
-
         private record Pair(UUID from, UUID to) {
         }
 
-        private final Map<UUID, Pending> byChallenger = new HashMap<>();
+        // every open challenge and when it was sent. one per pair, so asking someone else in between can't ring the same bell twice
+        private final Map<Pair, Long> open = new HashMap<>();
         // when a challenge was turned down, kept across logouts so relogging doesn't skip the wait
         private final Map<Pair, Long> declined = new HashMap<>();
         private final java.util.function.IntSupplier windowTicks;
@@ -141,18 +139,24 @@ public final class DuelMath {
         }
 
         public void challenge(UUID from, UUID to, long now) {
-            byChallenger.put(from, new Pending(to, now));
+            open.values().removeIf(at -> now - at >= windowTicks.getAsInt());
+            open.put(new Pair(from, to), now);
         }
 
         public boolean pending(UUID from, UUID to, long now) {
-            Pending p = byChallenger.get(from);
-            return p != null && p.to.equals(to) && now - p.at < windowTicks.getAsInt();
+            Long at = open.get(new Pair(from, to));
+            return at != null && now - at < windowTicks.getAsInt();
         }
 
         public boolean take(UUID from, UUID to, long now) {
             if (!pending(from, to, now)) return false;
-            byChallenger.remove(from);
+            open.remove(new Pair(from, to));
             return true;
+        }
+
+        /** Takes back every challenge this player has open: their duel has begun, and an old one mustn't start another later. */
+        public void withdraw(UUID from) {
+            open.keySet().removeIf(p -> p.from.equals(from));
         }
 
         /** Turns a pending challenge down. The challenger then has to wait before asking that player again. */
@@ -174,12 +178,11 @@ public final class DuelMath {
         }
 
         public void forget(UUID player) {
-            byChallenger.remove(player);
-            byChallenger.values().removeIf(p -> p.to.equals(player));
+            open.keySet().removeIf(p -> p.from.equals(player) || p.to.equals(player));
         }
 
         public void clear() {
-            byChallenger.clear();
+            open.clear();
             declined.clear();
         }
     }

@@ -34,7 +34,7 @@ public final class TechniqueNames {
         lastSeen = proj;
         if (!ZeroConfig.SERVER.techniqueNames.get() || proj.hasCustomName()) return;
         if (!(proj.getOwner() instanceof ServerPlayer owner)) return;
-        Component name = shown(nameOf(owner, proj.getTechniqueId()));
+        Component name = calledOut(owner, proj.getTechniqueId());
         if (name == null) return;
         proj.setCustomName(name);
         proj.setCustomNameVisible(false);
@@ -59,6 +59,12 @@ public final class TechniqueNames {
                 + " named=" + p.hasCustomName() + " at " + p.blockPosition();
     }
 
+    // a battle cry goes as typed, never as a lang key
+    private static Component calledOut(ServerPlayer owner, String techniqueId) {
+        String cry = BattleCries.of(owner, techniqueId);
+        return cry != null ? Component.literal(cry) : shown(nameOf(owner, techniqueId));
+    }
+
     // a key is never cut to a callout's length: half a key matches no translation
     private static Component shown(String name) {
         if (CalloutMath.isNameKey(name)) return Component.translatable(name);
@@ -66,7 +72,8 @@ public final class TechniqueNames {
         return clean == null ? null : Component.literal(clean);
     }
 
-    static String nameOf(ServerPlayer owner, String techniqueId) {
+    /** The technique's real name, whatever its owner shouts for it. */
+    public static String nameOf(ServerPlayer owner, String techniqueId) {
         if (techniqueId == null || techniqueId.isEmpty()) return null;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, owner).orElse(null);
         if (d == null) return null;

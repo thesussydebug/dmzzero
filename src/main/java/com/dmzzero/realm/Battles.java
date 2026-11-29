@@ -4,6 +4,8 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.duel.Duels;
+import com.dmzzero.network.FightMusicS2C;
+import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.BattleMath.Fight;
 import com.dmzzero.realm.BattleMath.Join;
 import com.dmzzero.realm.BattleMath.Lobby;
@@ -342,6 +344,7 @@ public final class Battles {
         }
         for (Iterator<Battle> it = BATTLES.iterator(); it.hasNext(); ) {
             Battle b = it.next();
+            letGo(server, b);
             if (b.endedAt >= 0) {
                 // whoever went out in the last moment still gets caught and seated before everyone goes home
                 settle(server, b, now);
@@ -363,6 +366,7 @@ public final class Battles {
             for (ServerPlayer p : online(server, b, b.fight.standing())) {
                 Titles.show(p, title, Component.empty(), 0, say > 0 ? 18 : 20, say > 0 ? 2 : 10);
                 p.playNotifySound(say > 0 ? SoundEvents.NOTE_BLOCK_HAT.value() : SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 1.0f, say > 0 ? 1.0f : 0.7f);
+                if (say == 0) ZeroNetwork.send(p, new FightMusicS2C(true));
             }
         }
         for (UUID id : b.fight.standing()) {
@@ -389,6 +393,15 @@ public final class Battles {
         }
         Result r = b.fight.result(now);
         if (r != null) end(server, b, r, now);
+    }
+
+    // a watcher who left the realm (a teleport, a respawn) is done with the battle. until then nobody outside could fight them
+    private static void letGo(MinecraftServer server, Battle b) {
+        for (UUID id : b.fight.fighters()) {
+            if (b.fight.standing(id) || b.home.contains(id)) continue;
+            ServerPlayer p = find(server, id);
+            if (p != null && p.isAlive() && p.level() != b.level) goHome(b, p);
+        }
     }
 
     // the knocked out and the ring-outs to the stands once their moment has passed
@@ -481,6 +494,7 @@ public final class Battles {
             if (p == null) continue;
             // everyone goes home after RETURN_DELAY; their home spots load in the meantime
             NullRealm.preloadHome(p);
+            ZeroNetwork.send(p, new FightMusicS2C(false));
             boolean won = id.equals(r.winner());
             record(p, won, b.fight.kos(id));
             if (won) {
@@ -537,6 +551,7 @@ public final class Battles {
     }
 
     private static void restore(Battle b, ServerPlayer p) {
+        ZeroNetwork.send(p, new FightMusicS2C(false));
         StatsData d = stats(p);
         if (d != null) {
             if (d.getStatus().isKnockedDown()) CombatEvent.releaseKnockdown(p, d);
@@ -566,6 +581,11 @@ public final class Battles {
         return ba != null && ba.endedAt < 0 && ba == battleOf(b) && ba.fight.standing(a.getUUID()) && ba.fight.standing(b.getUUID());
     }
 
+    /** Whether one of them is in a battle, fighting or watching, and the two aren't up against each other in it. */
+    public static boolean keptApart(ServerPlayer a, ServerPlayer b) {
+        return (battleOf(a) != null || battleOf(b) != null) && !foes(a, b);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onAttack(LivingAttackEvent event) {
         if (BATTLES.isEmpty() || event.getEntity().level().isClientSide) return;
@@ -577,8 +597,7 @@ public final class Battles {
         if (va != null && va == aa && va.endedAt < 0 && va.fight.standing(victim.getUUID()) && va.fight.standing(attacker.getUUID())) {
             if (va.fight.fighting(now)) return;
             event.setCanceled(true);
-            attacker.displayClientMessage(Component.translatableWithFallback("message.dmzzero.battle.countdown", "Wait for the countdown.")
-                    .withStyle(ChatFormatting.GRAY), true);
+            attacker.displayClientMessage(Duels.waitForCountdown(), true);
             return;
         }
         event.setCanceled(true);

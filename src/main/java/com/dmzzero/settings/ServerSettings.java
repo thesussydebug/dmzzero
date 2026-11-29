@@ -53,7 +53,11 @@ public final class ServerSettings {
 
     /** Mod bus. Forge reloads the file when it changes on disk, on its own watcher thread. */
     public static void onReload(ModConfigEvent.Reloading event) {
-        if (event.getConfig().getSpec() != ZeroConfig.SERVER_SPEC) return;
+        if (event.getConfig().getSpec() == ZeroConfig.SERVER_SPEC) sendToAll();
+    }
+
+    /** Sends everyone on this server its settings as they are now. Does nothing without a server. */
+    public static void sendToAll() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) server.execute(() -> sendToAll(server));
     }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "C": {
+      "item": "dragonminez:empty_capsule"
+    },
+    "D": {
+      "item": "minecraft:cyan_dye"
+    }
+  },
+  "pattern": [
+    "III",
+    "ICI",
+    " D "
+  ],
+  "result": {
+    "item": "dmzzero:capsule_case"
+  },
+  "show_notification": true
+}

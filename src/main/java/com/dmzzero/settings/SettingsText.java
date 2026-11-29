@@ -2,6 +2,7 @@ package com.dmzzero.settings;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Arrays;
 
 // the settings screen's words and numbers: names from config keys, typed numbers checked against their range
 public final class SettingsText {
@@ -75,6 +76,12 @@ public final class SettingsText {
         if (type == Integer.class) return next.intValue();
         if (type == Long.class) return next.longValue();
         return next.doubleValue();
+    }
+
+    /** The choice before or after this one, going round at the ends. A value that isn't one of them comes back unchanged. */
+    public static Object cycle(Object value, Object[] choices, int direction) {
+        int at = Arrays.asList(choices).indexOf(value);
+        return at < 0 ? value : choices[Math.floorMod(at + direction, choices.length)];
     }
 
     private static BigDecimal bound(Object b) {
