@@ -53,7 +53,7 @@ public final class HealWriter {
         });
     }
 
-    /** Waits until every write asked for so far is on disk. Returns false if that took longer than a minute. */
+    /** Waits until every write asked for so far is on disk. Returns false if it took longer than a minute. */
     public static boolean flush() {
         try {
             WRITER.submit(() -> {
@@ -67,8 +67,7 @@ public final class HealWriter {
             return false;
         }
     }
-
-    // after the world's last save, before the game exits or loads another world
+    
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         flush();
