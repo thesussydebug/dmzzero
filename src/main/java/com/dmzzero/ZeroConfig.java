@@ -2,6 +2,8 @@ package com.dmzzero;
 
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.potential.Potential;
+import com.dmzzero.carts.CartMath;
+import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.settings.SettingsTree;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
@@ -94,6 +96,23 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue throughTrees;
         public final ForgeConfigSpec.DoubleValue throughSpeed;
         public final ForgeConfigSpec.IntValue throughAhead;
+        public final ForgeConfigSpec.BooleanValue fullSpeedMining;
+        public final ForgeConfigSpec.DoubleValue miningSpeed;
+        public final ForgeConfigSpec.BooleanValue underwaterMining;
+        public final ForgeConfigSpec.DoubleValue underwaterMiningSpeed;
+        public final ForgeConfigSpec.BooleanValue ladderSpeed;
+        public final ForgeConfigSpec.DoubleValue ladderMaxBoost;
+        public final ForgeConfigSpec.BooleanValue rowSpeed;
+        public final ForgeConfigSpec.DoubleValue rowMaxBoost;
+        public final ForgeConfigSpec.BooleanValue cartPunch;
+        public final ForgeConfigSpec.DoubleValue cartMaxSpeed;
+        public final ForgeConfigSpec.DoubleValue cartRollSeconds;
+        public final ForgeConfigSpec.BooleanValue drawSpeed;
+        public final ForgeConfigSpec.DoubleValue drawMaxBoost;
+        public final ForgeConfigSpec.BooleanValue lava;
+        public final ForgeConfigSpec.BooleanValue backups;
+        public final ForgeConfigSpec.IntValue backupKeep;
+        public final ForgeConfigSpec.IntValue backupMinutes;
         public final ForgeConfigSpec.BooleanValue runningDust;
         public final ForgeConfigSpec.DoubleValue runningSpeed;
         public final ForgeConfigSpec.BooleanValue lightFeet;
@@ -160,6 +179,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue scouterSpikeRatio;
         public final ForgeConfigSpec.IntValue scouterSpikeMin;
         public final ForgeConfigSpec.BooleanValue scouterMute;
+        public final ForgeConfigSpec.BooleanValue scouterSpyglass;
+        public final ForgeConfigSpec.IntValue scouterSpyglassRange;
         public final ForgeConfigSpec.BooleanValue battles;
         public final ForgeConfigSpec.IntValue stageRadius;
         public final ForgeConfigSpec.IntValue battleMinutes;
@@ -196,6 +217,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue swatMaxSize;
         public final ForgeConfigSpec.IntValue swatMissTicks;
         public final ForgeConfigSpec.DoubleValue swatBoost;
+        public final ForgeConfigSpec.BooleanValue swatFireballs;
         public final ForgeConfigSpec.BooleanValue healing;
         public final ForgeConfigSpec.IntValue healMinutes;
         public final ForgeConfigSpec.IntValue healPerSecond;
@@ -265,6 +287,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue leaves;
         public final ForgeConfigSpec.BooleanValue leafStrip;
         public final ForgeConfigSpec.IntValue leafStripTier;
+        public final ForgeConfigSpec.BooleanValue ceilings;
+        public final ForgeConfigSpec.IntValue ceilingTier;
+        public final ForgeConfigSpec.IntValue ceilingStalactites;
         public final ForgeConfigSpec.BooleanValue arrivals;
         public final ForgeConfigSpec.IntValue arrivalCooldown;
         public final ForgeConfigSpec.IntValue chamberLimitDays;
@@ -286,10 +311,16 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue techniqueSets;
         public final ForgeConfigSpec.IntValue techniqueSetMax;
         public final ForgeConfigSpec.IntValue techniqueSetSeconds;
+        public final ForgeConfigSpec.BooleanValue techniqueBooks;
+        public final ForgeConfigSpec.DoubleValue techniqueBookPrice;
         public final ForgeConfigSpec.BooleanValue arrowBounce;
         public final ForgeConfigSpec.DoubleValue arrowRatio;
         public final ForgeConfigSpec.IntValue arrowMinPower;
         public final ForgeConfigSpec.BooleanValue arrowCatch;
+        public final ForgeConfigSpec.BooleanValue weaponRing;
+        public final ForgeConfigSpec.DoubleValue weaponRingRatio;
+        public final ForgeConfigSpec.IntValue weaponRingMinPower;
+        public final ForgeConfigSpec.DoubleValue weaponRingMaxShare;
         public final ForgeConfigSpec.BooleanValue watchCreatures;
         public final ForgeConfigSpec.BooleanValue underdog;
         public final ForgeConfigSpec.DoubleValue underdogMinRatio;
@@ -381,8 +412,26 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue mightTrees;
         public final ForgeConfigSpec.BooleanValue gravityRoomOff;
         public final ForgeConfigSpec.IntValue gravityRoomEmptySeconds;
+        public final ForgeConfigSpec.BooleanValue gravityPull;
+        public final ForgeConfigSpec.DoubleValue gravityPullMax;
+        public final ForgeConfigSpec.BooleanValue traderGoods;
+        public final ForgeConfigSpec.IntValue traderGoodsCount;
+        public final ForgeConfigSpec.DoubleValue traderPrices;
+        public final ForgeConfigSpec.BooleanValue flowerDyes;
+        public final ForgeConfigSpec.BooleanValue createRecipes;
+        public final ForgeConfigSpec.BooleanValue farmersDelightRecipes;
+        public final ForgeConfigSpec.BooleanValue flowerStew;
+        public final ForgeConfigSpec.BooleanValue piglinGoods;
+        public final ForgeConfigSpec.DoubleValue piglinGoodsChance;
+        public final ForgeConfigSpec.BooleanValue snifferFinds;
+        public final ForgeConfigSpec.DoubleValue snifferFindsChance;
+        public final ForgeConfigSpec.BooleanValue meditationRest;
+        public final ForgeConfigSpec.DoubleValue meditationNights;
+        public final ForgeConfigSpec.BooleanValue senzuKeptInBackpacks;
         public final ForgeConfigSpec.BooleanValue senzuAutoStore;
         public final ForgeConfigSpec.BooleanValue senzuBottomlessBag;
+        public final ForgeConfigSpec.BooleanValue cropHarvest;
+        public final ForgeConfigSpec.BooleanValue compost;
         public final ForgeConfigSpec.BooleanValue battleCries;
         public final ForgeConfigSpec.BooleanValue punchChampion;
         public final ForgeConfigSpec.BooleanValue gravityFuelWarning;
@@ -491,6 +540,8 @@ public final class ZeroConfig {
                     .define("clashes", true);
             water = b.comment("Charging and transforming over water throws spray and splashes.")
                     .define("waterReactions", true);
+            lava = b.comment("Charging near lava throws up embers, and shockwaves make it spit. No damage, no blocks changed.")
+                    .define("lavaReactions", true);
             standoffs = b.comment("Two players facing each other with auras up throw sparks and crack the ground between them.")
                     .define("standoffs", true);
             standoffRange = b.comment("Most blocks between two players for a standoff.")
@@ -503,6 +554,12 @@ public final class ZeroConfig {
                     .define("leafStrip", true);
             leafStripTier = b.comment("Weakest form tier whose shockwave strips leaf blocks. Super Saiyan 3 is 4.")
                     .defineInRange("leafStripTier", 4, 1, 5);
+            ceilings = b.comment("Strong shockwaves and clashes shake dust from the ceiling above them.")
+                    .define("ceilings", true);
+            ceilingTier = b.comment("Weakest form tier whose shockwave shakes ceilings. Super Saiyan 2 is 3.")
+                    .defineInRange("ceilingTier", 3, 1, 5);
+            ceilingStalactites = b.comment("Most stalactites one shockwave or clash knocks down, with destruction on. They hurt nobody and heal. 0 is none.")
+                    .defineInRange("ceilingStalactites", 8, 0, 32);
             b.pop();
 
             b.push("transformBurst");
@@ -559,6 +616,8 @@ public final class ZeroConfig {
                     .defineInRange("missTicks", 8, 0, 100);
             swatBoost = b.comment("Speed of a swatted ki ball, in times its incoming speed.")
                     .defineInRange("speedBoost", 1.2, 0.5, 4.0);
+            swatFireballs = b.comment("Blaze and ghast fireballs, wither skulls and shulker bullets can be swatted too. They break no blocks after.")
+                    .define("fireballs", true);
             b.pop();
 
             b.push("arrows");
@@ -570,6 +629,24 @@ public final class ZeroConfig {
                     .defineInRange("minPower", 1000, 0, Integer.MAX_VALUE);
             arrowCatch = b.comment("Punch an incoming arrow at the right moment to catch it. Uses the [fighting.swat] reach.")
                     .define("catching", true);
+            b.pop();
+
+            b.push("bows");
+            drawSpeed = b.comment("The higher your DragonMineZ speed, the faster you draw a bow.")
+                    .define("enabled", true);
+            drawMaxBoost = b.comment("Most extra drawing speed. 0.5 is 50% faster than vanilla.")
+                    .defineInRange("maxBoost", 0.5, 0.0, 0.5);
+            b.pop();
+
+            b.push("weapons");
+            weaponRing = b.comment("A weapon that barely hurts a far stronger fighter rings off with sparks. The damage stays the same.")
+                    .define("ring", true);
+            weaponRingRatio = b.comment("Times the attacker's battle power a fighter needs for weapons to ring off.")
+                    .defineInRange("ratio", 10.0, 1.0, 1000.0);
+            weaponRingMinPower = b.comment("Battle power a fighter needs before any weapon rings off.")
+                    .defineInRange("minPower", 1000, 0, Integer.MAX_VALUE);
+            weaponRingMaxShare = b.comment("Most of the fighter's max health a hit can take and still ring off.")
+                    .defineInRange("maxShare", 0.05, 0.0, 1.0);
             b.pop();
 
             b.push("callouts");
@@ -588,6 +665,13 @@ public final class ZeroConfig {
                     .defineInRange("maxSets", 4, 1, 16);
             techniqueSetSeconds = b.comment("Seconds between two switches. 0 is no wait.")
                     .defineInRange("switchSeconds", 3, 0, 600);
+            b.pop();
+
+            b.push("techniqueBooks");
+            techniqueBooks = b.comment("Players can write their own ki attacks in a book for others to learn: /dmzzero techniques write.")
+                    .define("enabled", true);
+            techniqueBookPrice = b.comment("TP price of learning from a book. 1 is DragonMineZ's own price to import a technique, 0 is free.")
+                    .defineInRange("price", 1.0, 0.0, 10.0);
             b.pop();
             b.pop();
 
@@ -737,6 +821,10 @@ public final class ZeroConfig {
                     .defineInRange("spikeMin", 1000, 0, Integer.MAX_VALUE);
             scouterMute = b.comment("Players can mute someone's scouter talk and pings with /dmzzero scouter mute <player>.")
                     .define("mute", true);
+            scouterSpyglass = b.comment("Looking through a spyglass while wearing a scouter reads power from farther away.")
+                    .define("spyglass", true);
+            scouterSpyglassRange = b.comment("Most blocks a scouter reads power from through a spyglass. Without one it reads 20.")
+                    .defineInRange("spyglassRange", 128, 20, 256);
             b.pop();
 
             b.push("overcharge");
@@ -779,6 +867,40 @@ public final class ZeroConfig {
                     .defineInRange("throughSpeed", 0.6, 0.1, 10.0);
             throughAhead = b.comment("Ticks of flight cleared ahead of a flyer, plus their ping. Raise it if flyers still bump into leaves.")
                     .defineInRange("throughAhead", 6, 0, 10);
+            fullSpeedMining = b.comment("Flying with DragonMineZ's Fly skill, you mine as fast as you do on the ground.")
+                    .define("fullSpeedMining", true);
+            miningSpeed = b.comment("Share of your mining speed on the ground you keep in flight. 1 is all of it, 0.2 is vanilla's.")
+                    .defineInRange("miningSpeed", 1.0, 0.2, 1.0);
+            b.pop();
+
+            b.push("underwater");
+            underwaterMining = b.comment("With your head underwater you mine as fast as on land, swimming or standing.")
+                    .define("fullSpeedMining", true);
+            underwaterMiningSpeed = b.comment("Share of your mining speed on land you keep underwater. It never goes below vanilla's.")
+                    .defineInRange("miningSpeed", 1.0, 0.04, 1.0);
+            b.pop();
+
+            b.push("ladders");
+            ladderSpeed = b.comment("The higher your DragonMineZ speed, the faster you climb up and down ladders and vines.")
+                    .define("enabled", true);
+            ladderMaxBoost = b.comment("Most extra climbing speed. 0.5 is 50% faster than vanilla.")
+                    .defineInRange("maxBoost", 0.5, 0.0, 0.5);
+            b.pop();
+
+            b.push("boats");
+            rowSpeed = b.comment("The higher your DragonMineZ speed, the faster you row a boat on water.")
+                    .define("enabled", true);
+            rowMaxBoost = b.comment("Most extra rowing speed. 0.5 is 50% faster than vanilla.")
+                    .defineInRange("maxBoost", 0.5, 0.0, 0.5);
+            b.pop();
+
+            b.push("minecarts");
+            cartPunch = b.comment("Punching a minecart on rails with an empty hand sends it down the track. Crouch to break it instead.")
+                    .define("punch", true);
+            cartMaxSpeed = b.comment("Blocks per second the strongest punch sends a minecart. 8 is as fast as plain rails let one go.")
+                    .defineInRange("maxSpeed", CartMath.RAIL_LIMIT, 1.0, CartMath.RAIL_LIMIT);
+            cartRollSeconds = b.comment("Seconds a punched minecart keeps its speed before it slows down.")
+                    .defineInRange("rollSeconds", 3.0, 0.0, 30.0);
             b.pop();
 
             b.push("running");
@@ -1108,6 +1230,10 @@ public final class ZeroConfig {
                     .define("fuelWarning", true);
             gravityFuelSeconds = b.comment("Seconds of star energy left when the warning comes.")
                     .defineInRange("fuelWarningSeconds", 30, 5, 600);
+            gravityPull = b.comment("Dropped items, arrows and other things in the air fall faster in a gravity room.")
+                    .define("pull", true);
+            gravityPullMax = b.comment("The most gravity things fall with, however high the Gravity Device is set.")
+                    .defineInRange("maxPull", 10.0, 1.0, 100.0);
             b.pop();
 
             b.push("capsuleCase");
@@ -1120,6 +1246,59 @@ public final class ZeroConfig {
                     .define("autoStore", true);
             senzuBottomlessBag = b.comment("The Bottomless Senzu Bag (creative tab) works. Off, it does nothing and keeps its beans.")
                     .define("bottomless", true);
+            senzuKeptInBackpacks = b.comment("With Sophisticated Backpacks installed: its Feeding Upgrade doesn't feed you senzu.")
+                    .define("keptInBackpacks", true);
+            b.pop();
+
+            b.push("cropHarvest");
+            cropHarvest = b.comment("Right-clicking a ripe DragonMineZ crop picks it and replants it with one of its seeds.")
+                    .define("enabled", true);
+            b.pop();
+
+            b.push("compost");
+            compost = b.comment("DragonMineZ's leaves, flowers and other plants go in a composter. A change takes effect after a restart.")
+                    .define("enabled", true);
+            b.pop();
+
+            b.push("trader");
+            traderGoods = b.comment("New wandering traders also sell a few DragonMineZ goods.")
+                    .define("enabled", true);
+            traderGoodsCount = b.comment("DragonMineZ goods each wandering trader brings.")
+                    .defineInRange("goods", 2, 1, 8);
+            traderPrices = b.comment("How much their DragonMineZ goods cost. 2 is twice the emeralds.")
+                    .defineInRange("prices", 1.0, 0.1, 10.0);
+            b.pop();
+
+            b.push("piglins");
+            piglinGoods = b.comment("Piglins sometimes barter a DragonMineZ good instead of their usual one.")
+                    .define("enabled", true);
+            piglinGoodsChance = b.comment("Chance that a barter gives a DragonMineZ good.")
+                    .defineInRange("chance", 0.15, 0.0, 1.0);
+            b.pop();
+
+            b.push("sniffers");
+            snifferFinds = b.comment("Sniffers sometimes dig up one of DragonMineZ's plants, flowers or saplings.")
+                    .define("enabled", true);
+            snifferFindsChance = b.comment("Chance that a dig finds something of DragonMineZ's.")
+                    .defineInRange("chance", 0.5, 0.0, 1.0);
+            b.pop();
+
+            b.push("phantoms");
+            meditationRest = b.comment("DragonMineZ's Meditation skill keeps phantoms away for longer without sleep.")
+                    .define("meditation", true);
+            meditationNights = b.comment("Extra sleepless nights before phantoms come, per Meditation level.")
+                    .defineInRange("nightsPerLevel", 1.0, 0.0, 10.0);
+            b.pop();
+
+            b.push("recipes");
+            flowerDyes = b.comment("DragonMineZ's flowers craft into dyes. A change takes effect after /reload or a restart.")
+                    .define("flowerDyes", true);
+            createRecipes = b.comment("With Create installed: crush Namek's ores, mill its flowers and saw its logs. Takes effect after /reload.")
+                    .define("create", true);
+            farmersDelightRecipes = b.comment("With Farmer's Delight installed: cut DragonMineZ's logs, flowers and meat. Takes effect after /reload.")
+                    .define("farmersDelight", true);
+            flowerStew = b.comment("DragonMineZ's flowers make suspicious stew. A change takes effect after /reload or a restart.")
+                    .define("flowerStew", true);
             b.pop();
             b.pop();
 
@@ -1234,6 +1413,15 @@ public final class ZeroConfig {
             statusSeconds = b.comment("Seconds of server ticks each /dmzzero status report covers.")
                     .defineInRange("seconds", 60, 5, 600);
             b.pop();
+
+            b.push("backups");
+            backups = b.comment("Keeps copies of each player's DragonMineZ character. Ops restore one with /dmzzero backup.")
+                    .define("enabled", true);
+            backupKeep = b.comment("Copies kept per player.")
+                    .defineInRange("keep", 5, 1, 50);
+            backupMinutes = b.comment("Minutes between two copies while a player is online.")
+                    .defineInRange("minutes", 60, 5, 1440);
+            b.pop();
             b.pop();
         }
     }
@@ -1246,6 +1434,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue sky;
         public final ForgeConfigSpec.BooleanValue senseMarker;
         public final ForgeConfigSpec.BooleanValue auraLight;
+        public final ForgeConfigSpec.BooleanValue masteryBar;
+        public final ForgeConfigSpec.EnumValue<MasteryPlace> masteryBarPlace;
+        public final ForgeConfigSpec.DoubleValue masteryBarSize;
         public final ForgeConfigSpec.BooleanValue hexagonFormColor;
         public final ForgeConfigSpec.BooleanValue auraTint;
         public final ForgeConfigSpec.BooleanValue pingLabels;
@@ -1269,6 +1460,12 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.EnumValue<FightTrack> fightTrack;
         public final ForgeConfigSpec.DoubleValue fightMusicVolume;
         public final ForgeConfigSpec.BooleanValue chamberClock;
+        public final ForgeConfigSpec.BooleanValue pocketRadar;
+        public final ForgeConfigSpec.BooleanValue radarBeep;
+        public final ForgeConfigSpec.DoubleValue radarBeepVolume;
+        public final ForgeConfigSpec.BooleanValue sleepBubble;
+        public final ForgeConfigSpec.BooleanValue sleepFlat;
+        public final ForgeConfigSpec.BooleanValue sleepBubblePop;
 
         Client(ForgeConfigSpec.Builder b) {
             b.push("fighting");
@@ -1358,6 +1555,33 @@ public final class ZeroConfig {
             chamberClock = b.comment("Show the time you have left in the Time Chamber at the top of the screen.")
                     .define("clock", true);
             b.pop();
+
+            b.push("radar");
+            pocketRadar = b.comment("A Dragon Radar shows while it's anywhere on your hotbar, not only in your hands.")
+                    .define("pocket", true);
+            radarBeep = b.comment("The Dragon Radar beeps, faster the closer the nearest ball in range is, until you reach it.")
+                    .define("beep", true);
+            radarBeepVolume = b.comment("How loud the Dragon Radar's beep is, on top of Minecraft's Players volume.")
+                    .defineInRange("beepVolume", 0.7, 0.0, 1.0);
+            b.pop();
+
+            b.push("sleep");
+            sleepBubble = b.comment("A bubble swells and shrinks on the nose of sleeping players. Your screen only.")
+                    .define("bubble", true);
+            sleepFlat = b.comment("Players lie flat in bed, as in plain Minecraft, not in DragonMineZ's standing pose. Your screen only.")
+                    .define("lieFlat", true);
+            sleepBubblePop = b.comment("The bubble pops when its player wakes up or is hit. Your screen only.")
+                    .define("pop", true);
+            b.pop();
+            b.pop();
+
+            b.push("hud");
+            masteryBar = b.comment("A bar shows your current form's name and mastery, drawn like your DragonMineZ HUD. Your screen only.")
+                    .define("masteryBar", false);
+            masteryBarPlace = b.comment("Where the bar goes. It moves aside for DragonMineZ's own HUD.")
+                    .defineEnum("masteryBarPlace", MasteryPlace.BOTTOM_RIGHT);
+            masteryBarSize = b.comment("How big the bar is. 1 is the normal size.")
+                    .defineInRange("masteryBarSize", 1.0, 0.5, 2.0);
             b.pop();
 
             b.push("menus");

@@ -40,6 +40,10 @@ public final class HealMath {
         return pending || size < max;
     }
 
+    public static boolean roomWith(boolean supportPending, int attached, int size, int max) {
+        return size + attached + (supportPending ? 0 : 1) <= max;
+    }
+
     /**
      * When a wish's fast healing ends: twice the ticks its blocks need at the wish rate, plus a minute, so blocks that can't
      * come back yet don't keep the dimension at the wish rate for good.

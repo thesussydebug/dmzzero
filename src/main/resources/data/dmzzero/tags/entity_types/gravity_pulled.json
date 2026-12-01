@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:item",
+    "minecraft:experience_orb",
+    "minecraft:falling_block",
+    "minecraft:tnt",
+    "minecraft:arrow",
+    "minecraft:spectral_arrow",
+    "minecraft:trident",
+    "minecraft:snowball",
+    "minecraft:egg",
+    "minecraft:ender_pearl",
+    "minecraft:potion",
+    "minecraft:experience_bottle"
+  ]
+}

@@ -1,8 +1,10 @@
 package com.dmzzero;
 
+import com.dmzzero.garden.Compost;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.settings.ConfigFiles;
 import com.dmzzero.settings.ServerSettings;
+import com.dmzzero.settings.SettingCondition;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -36,6 +38,8 @@ public final class DMZZero {
 
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(ZeroNetwork::register);
+        event.enqueueWork(Compost::register);
+        event.enqueueWork(SettingCondition::register);
         // after dmz's own racial abilities, which dmz registers before this runs
         event.enqueueWork(() -> {
             if (com.dmzzero.magic.GlindMagic.install()) LOG.info("DMZ Zero: Glinds can cast spells");

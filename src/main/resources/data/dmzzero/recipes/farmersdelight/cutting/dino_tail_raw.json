@@ -1,0 +1,36 @@
+{
+  "type": "farmersdelight:cutting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "farmersdelight"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.farmersDelight"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "dragonminez:dino_tail_raw"
+    }
+  ],
+  "result": [
+    {
+      "count": 3,
+      "item": "farmersdelight:minced_beef"
+    },
+    {
+      "item": "minecraft:bone"
+    }
+  ],
+  "tool": [
+    {
+      "type": "farmersdelight:tool_action",
+      "action": "knife_dig"
+    },
+    {
+      "tag": "forge:tools/knives"
+    }
+  ]
+}

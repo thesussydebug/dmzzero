@@ -23,6 +23,7 @@ public final class HealSave extends SavedData {
     private static final String NAME = "dmzzero_healing";
     // the list's limit is WorldHealing's to decide (HealMath.room), read live from the config
     private final HealQueue queue = new HealQueue();
+    private final SupportWaits waits = new SupportWaits();
 
     public static HealSave get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(HealSave::load, HealSave::new, NAME);
@@ -30,6 +31,10 @@ public final class HealSave extends SavedData {
 
     public HealQueue queue() {
         return queue;
+    }
+
+    SupportWaits waits() {
+        return waits;
     }
 
     /** Reads a saved file's contents; the self-test reads back what it saved. */
@@ -78,7 +83,7 @@ public final class HealSave extends SavedData {
         if (!isDirty()) return;
         HealQueue.Snapshot copy = queue.snapshot();
         setDirty(false);
-        HealWriter.write(file, copy);
+        HealWriter.write(file, () -> write(copy.sorted(), new CompoundTag()));
     }
 
 

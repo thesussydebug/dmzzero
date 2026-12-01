@@ -3,6 +3,7 @@ package com.dmzzero.client;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.callout.BattleCryMath;
 import com.dmzzero.callout.CalloutMath;
+import com.dmzzero.technique.TechniqueKinds;
 import com.dragonminez.client.util.PanelSkin;
 import com.dragonminez.client.util.TextUtil;
 import com.dragonminez.common.stats.StatsCapability;
@@ -140,18 +141,9 @@ public final class BattleCryScreen extends Screen {
         for (TechniqueData t : all.getUnlockedTechniques().values()) {
             if (!callsOut(t)) continue;
             String name = CalloutMath.clean(Callouts.readable(t.getName(), t.getId()));
-            out.add(new Technique(t.getId(), name == null ? t.getId() : name, type(t), slots.indexOf(t.getId()), t instanceof StrikeAttackData));
+            out.add(new Technique(t.getId(), name == null ? t.getId() : name, TechniqueKinds.name(t), slots.indexOf(t.getId()), t instanceof StrikeAttackData));
         }
         return BattleCryMath.ordered(out, Technique::slot, Technique::name, Technique::id);
-    }
-
-    // dmz's own names for the kinds of technique
-    private static Component type(TechniqueData t) {
-        if (t instanceof StrikeAttackData) return Component.translatableWithFallback("technique.type.strike", "Strike");
-        KiAttackData.KiType kind = ((KiAttackData) t).getKiType();
-        if (kind == null) return Component.empty();
-        String name = kind.name().toLowerCase(Locale.ROOT);
-        return Component.translatableWithFallback("technique.type." + name, name.replace('_', ' '));
     }
 
     private List<Technique> matching() {

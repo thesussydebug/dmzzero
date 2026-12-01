@@ -1,0 +1,38 @@
+{
+  "type": "farmersdelight:cutting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "farmersdelight"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.farmersDelight"
+    }
+  ],
+  "ingredients": [
+    [
+      {
+        "item": "dragonminez:chrysanthemum_flower"
+      },
+      {
+        "item": "dragonminez:sacred_chrysanthemum_flower"
+      }
+    ]
+  ],
+  "result": [
+    {
+      "count": 2,
+      "item": "minecraft:pink_dye"
+    }
+  ],
+  "tool": [
+    {
+      "type": "farmersdelight:tool_action",
+      "action": "knife_dig"
+    },
+    {
+      "tag": "forge:tools/knives"
+    }
+  ]
+}

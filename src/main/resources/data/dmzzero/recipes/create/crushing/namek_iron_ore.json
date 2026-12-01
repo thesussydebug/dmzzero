@@ -1,0 +1,36 @@
+{
+  "type": "create:crushing",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.create"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "dragonminez:namek_iron_ore"
+    }
+  ],
+  "processingTime": 250,
+  "results": [
+    {
+      "item": "create:crushed_raw_iron"
+    },
+    {
+      "chance": 0.75,
+      "item": "create:crushed_raw_iron"
+    },
+    {
+      "chance": 0.75,
+      "item": "create:experience_nugget"
+    },
+    {
+      "chance": 0.125,
+      "item": "dragonminez:namek_cobblestone"
+    }
+  ]
+}

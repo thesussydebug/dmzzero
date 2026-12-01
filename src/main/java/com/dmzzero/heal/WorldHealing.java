@@ -16,6 +16,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -97,7 +99,7 @@ public final class WorldHealing {
         if (!(kiBlast ? ZeroConfig.SERVER.healKiBlasts.get() : ZeroConfig.SERVER.healImpacts.get())) return false;
         // the null realm's stage is rebuilt for every battle
         if (level.dimension().equals(NullRealm.KEY)) return false;
-        return !before.isAir() && !before.hasBlockEntity();
+        return !before.isAir() && !before.hasBlockEntity() && !before.is(BlockTags.FIRE);
     }
 
     private static boolean room(ServerLevel level, long pos) {
@@ -112,6 +114,21 @@ public final class WorldHealing {
     public static void record(ServerLevel level, BlockPos pos, BlockState before, BlockState after, boolean kiBlast, UUID by) {
         if (before == after || !heals(level, before, kiBlast)) return;
         remember(level, pos, before, after, by);
+    }
+
+    public static boolean breakBlock(ServerLevel level, BlockPos pos, BlockState before, boolean kiBlast, ServerPlayer by) {
+        boolean broken = AttachedBlocks.during(level, pos, before, kiBlast, by.getUUID(), () -> level.destroyBlock(pos, false, by));
+        if (broken) record(level, pos, before, level.getBlockState(pos), kiBlast, by.getUUID());
+        return broken;
+    }
+
+    public static void dropBlock(ServerLevel level, BlockPos pos, BlockState before, ServerPlayer by) {
+        boolean heals = willRecord(level, pos, before, false);
+        if (heals) record(level, pos, before, before.getFluidState().createLegacyBlock(), false, by.getUUID());
+        FallingBlockEntity block = FallingBlockEntity.fall(level, pos, before);
+        if (!heals) return;
+        block.dropItem = false;
+        block.disableDrop();
     }
 
     // returns whether it's waiting to heal now
@@ -161,7 +178,7 @@ public final class WorldHealing {
             }
             BlockState after = level.getFluidState(pos).createLegacyBlock();
             DoubleBlocks.takeOther(level, pos, before, true, by);
-            if (!level.setBlock(pos, after, Block.UPDATE_ALL)) continue;
+            if (!AttachedBlocks.during(level, pos, before, true, by, () -> level.setBlock(pos, after, Block.UPDATE_ALL))) continue;
             record(level, pos, before, after, true, by);
             it.remove();
         }
@@ -232,6 +249,7 @@ public final class WorldHealing {
     // each server tick starts healing's budget afresh, split between the dimensions that had work last tick
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
+        AttachedBlocks.end();
         if (event.phase != TickEvent.Phase.START) return;
         activeLast = Math.max(1, activeNow);
         activeNow = 0;
@@ -277,7 +295,7 @@ public final class WorldHealing {
             if (looked > 0 && HealMath.late(System.nanoTime() - start, blockNanos, allowedNanos)) break;
             HealQueue.Entry e = q.next(now);
             if (e == null) break;
-            back += heal(level, q, e, now, start, allowedNanos);
+            back += heal(level, save, e, now, start, allowedNanos);
             looked++;
         }
         if (until != null) {
@@ -286,13 +304,15 @@ public final class WorldHealing {
         }
         // waits only move due times, which a restart redoes; blocks back or given up have to be saved
         if (q.size() != before) save.setDirty();
+        if (q.size() == 0) save.waits().clear();
         restored += back;
         return back;
     }
 
     // returns how many blocks came back. the ground comes back from the bottom up, so nothing is left hanging or falls in:
     // the blocks due under this one come back first, bottom up, as long as there's time, and the rest keep their turn
-    private static int heal(ServerLevel level, HealQueue q, HealQueue.Entry e, long now, long start, long allowedNanos) {
+    private static int heal(ServerLevel level, HealSave save, HealQueue.Entry e, long now, long start, long allowedNanos) {
+        HealQueue q = save.queue();
         List<HealQueue.Entry> column = UNDER;
         column.clear();
         long below = BlockPos.offset(e.pos(), 0, -1, 0);
@@ -308,7 +328,8 @@ public final class WorldHealing {
                 q.postpone(e, now);
                 break;
             }
-            back += healOne(level, q, i >= 0 ? column.get(i) : e, now);
+            HealQueue.Entry above = i > 0 ? column.get(i - 1) : i == 0 ? e : null;
+            back += healOne(level, save, i >= 0 ? column.get(i) : e, above, now);
         }
         column.clear();
         return back;
@@ -320,7 +341,8 @@ public final class WorldHealing {
     }
 
     // one block, if it's still as the damage left it; a block due later under it makes it wait for that one
-    private static int healOne(ServerLevel level, HealQueue q, HealQueue.Entry e, long now) {
+    private static int healOne(ServerLevel level, HealSave save, HealQueue.Entry e, HealQueue.Entry above, long now) {
+        HealQueue q = save.queue();
         BlockPos pos = BlockPos.of(e.pos());
         if (!level.isLoaded(pos)) {
             q.postpone(e, now + UNLOADED_RETRY);
@@ -330,17 +352,27 @@ public final class WorldHealing {
         boolean loose = current.getBlock() instanceof LiquidBlock && !current.getFluidState().isSource();
         if (!HealMath.restore(Block.getId(current), e.left(), e.original(), loose)) {
             if (Block.getId(current) != e.original()) giveUp(level);
+            save.waits().done(e.pos());
             return 0;
         }
         BlockState original = Block.stateById(e.original());
-        if (q.waitBelow(e, pos.below().asLong(), now, BELOW_RETRY)) {
+        if (!AttachedBlocks.hangsUnder(level, q, pos, original) && q.waitBelow(e, pos.below().asLong(), now, BELOW_RETRY)) {
             belowWaits++;
             return 0;
         }
-        // half a door or plant without its other half would float there
-        if (DoubleBlocks.half(original) && !original.canSurvive(level, pos)) {
-            giveUp(level);
-            return 0;
+        if (AttachedBlocks.mayNeedSupport(level, pos, original) && !AttachedBlocks.sandComesNext(q, pos, above, now)) {
+            if (!level.isAreaLoaded(pos, 1)) {
+                q.postpone(e, now + UNLOADED_RETRY);
+                return 0;
+            }
+            if (!original.canSurvive(level, pos)) {
+                if (!AttachedBlocks.waitForSupport(level, save, e, original, now)) {
+                    dropped++;
+                    save.waits().done(e.pos());
+                    Block.dropResources(original, level, pos);
+                }
+                return 0;
+            }
         }
         if (!original.getCollisionShape(level, pos).isEmpty() && !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty()) {
             q.postpone(e, now + BLOCKED_RETRY);
@@ -348,6 +380,8 @@ public final class WorldHealing {
         }
         long t = System.nanoTime();
         if (!level.setBlock(pos, original, Block.UPDATE_ALL)) return 0;
+        AttachedBlocks.settle(level, pos, original);
+        save.waits().done(e.pos());
         blockNanos = HealMath.blockAverage(blockNanos, System.nanoTime() - t);
         if (level.random.nextInt(3) == 0) {
             level.sendParticles(ParticleTypes.POOF, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, 1, 0.2, 0.05, 0.2, 0.01);
@@ -357,6 +391,7 @@ public final class WorldHealing {
 
     @SubscribeEvent
     public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        AttachedBlocks.end();
         WISHED.clear();
         REFUSED.clear();
         GIVEN_UP.clear();
@@ -438,6 +473,7 @@ public final class WorldHealing {
     private static int now(CommandSourceStack src) {
         int n = HealSave.get(src.getLevel()).queue().hurry(src.getLevel().getGameTime());
         HealSave.get(src.getLevel()).setDirty();
+        HangingSave.get(src.getLevel()).hurry(src.getLevel().getGameTime());
         src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.now", "%s damaged blocks here start coming back now.", n)
                 .withStyle(ChatFormatting.GREEN), true);
         return n;
@@ -448,6 +484,7 @@ public final class WorldHealing {
         HealSave save = HealSave.get(level);
         int n = save.queue().hurry(level.getGameTime());
         save.setDirty();
+        HangingSave.get(level).hurry(level.getGameTime());
         if (n > 0) WISHED.put(level.dimension(), HealMath.wishEnds(level.getGameTime(), n, HealMath.perTick(ZeroConfig.SERVER.healWishPerSecond.get())));
         wishes++;
         return n;
@@ -475,7 +512,9 @@ public final class WorldHealing {
         HealQueue q = HealSave.get(src.getLevel()).queue();
         int n = q.size();
         q.clear();
+        HealSave.get(src.getLevel()).waits().clear();
         HealSave.get(src.getLevel()).setDirty();
+        HangingSave.get(src.getLevel()).giveBack(src.getLevel().getGameTime());
         src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.forget", "Forgot %s damaged blocks here. They stay as they are.", n), true);
         return n;
     }

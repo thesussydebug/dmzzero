@@ -1,5 +1,6 @@
 package com.dmzzero.status;
 
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -19,7 +20,7 @@ import java.util.Set;
  * Counts the mixin hooks that found their target. Mixin skips a hook with require = 0 that finds nothing, without an
  * error, so a DragonMineZ update can switch part of a feature off unnoticed. Each such miss is logged when its class
  * loads, and {@link HookReport} logs the count once the server has started. Loaded by mixin before the game, so it
- * touches no Minecraft or Forge class.
+ * touches no Minecraft class, and of Forge only the list of mods it found.
  */
 public final class HookPlugin implements IMixinConfigPlugin {
     private static final Logger LOG = LoggerFactory.getLogger("dmzzero");
@@ -46,7 +47,12 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return true;
+        return !OptionalMods.missing(targetClassName, HookPlugin::installed);
+    }
+
+    private static boolean installed(String modId) {
+        LoadingModList mods = LoadingModList.get();
+        return mods == null || mods.getModFileById(modId) != null;
     }
 
     @Override

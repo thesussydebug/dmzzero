@@ -155,6 +155,9 @@ public final class ClashImpacts {
         if (ZeroConfig.SERVER.water.get() && c.age % 3 == 0) {
             ImpactWorld.spray(level, point, ImpactMath.clashRadius(c.tier, c.age), 2 + c.tier, push);
         }
+        if (ZeroConfig.SERVER.lava.get() && c.age % 3 == 0) {
+            LavaReactions.spit(level, point, ImpactMath.clashRadius(c.tier, c.age), 2 + c.tier, push);
+        }
     }
 
     public static boolean isActive(Object key) {
@@ -203,6 +206,7 @@ public final class ClashImpacts {
                 1.0f + 0.4f * tier, (float) PULSE_RANGE + 16, 0xFFFFFF, decisive ? 0.35f : 0.15f, decisive ? 0.08f : 0f));
         if (c.griefer != null && ImpactWorld.destructionAllowed(c.griefer)) {
             ImpactWorld.shatterAll(level, c.griefer, at, ImpactMath.shockwaveRadius(tier), 32 + 12 * tier);
+            Ceilings.loosen(level, c.griefer, at, tier);
             if (tier >= 3) {
                 for (ImpactServer.Crack crack : c.cracks) {
                     if (level.random.nextFloat() < 0.5f) ImpactWorld.degrade(level, c.griefer, crack.pos);
@@ -210,6 +214,7 @@ public final class ClashImpacts {
             }
         }
         if (ZeroConfig.SERVER.water.get()) ImpactWorld.splashRing(level, at, tier);
+        if (ZeroConfig.SERVER.lava.get()) LavaReactions.erupt(level, at, tier);
         for (ImpactServer.Crack crack : c.cracks) stage(level, crack, 9);
         if (!c.cracks.isEmpty()) {
             c.crackExpire = now + ImpactServer.LINGER_TICKS;

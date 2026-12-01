@@ -154,6 +154,11 @@ public final class HealQueue {
         return s < 0 ? Long.MAX_VALUE : due[s];
     }
 
+    public int originalOf(long p) {
+        int s = slotOf.get(p);
+        return s < 0 ? -1 : original[s];
+    }
+
     /** Takes out the block here, due or not, or null when it isn't waiting. */
     public Entry take(long p) {
         int s = slotOf.get(p);

@@ -72,6 +72,12 @@ public final class TechniqueNames {
         return clean == null ? null : Component.literal(clean);
     }
 
+    public static Component realName(ServerPlayer owner, String techniqueId) {
+        String name = nameOf(owner, techniqueId);
+        Component shown = name == null ? null : shown(name);
+        return shown != null ? shown : Component.literal(techniqueId);
+    }
+
     /** The technique's real name, whatever its owner shouts for it. */
     public static String nameOf(ServerPlayer owner, String techniqueId) {
         if (techniqueId == null || techniqueId.isEmpty()) return null;

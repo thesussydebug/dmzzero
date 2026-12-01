@@ -1,0 +1,106 @@
+{
+  "type": "minecraft:gift",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:chrysanthemum_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:sacred_chrysanthemum_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:amaryllis_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:sacred_amaryllis_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:marigold_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:sacred_marigold_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:catharanthus_roseus_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:sacred_catharanthus_roseus_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:trillium_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:sacred_trillium_flower",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:namek_moss",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:oozaru_root",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:meteor_flower",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:aura_lily",
+          "weight": 6
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:katchin_sprout",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:zenkai_lotus",
+          "weight": 5
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:hermit_fern",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:namek_ajissa_sapling",
+          "weight": 4
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:namek_sacred_sapling",
+          "weight": 4
+        }
+      ]
+    }
+  ]
+}

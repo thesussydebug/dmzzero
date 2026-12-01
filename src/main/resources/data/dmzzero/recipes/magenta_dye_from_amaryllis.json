@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.flowerDyes"
+    }
+  ],
+  "category": "misc",
+  "group": "magenta_dye",
+  "ingredients": [
+    [
+      {
+        "item": "dragonminez:amaryllis_flower"
+      },
+      {
+        "item": "dragonminez:sacred_amaryllis_flower"
+      }
+    ]
+  ],
+  "result": {
+    "item": "minecraft:magenta_dye"
+  }
+}

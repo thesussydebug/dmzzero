@@ -166,7 +166,7 @@ public final class TechniqueSets {
     }
 
     // alive, playing and with a dmz character
-    private static StatsData character(ServerPlayer player) {
+    static StatsData character(ServerPlayer player) {
         if (!player.isAlive() || player.isSpectator()) return null;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         return data != null && data.getStatus().isHasCreatedCharacter() ? data : null;

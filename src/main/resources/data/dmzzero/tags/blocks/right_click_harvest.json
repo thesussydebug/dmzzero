@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "dragonminez:oozaru_root_crop", "required": false },
+    { "id": "dragonminez:katchin_sprout_crop", "required": false },
+    { "id": "dragonminez:meteor_flower_crop", "required": false },
+    { "id": "dragonminez:aura_lily_crop", "required": false },
+    { "id": "dragonminez:hermit_fern_crop", "required": false },
+    { "id": "dragonminez:kaioshin_fruit_crop", "required": false },
+    { "id": "dragonminez:zenkai_lotus_crop", "required": false },
+    { "id": "dragonminez:namek_moss_crop", "required": false },
+    { "id": "dragonminez:senzu_blue_crop", "required": false },
+    { "id": "dragonminez:senzu_red_crop", "required": false },
+    { "id": "dragonminez:senzu_yellow_crop", "required": false }
+  ]
+}

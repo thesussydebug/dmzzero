@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.flowerDyes"
+    }
+  ],
+  "category": "misc",
+  "group": "red_dye",
+  "ingredients": [
+    [
+      {
+        "item": "dragonminez:catharanthus_roseus_flower"
+      },
+      {
+        "item": "dragonminez:sacred_catharanthus_roseus_flower"
+      }
+    ]
+  ],
+  "result": {
+    "item": "minecraft:red_dye"
+  }
+}

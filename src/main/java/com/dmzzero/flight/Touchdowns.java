@@ -146,10 +146,7 @@ public final class Touchdowns {
             if (n >= MAX_FLATTENED) break;
             BlockState state = level.getBlockState(p);
             if (!MainGameRules.canKiGrief(level, p, player)) continue;
-            if (level.destroyBlock(p, false, player)) {
-                WorldHealing.record(level, p, state, level.getBlockState(p), false, player.getUUID());
-                n++;
-            }
+            if (WorldHealing.breakBlock(level, p, state, false, player)) n++;
         }
         return n;
     }

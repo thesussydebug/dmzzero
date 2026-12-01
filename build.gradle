@@ -82,9 +82,9 @@ dependencies {
     compileOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
     if (project.hasProperty('withJei')) runtimeOnly fg.deobf('blank:jei-1.20.1-forge:15.56.0.205')
     if (project.hasProperty('withJade')) runtimeOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
-    // -PwithSparking loads dmz sparking in the dev game, -PwithSparking=custom the instance's custom build
+    // -PwithSparking loads dmz sparking in the dev game
     if (project.hasProperty('withSparking')) {
-        runtimeOnly fg.deobf(project.property('withSparking') == 'custom' ? 'blank:dmzsparking-custom:1.5.1' : 'blank:dmzsparking:1.5.1')
+        runtimeOnly fg.deobf('blank:dmzsparking:1.5.1')
     }
     // -PwithEmbeddium loads the pack's embeddium in the dev game (it takes over chunk and cloud rendering)
     if (project.hasProperty('withEmbeddium')) {

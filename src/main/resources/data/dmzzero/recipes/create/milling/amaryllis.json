@@ -1,0 +1,30 @@
+{
+  "type": "create:milling",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "create"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.create"
+    }
+  ],
+  "ingredients": [
+    [
+      {
+        "item": "dragonminez:amaryllis_flower"
+      },
+      {
+        "item": "dragonminez:sacred_amaryllis_flower"
+      }
+    ]
+  ],
+  "processingTime": 50,
+  "results": [
+    {
+      "count": 2,
+      "item": "minecraft:magenta_dye"
+    }
+  ]
+}

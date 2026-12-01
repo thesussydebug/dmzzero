@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:recipes/root",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.flowerDyes"
+    }
+  ],
+  "criteria": {
+    "has_flower": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "dragonminez:marigold_flower",
+              "dragonminez:sacred_marigold_flower"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "dmzzero:orange_dye_from_marigold"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_flower",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "dmzzero:orange_dye_from_marigold"
+    ]
+  },
+  "sends_telemetry_event": false
+}

@@ -1,6 +1,7 @@
 package com.dmzzero.impact;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.heal.AttachedBlocks;
 import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.WorldHealing;
 import com.dragonminez.common.init.MainGameRules;
@@ -17,6 +18,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
@@ -26,6 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.Tags;
 
@@ -117,9 +120,7 @@ public final class ImpactWorld {
         BlockState state = level.getBlockState(pos);
         if (!fragile(state) || !MainGameRules.canKiGrief(level, pos, player)) return false;
         DoubleBlocks.takeOther(level, pos, state, false, player.getUUID());
-        boolean broken = level.destroyBlock(pos, false, player);
-        if (broken) WorldHealing.record(level, pos, state, level.getBlockState(pos), false, player.getUUID());
-        return broken;
+        return WorldHealing.breakBlock(level, pos, state, false, player);
     }
 
     public static int scatter(ServerLevel level, ServerPlayer player, double radius, int samples, int maxBreaks) {
@@ -182,7 +183,7 @@ public final class ImpactWorld {
         if (block == Blocks.AIR || !MainGameRules.canKiGrief(level, pos, player)) return false;
         level.levelEvent(2001, pos, Block.getId(state));
         BlockState after = block.defaultBlockState();
-        boolean changed = level.setBlock(pos, after, Block.UPDATE_ALL);
+        boolean changed = AttachedBlocks.during(level, pos, state, false, player.getUUID(), () -> level.setBlock(pos, after, Block.UPDATE_ALL));
         if (changed) WorldHealing.record(level, pos, state, after, false, player.getUUID());
         return changed;
     }
@@ -207,6 +208,7 @@ public final class ImpactWorld {
         if (tier >= 4) level.sendParticles(ParticleTypes.EXPLOSION, x, y + 0.5, z, tier, 1.5, 0.4, 1.5, 0.0);
         level.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.3f + 0.12f * tier, 1.5f - 0.12f * tier);
         Leaves.tear(level, at, ImpactMath.shockwaveRadius(tier), Math.min(1f, tier / 5f));
+        Ceilings.dust(level, at, tier);
     }
 
     public static void lightPulse(ServerLevel level, ServerPlayer player, int tier, boolean big) {
@@ -223,10 +225,14 @@ public final class ImpactWorld {
 
     // the top water block of a column with open air above it
     public static BlockPos waterSurface(ServerLevel level, int x, int topY, int z, int depth) {
+        return surface(level, x, topY, z, depth, FluidTags.WATER);
+    }
+
+    static BlockPos surface(ServerLevel level, int x, int topY, int z, int depth, TagKey<Fluid> fluid) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, topY, z);
         for (int i = 0; i <= depth; i++, pos.move(Direction.DOWN)) {
             if (!level.isLoaded(pos)) return null;
-            if (!level.getFluidState(pos).is(FluidTags.WATER)) continue;
+            if (!level.getFluidState(pos).is(fluid)) continue;
             BlockPos above = pos.above();
             if (!level.getBlockState(above).isAir()) return null;
             return pos.immutable();
@@ -284,8 +290,11 @@ public final class ImpactWorld {
     public static void boil(ServerLevel level, ServerPlayer player, float strength) {
         level.sendParticles(ParticleTypes.BUBBLE, player.getX(), player.getY() + 1.0, player.getZ(), 3 + (int) (8 * strength),
                 0.8, 1.0, 0.8, 0.1 + 0.2 * strength);
-        if (strength > 0.5f) {
-            level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, player.getX(), player.getY(), player.getZ(), 4, 0.6, 0.2, 0.6, 0.1);
+        int streams = 3 + (int) (5 * strength);
+        for (int i = 0; i < streams; i++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, away = 0.6 + level.random.nextDouble() * 0.9;
+            level.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, player.getX() + Math.cos(angle) * away, player.getY() + level.random.nextDouble() * 1.6,
+                    player.getZ() + Math.sin(angle) * away, 2, 0.05, 0.3, 0.05, 0.05);
         }
         waterHits++;
     }

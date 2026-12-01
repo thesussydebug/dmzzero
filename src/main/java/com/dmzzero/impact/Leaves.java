@@ -53,10 +53,7 @@ public final class Leaves {
             if (n >= MAX_STRIPPED) break;
             BlockState state = level.getBlockState(pos);
             if (!MainGameRules.canKiGrief(level, pos, player)) continue;
-            if (level.destroyBlock(pos, false, player)) {
-                WorldHealing.record(level, pos, state, level.getBlockState(pos), false, player.getUUID());
-                n++;
-            }
+            if (WorldHealing.breakBlock(level, pos, state, false, player)) n++;
         }
         return n;
     }

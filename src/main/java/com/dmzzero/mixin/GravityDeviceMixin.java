@@ -1,5 +1,6 @@
 package com.dmzzero.mixin;
 
+import com.dmzzero.gravity.GravityPull;
 import com.dmzzero.gravity.GravityRooms;
 import com.dragonminez.common.config.GeneralServerConfig;
 import com.dragonminez.common.init.block.entity.GravityDeviceBlockEntity;
@@ -31,6 +32,8 @@ public abstract class GravityDeviceMixin {
     @Shadow
     @Final
     private StarEnergyStorage energyStorage;
+    @Shadow
+    private boolean running;
 
     @Shadow
     private static GeneralServerConfig.GravityConfig cfg() {
@@ -40,6 +43,12 @@ public abstract class GravityDeviceMixin {
     @Shadow
     private AABB roomAABB() {
         throw new AssertionError();
+    }
+
+    @Inject(method = "tick", at = @At("RETURN"), require = 0)
+    private void dmzzero$pull(Level level, BlockPos pos, BlockState state, CallbackInfo ci) {
+        if (!running || !(level instanceof ServerLevel server)) return;
+        GravityPull.running(server, roomAABB(), ((GravityDeviceBlockEntity) (Object) this).getTargetGravity());
     }
 
     @Inject(method = "tick", at = @At("RETURN"), require = 0)

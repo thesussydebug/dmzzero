@@ -145,7 +145,7 @@ public final class Duels {
 
     // a fight elsewhere comes first: a duel's fresh start would refill and stand up someone in a null realm battle, a dmz
     // tournament or a world boss fight, and nobody outside the duel could hit them there
-    static boolean elsewhere(ServerPlayer p) {
+    public static boolean elsewhere(ServerPlayer p) {
         StatsData data = stats(p);
         if (!p.isAlive() || data != null && data.getStatus().isKnockedDown()) return true;
         return Battles.involved(p) || Tournament.Manager.runOf(p) != null || WorldBossManager.activeFor(p) != null;

@@ -44,10 +44,7 @@ public final class ThroughTrees {
             BlockState state = level.getBlockState(pos);
             if (!breaks(state) || !MainGameRules.canKiGrief(level, pos, player)) continue;
             BlockPos hit = pos.immutable();
-            if (level.destroyBlock(hit, false, player)) {
-                WorldHealing.record(level, hit, state, level.getBlockState(hit), false, player.getUUID());
-                n++;
-            }
+            if (WorldHealing.breakBlock(level, hit, state, false, player)) n++;
         }
         broken += n;
         return n;

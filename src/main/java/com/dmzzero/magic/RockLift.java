@@ -3,6 +3,7 @@ package com.dmzzero.magic;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.heal.AttachedBlocks;
 import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.impact.ImpactLookup;
 import com.dmzzero.impact.ImpactProfile;
@@ -224,7 +225,7 @@ public final class RockLift implements Spell {
     private static Rock tear(ServerLevel level, ServerPlayer caster, BlockPos pos, int slot, boolean first) {
         BlockState state = level.getBlockState(pos);
         WorldHealing.record(level, pos, state, Blocks.AIR.defaultBlockState(), false, caster.getUUID());
-        FallingBlockEntity block = FallingBlockEntity.fall(level, pos, state);
+        FallingBlockEntity block = AttachedBlocks.during(level, pos, state, false, caster.getUUID(), () -> FallingBlockEntity.fall(level, pos, state));
         block.setNoGravity(true);
         block.disableDrop();
         block.time = 1;

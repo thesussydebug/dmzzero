@@ -17,6 +17,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 // writes the healing lists (data/dmzzero_healing.dat) off the server thread, one at a time and in the order the saves came.
 // the file is the same one vanilla would write, written to a temp file first and then moved over the old one, so a crash in
@@ -33,12 +34,12 @@ public final class HealWriter {
     private HealWriter() {
     }
 
-    static void write(File file, HealQueue.Snapshot copy) {
+    static void write(File file, Supplier<CompoundTag> data) {
         WRITER.execute(() -> {
             Path target = file.toPath(), tmp = target.resolveSibling(target.getFileName() + ".tmp");
             try {
                 CompoundTag root = new CompoundTag();
-                root.put("data", HealSave.write(copy.sorted(), new CompoundTag()));
+                root.put("data", data.get());
                 NbtUtils.addCurrentDataVersion(root);
                 NbtIo.writeCompressed(root, tmp.toFile());
                 try {

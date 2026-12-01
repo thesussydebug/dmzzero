@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// every client sends a swing when its player punches, even at thin air, so swatting works without dmz zero on the client
+// a swing the game sends itself. dmz handles most punches and sends none: see PunchSwatMixin
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class SwingSwatMixin {
     @Shadow

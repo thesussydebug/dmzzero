@@ -1,0 +1,8 @@
+{
+  "radar_beep": {
+    "subtitle": "subtitles.dmzzero.radar_beep",
+    "sounds": [
+      "dmzzero:radar_beep"
+    ]
+  }
+}

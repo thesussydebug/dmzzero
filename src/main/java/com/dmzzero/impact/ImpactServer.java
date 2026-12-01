@@ -205,7 +205,10 @@ public final class ImpactServer {
         if (p.destructive() && progress >= 0.35f && now % 8 == 0 && ImpactWorld.destructionAllowed(player)) {
             ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * progress, 16 + 8 * p.tier(), 1 + p.tier() / 2);
         }
-        if (progress >= 0.2f) water(level, player, p.tier(), progress, now);
+        if (progress >= 0.2f) {
+            water(level, player, p.tier(), progress, now);
+            lava(level, player, p.tier(), progress, now);
+        }
     }
 
     // water answers to power, calm forms included
@@ -213,6 +216,11 @@ public final class ImpactServer {
         if (now % 3 != 0 || !ZeroConfig.SERVER.water.get()) return;
         if (player.isInWater()) ImpactWorld.boil(level, player, strength);
         else ImpactWorld.spray(level, player.position(), 1.5 + (1.5 + tier) * strength, 3 + tier, strength);
+    }
+
+    static void lava(ServerLevel level, ServerPlayer player, int tier, float strength, long now) {
+        if (now % 3 != 0 || !ZeroConfig.SERVER.lava.get()) return;
+        LavaReactions.spit(level, player.position(), 1.5 + (1.5 + tier) * strength, 2 + tier, strength);
     }
 
     static void charging(ServerLevel level, ServerPlayer player, StatsData data, State s, long now) {
@@ -232,7 +240,8 @@ public final class ImpactServer {
                 ImpactWorld.degrade(level, player, s.cracks.get(level.random.nextInt(s.cracks.size())).pos);
             }
         }
-        if (intensity >= 0.3f) water(level, player, p.tier(), intensity, now);
+        if (intensity >= 0.3f || player.isUnderWater()) water(level, player, p.tier(), intensity, now);
+        if (intensity >= 0.3f) lava(level, player, p.tier(), intensity, now);
     }
 
     // true when this ascent was the character's first time in the form
@@ -257,6 +266,7 @@ public final class ImpactServer {
             }
         }
         if (ZeroConfig.SERVER.water.get()) ImpactWorld.splashRing(player.serverLevel(), player.position(), p.tier());
+        if (ZeroConfig.SERVER.lava.get()) LavaReactions.erupt(player.serverLevel(), player.position(), p.tier());
         if (first) FirstMoment.celebrate(player, data, newGroup, newForm, stack, p);
         return first;
     }
@@ -291,6 +301,7 @@ public final class ImpactServer {
         if (p.destructive() && ImpactWorld.destructionAllowed(player)) {
             ImpactWorld.shatterAll(level, player, ImpactMath.shockwaveRadius(tier), 48 + 16 * tier);
             Leaves.strip(level, player, player.position().add(0, 1.0, 0), ImpactMath.shockwaveRadius(tier), tier);
+            Ceilings.loosen(level, player, player.position(), tier);
             if (p.has(CRACKS) && tier >= 3 && s.crackLevel == level) {
                 float chance = tier >= 4 ? 0.75f : 0.5f;
                 for (Crack c : s.cracks) if (level.random.nextFloat() < chance) ImpactWorld.degrade(level, player, c.pos);

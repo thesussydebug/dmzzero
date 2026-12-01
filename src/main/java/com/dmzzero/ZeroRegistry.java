@@ -4,7 +4,9 @@ import com.dmzzero.capsule.CapsuleCaseItem;
 import com.dmzzero.capsule.CapsuleCaseMenu;
 import com.dmzzero.garden.SenzuBushBlock;
 import com.dmzzero.garden.SenzuBushItem;
+import com.dmzzero.loot.FindModifier;
 import com.dmzzero.senzu.BottomlessBagItem;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
@@ -17,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.common.loot.IGlobalLootModifier;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -30,6 +33,8 @@ public final class ZeroRegistry {
     private static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, DMZZero.MOD_ID);
     private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, DMZZero.MOD_ID);
+    private static final DeferredRegister<Codec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
+            DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, DMZZero.MOD_ID);
 
     // no loot table: SenzuGarden gives the bean back, and only to a player who dug the bush up
     public static final RegistryObject<Block> SENZU_BUSH = BLOCKS.register("senzu_bush",
@@ -47,6 +52,7 @@ public final class ZeroRegistry {
     private static final RegistryObject<Item> TAB_ICON = ITEMS.register("tab_icon", () -> new Item(new Item.Properties()));
 
     static {
+        LOOT_MODIFIERS.register("find", () -> FindModifier.CODEC);
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatableWithFallback("itemGroup.dmzzero", "DMZ Zero"))
                 .icon(() -> new ItemStack(TAB_ICON.get()))
@@ -66,5 +72,6 @@ public final class ZeroRegistry {
         ITEMS.register(modBus);
         TABS.register(modBus);
         MENUS.register(modBus);
+        LOOT_MODIFIERS.register(modBus);
     }
 }

@@ -1,0 +1,36 @@
+{
+  "type": "farmersdelight:cutting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "farmersdelight"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.farmersDelight"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "dragonminez:namek_ajissa_wood"
+    }
+  ],
+  "result": [
+    {
+      "item": "dragonminez:namek_stripped_ajissa_wood"
+    },
+    {
+      "item": "farmersdelight:tree_bark"
+    }
+  ],
+  "sound": "minecraft:item.axe.strip",
+  "tool": [
+    {
+      "type": "farmersdelight:tool_action",
+      "action": "axe_strip"
+    },
+    {
+      "tag": "minecraft:axes"
+    }
+  ]
+}

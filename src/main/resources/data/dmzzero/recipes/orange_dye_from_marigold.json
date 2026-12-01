@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.flowerDyes"
+    }
+  ],
+  "category": "misc",
+  "group": "orange_dye",
+  "ingredients": [
+    [
+      {
+        "item": "dragonminez:marigold_flower"
+      },
+      {
+        "item": "dragonminez:sacred_marigold_flower"
+      }
+    ]
+  ],
+  "result": {
+    "item": "minecraft:orange_dye"
+  }
+}

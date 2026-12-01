@@ -1,6 +1,7 @@
 package com.dmzzero.client;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.settings.ConfigFiles;
 import com.dmzzero.settings.ServerSettings;
@@ -464,13 +465,14 @@ public final class SettingsScreen extends Screen {
             return b ? Component.translatableWithFallback("dmzzero.settings.on", "On") : Component.translatableWithFallback("dmzzero.settings.off", "Off");
         }
         if (value instanceof FightTrack track) return Component.literal(FightTrack.title(shownInFull(track).getString()));
-        return Component.literal(SettingsText.show(value));
+        return shownInFull(value);
     }
 
     // dmz's own name for the disc, with its show
     private static Component shownInFull(Object value) {
         if (value == FightTrack.RANDOM) return Component.translatableWithFallback("dmzzero.settings.randomTrack", "Random Dragon Ball track");
         if (value instanceof FightTrack track) return Component.literal(FightTrack.withoutLead(Component.translatable(track.discKey()).getString()));
+        if (value instanceof MasteryPlace place) return Component.translatableWithFallback(place.key(), place.english());
         return Component.literal(SettingsText.show(value));
     }
 

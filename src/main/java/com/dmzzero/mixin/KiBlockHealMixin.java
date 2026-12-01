@@ -1,5 +1,6 @@
 package com.dmzzero.mixin;
 
+import com.dmzzero.heal.AttachedBlocks;
 import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.HealBlame;
 import com.dmzzero.heal.WorldHealing;
@@ -35,6 +36,7 @@ public abstract class KiBlockHealMixin {
         Level level = ((Entity) (Object) this).level();
         dmzzero$before = level.getBlockState(pos);
         dmzzero$takeOther(level, pos);
+        dmzzero$breaking(level, pos);
     }
 
     @Inject(method = "setKiBlockToAir", at = @At("RETURN"), require = 0)
@@ -48,12 +50,18 @@ public abstract class KiBlockHealMixin {
         Level level = ((Entity) (Object) this).level();
         dmzzero$before = level.getBlockState(pos);
         dmzzero$takeOther(level, pos);
+        dmzzero$breaking(level, pos);
         return drop && !(level instanceof ServerLevel server && WorldHealing.willRecord(server, pos, dmzzero$before, true));
     }
 
     @Inject(method = "destroyKiBlock", at = @At("RETURN"), require = 0)
     private void dmzzero$rememberBroken(BlockPos pos, boolean drop, CallbackInfoReturnable<Boolean> cir) {
         dmzzero$record(pos, cir.getReturnValueZ());
+    }
+
+    @Unique
+    private void dmzzero$breaking(Level level, BlockPos pos) {
+        AttachedBlocks.begin(level, pos, dmzzero$before, true, HealBlame.playerBehind((Entity) (Object) this));
     }
 
     @Unique
@@ -65,6 +73,7 @@ public abstract class KiBlockHealMixin {
     // dmz's own check (canKiDestroyBlock) or overhaul's support-block protection returns false with nothing changed
     @Unique
     private void dmzzero$record(BlockPos pos, boolean changed) {
+        AttachedBlocks.end(((Entity) (Object) this).level());
         BlockState before = dmzzero$before;
         DoubleBlocks.Taken other = dmzzero$other;
         dmzzero$before = null;

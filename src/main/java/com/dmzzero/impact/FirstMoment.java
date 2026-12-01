@@ -51,7 +51,7 @@ public final class FirstMoment {
         return Component.translatableWithFallback(key, pretty(form));
     }
 
-    static int color(FormConfig.FormData form) {
+    public static int color(FormConfig.FormData form) {
         String hex = form == null ? null : form.getAuraColor();
         if (hex == null || hex.isEmpty()) return 0xFFFFFF;
         try {

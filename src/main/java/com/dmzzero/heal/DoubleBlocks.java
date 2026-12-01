@@ -34,6 +34,10 @@ public final class DoubleBlocks {
         return state.hasProperty(HALF);
     }
 
+    static boolean lowerHalf(BlockState state) {
+        return half(state) && state.getValue(HALF) == DoubleBlockHalf.LOWER;
+    }
+
     /** Takes out the other half of the block about to break at pos, when that block will heal. Null if nothing was taken. */
     public static Taken takeOther(ServerLevel level, BlockPos pos, BlockState state, boolean kiBlast, UUID by) {
         if (!half(state) || !WorldHealing.willRecord(level, pos, state, kiBlast)) return null;

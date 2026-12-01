@@ -1,0 +1,10 @@
+{
+  "type": "dmzzero:find",
+  "conditions": [
+    {
+      "condition": "forge:loot_table_id",
+      "loot_table_id": "minecraft:gameplay/sniffer_digging"
+    }
+  ],
+  "find": "sniffer_digging"
+}

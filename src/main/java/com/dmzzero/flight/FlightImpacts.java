@@ -22,6 +22,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -97,7 +98,7 @@ public final class FlightImpacts {
     }
 
     // dmz's flight stays switched on when a flyer touches down
-    static boolean flySkill(ServerPlayer player) {
+    static boolean flySkill(Player player) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         return data != null && data.getSkills().isSkillActive("fly");
     }

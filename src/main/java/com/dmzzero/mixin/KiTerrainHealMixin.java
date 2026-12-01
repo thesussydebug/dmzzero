@@ -1,5 +1,6 @@
 package com.dmzzero.mixin;
 
+import com.dmzzero.heal.AttachedBlocks;
 import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.HealBlame;
 import com.dmzzero.heal.WorldHealing;
@@ -34,7 +35,14 @@ public abstract class KiTerrainHealMixin {
     private boolean dmzzero$remember(ServerLevel level, BlockPos pos, BlockState state, int flags) {
         BlockState before = level.getBlockState(pos);
         DoubleBlocks.Taken other = DoubleBlocks.half(before) ? DoubleBlocks.takeOther(level, pos, before, true, dmzzero$by()) : null;
-        boolean changed = level.setBlock(pos, state, flags);
+        AttachedBlocks.begin(level, pos, before, true, dmzzero$by());
+        boolean changed;
+        try {
+            changed = level.setBlock(pos, state, flags);
+            if (changed) AttachedBlocks.popFromAbove(level, pos, flags);
+        } finally {
+            AttachedBlocks.end();
+        }
         if (!changed && other != null) other.putBack(level);
         if (changed) WorldHealing.record(level, pos, before, state, true, dmzzero$by());
         return changed;

@@ -1,0 +1,66 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.flowerStew"
+    }
+  ],
+  "category": "misc",
+  "group": "suspicious_stew",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "minecraft:brown_mushroom"
+    },
+    {
+      "item": "minecraft:red_mushroom"
+    },
+    [
+      {
+        "item": "dragonminez:chrysanthemum_flower"
+      },
+      {
+        "item": "dragonminez:sacred_chrysanthemum_flower"
+      },
+      {
+        "item": "dragonminez:amaryllis_flower"
+      },
+      {
+        "item": "dragonminez:sacred_amaryllis_flower"
+      },
+      {
+        "item": "dragonminez:marigold_flower"
+      },
+      {
+        "item": "dragonminez:sacred_marigold_flower"
+      },
+      {
+        "item": "dragonminez:catharanthus_roseus_flower"
+      },
+      {
+        "item": "dragonminez:sacred_catharanthus_roseus_flower"
+      },
+      {
+        "item": "dragonminez:trillium_flower"
+      },
+      {
+        "item": "dragonminez:sacred_trillium_flower"
+      }
+    ]
+  ],
+  "result": {
+    "item": "minecraft:suspicious_stew",
+    "nbt": {
+      "Effects": [
+        {
+          "EffectId": 26,
+          "forge:effect_id": "minecraft:luck",
+          "EffectDuration": 100
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "type": "farmersdelight:cutting",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "farmersdelight"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.farmersDelight"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "dragonminez:giant_fish_raw"
+    }
+  ],
+  "result": [
+    {
+      "count": 4,
+      "item": "farmersdelight:cod_slice"
+    },
+    {
+      "item": "minecraft:bone_meal"
+    }
+  ],
+  "tool": [
+    {
+      "type": "farmersdelight:tool_action",
+      "action": "knife_dig"
+    },
+    {
+      "tag": "forge:tools/knives"
+    }
+  ]
+}

@@ -34,8 +34,8 @@ import java.util.UUID;
 // punch an incoming ki ball at the right moment and it flies off where you look. it's yours then, so it can hit whoever fired it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Swats {
-    private static final double CONE_DEG = 60;
-    private static final double MIN_SPEED = 0.8;
+    static final double CONE_DEG = 60;
+    static final double MIN_SPEED = 0.8;
     // a ball this close and coming at you, punched too early or too late, counts as a miss
     private static final double MISS_RANGE = 8;
     private static final int AFTER_SWAT_TICKS = 4;
@@ -89,6 +89,11 @@ public final class Swats {
             }
         }
         if (best == null) {
+            if (swatting && Fireballs.swat(level, p, eye, look, reach)) {
+                LOCKED_UNTIL.put(p.getUUID(), now + AFTER_SWAT_TICKS);
+                swats++;
+                return;
+            }
             if (ZeroConfig.SERVER.arrowCatch.get() && catchArrow(level, p, eye, look, reach)) {
                 LOCKED_UNTIL.put(p.getUUID(), now + AFTER_SWAT_TICKS);
                 return;
@@ -130,7 +135,10 @@ public final class Swats {
         b.hurtMarked = true;
         swats++;
         last = new Swat(p.getUUID(), was, b.getId(), motion);
-        Vec3 at = center(b);
+        impact(level, center(b));
+    }
+
+    static void impact(ServerLevel level, Vec3 at) {
         level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 10, 0.2, 0.2, 0.2, 0.4);
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 8, 0.15, 0.15, 0.15, 0.5);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0f, 1.1f);
