@@ -107,6 +107,7 @@ public final class Training {
     private static final Map<UUID, Out> OUT = new HashMap<>();
     private static final Map<UUID, Long> LAST_MENU = new HashMap<>();
     private static final Map<UUID, Long> LAST_FIGHT = new HashMap<>();
+    private static final Set<UUID> TOLD_ULTRA = new HashSet<>();
     // where copies died this tick or the last: items and orbs other mods drop there by hand are stopped too
     private static final List<Fallen> FALLEN = new ArrayList<>();
     private static int spawned;
@@ -619,7 +620,9 @@ public final class Training {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) forget(player);
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        forget(player);
+        TOLD_ULTRA.remove(player.getUUID());
     }
 
     /** Sends the player's copies away and forgets their cooldowns. */
@@ -638,6 +641,7 @@ public final class Training {
         OUT.clear();
         LAST_MENU.clear();
         LAST_FIGHT.clear();
+        TOLD_ULTRA.clear();
         FALLEN.clear();
     }
 
@@ -710,8 +714,9 @@ public final class Training {
     static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("dmzzero").then(Commands.literal("training")
                 .executes(c -> {
-                    Result r = open(c.getSource().getPlayerOrException());
-                    if (!"ok".equals(r.reason()) && !"cooldown".equals(r.reason())) c.getSource().sendFailure(r.line());
+                    ServerPlayer player = c.getSource().getPlayerOrException();
+                    Result r = open(player);
+                    if (tellsWhyNot(player, r)) c.getSource().sendFailure(r.line());
                     return "ok".equals(r.reason()) ? 1 : 0;
                 })
                 .then(Commands.literal("fight").then(Commands.argument("count", IntegerArgumentType.integer(1))
@@ -734,6 +739,11 @@ public final class Training {
                         .executes(c -> list(c.getSource(), ""))
                         .then(Commands.argument("search", StringArgumentType.greedyString())
                                 .executes(c -> list(c.getSource(), StringArgumentType.getString(c, "search")))))));
+    }
+
+    private static boolean tellsWhyNot(ServerPlayer player, Result r) {
+        if ("ok".equals(r.reason()) || "cooldown".equals(r.reason())) return false;
+        return !"ultra".equals(r.reason()) || TOLD_ULTRA.add(player.getUUID());
     }
 
     private static int list(CommandSourceStack source, String search) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
