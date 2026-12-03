@@ -14,6 +14,17 @@
     "dragonminez:gete_orange_capsule",
     "dragonminez:gete_blue_capsule",
     "dragonminez:mastery_capsule",
-    "dragonminez:empty_capsule"
+    "dragonminez:empty_capsule",
+    { "id": "dmzultra:character_capsule", "required": false },
+    { "id": "dmzultra:reforge_capsule", "required": false },
+    { "id": "dmzultra:gadget_smoke_capsule", "required": false },
+    { "id": "dmzultra:gadget_capsule_bike", "required": false },
+    { "id": "dmzultra:hover_car_capsule", "required": false },
+    { "id": "dmzultra:garage_capsule", "required": false },
+    { "id": "dmzultra:storage_capsule", "required": false },
+    { "id": "dmzultra:home_capsule_camping", "required": false },
+    { "id": "dmzultra:home_capsule_house", "required": false },
+    { "id": "dmzultra:home_capsule_dome", "required": false },
+    { "id": "dmzultra:craft_capsule", "required": false }
   ]
 }

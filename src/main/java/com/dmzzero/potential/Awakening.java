@@ -61,7 +61,7 @@ public final class Awakening {
 
     // called once dmz has finished the master's service
     public static boolean awaken(ServerPlayer player, String master) {
-        if (player == null || !MASTERS.contains(master)) return false;
+        if (player == null || PotentialChoice.usesUltras() || !MASTERS.contains(master)) return false;
         PotentialService.ensureRolled(player);
         int before = PotentialData.of(player);
         if (!canAwaken(enabled(), awakened(player), before)) return false;

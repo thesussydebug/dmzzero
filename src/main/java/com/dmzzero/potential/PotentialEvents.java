@@ -64,7 +64,7 @@ public final class PotentialEvents {
         if (!(event.getPlayer() instanceof ServerPlayer player)) return;
         int gain = event.getTpGain();
         if (gain <= 0) return;
-        double multiplier = Potential.tpMultiplier(PotentialData.of(player)) * ChamberDepths.tpMultiplier(player);
+        double multiplier = Potential.tpMultiplier(PotentialService.effective(player)) * ChamberDepths.tpMultiplier(player);
         if (multiplier == 1.0) return;
         UUID id = player.getUUID();
         Potential.TpScale scaled = Potential.scaleTp(gain, multiplier, TP_CARRY.getOrDefault(id, 0.0));

@@ -28,6 +28,7 @@ public final class PotentialCommand {
     }
 
     private static int show(CommandSourceStack source, ServerPlayer player, boolean self) throws CommandSyntaxException {
+        if (refusedForUltra(source)) return 0;
         int potential = PotentialData.of(player);
         if (potential == 0) {
             source.sendFailure(Component.translatableWithFallback("command.dmzzero.potential.none",
@@ -46,9 +47,17 @@ public final class PotentialCommand {
     }
 
     private static int set(CommandSourceStack source, ServerPlayer player, int potential) {
+        if (refusedForUltra(source)) return 0;
         PotentialService.set(player, potential);
         source.sendSuccess(() -> Component.translatableWithFallback("command.dmzzero.potential.set",
                 "Set %s's Potential to %s.", player.getDisplayName(), PotentialService.number(potential)), true);
         return potential;
+    }
+
+    private static boolean refusedForUltra(CommandSourceStack source) {
+        if (!PotentialChoice.usesUltras()) return false;
+        source.sendFailure(Component.translatableWithFallback("command.dmzzero.potential.ultra",
+                "This server uses DMZ Ultra's Potential instead of DMZ Zero's."));
+        return true;
     }
 }

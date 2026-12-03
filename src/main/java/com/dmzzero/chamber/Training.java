@@ -4,6 +4,7 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.TrainingMath.Beaten;
 import com.dmzzero.chamber.TrainingMath.Id;
+import com.dmzzero.compat.DmzUltra;
 import com.dmzzero.network.TrainingMenuS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.rival.RivalShadows;
@@ -134,6 +135,10 @@ public final class Training {
         return StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
     }
 
+    public static boolean on() {
+        return ZeroConfig.SERVER.training.get() && !DmzUltra.hasChamberTraining();
+    }
+
     public static boolean isCopy(Entity e) {
         return !(e instanceof Player) && e.getPersistentData().contains(TAG);
     }
@@ -242,7 +247,7 @@ public final class Training {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onKill(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
-        if (event.isCanceled() || dead.level().isClientSide() || !ZeroConfig.SERVER.training.get() || !loggable(dead)) return;
+        if (event.isCanceled() || dead.level().isClientSide() || !on() || !loggable(dead)) return;
         Entity source = event.getSource().getEntity();
         if (source instanceof Projectile p && p.getOwner() != null) source = p.getOwner();
         if (!(source instanceof ServerPlayer player)) return;
@@ -294,6 +299,10 @@ public final class Training {
 
     /** Why the player can't train right now, or null. */
     static Result blocked(ServerPlayer player) {
+        if (DmzUltra.hasChamberTraining()) {
+            return refuse("ultra", "message.dmzzero.training.ultra", "This server uses DMZ Ultra's Time Chamber training: press %s in the Time Chamber.",
+                    Component.keybind("key.dmzultra.time_chamber"));
+        }
         if (!ZeroConfig.SERVER.training.get()) {
             return refuse("off", "message.dmzzero.training.off", "Time Chamber training is off on this server.");
         }
@@ -596,7 +605,7 @@ public final class Training {
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         clear(player);
-        if (!ZeroConfig.SERVER.training.get() || !event.getTo().equals(HTCDimension.HTC_KEY)) return;
+        if (!on() || !event.getTo().equals(HTCDimension.HTC_KEY)) return;
         Component link = Component.translatableWithFallback("message.dmzzero.training.link", "[Training]").withStyle(s -> s
                 .withColor(ChatFormatting.AQUA).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dmzzero training"))

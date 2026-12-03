@@ -167,6 +167,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue potentialTp;
         public final ForgeConfigSpec.DoubleValue potentialMastery;
         public final ForgeConfigSpec.DoubleValue zenkaiPerLevel;
+        public final ForgeConfigSpec.BooleanValue useUltraPotential;
         public final ForgeConfigSpec.BooleanValue sense;
         public final ForgeConfigSpec.IntValue senseRange;
         public final ForgeConfigSpec.DoubleValue senseRatio;
@@ -469,6 +470,8 @@ public final class ZeroConfig {
                     .defineInRange("masteryPerLevel", Potential.MASTERY_PER_LEVEL, 0.0, 10.0);
             zenkaiPerLevel = b.comment("Zenkai boost added for each Potential level above 1, in normal boosts. 0 turns it off.")
                     .defineInRange("zenkaiPerLevel", 1.0, 0.0, 4.0);
+            useUltraPotential = b.comment("With DMZ Ultra 0.7.0 or later, use Ultra's Potential instead of DMZ Zero's. A change takes effect after a restart.")
+                    .define("useUltraPotential", false);
             b.pop();
 
             b.push("tenaciousBody");
@@ -1166,7 +1169,7 @@ public final class ZeroConfig {
                     .defineInRange("masteryMultiplier", 3.0, 1.0, 10.0);
 
             b.push("training");
-            training = b.comment("Refight the saga bosses and mobs you've beaten as training copies that drop nothing (key K, /dmzzero training).")
+            training = b.comment("Refight the bosses and mobs you've beaten as copies that drop nothing (key K). DMZ Ultra 0.7.0 or later turns it off.")
                     .define("enabled", true);
             trainingOnlyInChamber = b.comment("Training copies only come in the Time Chamber.")
                     .define("onlyInChamber", true);

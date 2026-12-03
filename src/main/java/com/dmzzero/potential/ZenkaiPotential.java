@@ -17,7 +17,7 @@ public final class ZenkaiPotential {
 
     public static double scale(StatsData data, double base, String source) {
         if (data == null || !(data.getPlayer() instanceof ServerPlayer player)) return base;
-        int potential = PotentialData.of(player);
+        int potential = PotentialService.effective(player);
         double multiplier = Potential.zenkaiMultiplier(potential, ZeroConfig.read(ZeroConfig.SERVER.zenkaiPerLevel, 1.0));
         lastMultiplier = multiplier;
         scaled++;

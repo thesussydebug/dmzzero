@@ -1,7 +1,7 @@
 package com.dmzzero.mixin;
 
 import com.dmzzero.potential.Potential;
-import com.dmzzero.potential.PotentialData;
+import com.dmzzero.potential.PotentialService;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.character.Character;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +19,6 @@ public abstract class CharacterMasteryMixin {
     @ModifyVariable(method = "gainMastery", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private double dmzzero$potentialMastery(double amount) {
         if (amount <= 0 || statsData == null || !(statsData.getPlayer() instanceof ServerPlayer player)) return amount;
-        return amount * Potential.masteryMultiplier(PotentialData.of(player));
+        return amount * Potential.masteryMultiplier(PotentialService.effective(player));
     }
 }

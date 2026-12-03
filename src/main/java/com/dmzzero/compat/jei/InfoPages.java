@@ -91,7 +91,7 @@ final class InfoPages {
     private static Page capsuleCase() {
         if (!on(ZeroConfig.SERVER.capsuleCase)) return null;
         return new Page(new ItemStack(ZeroRegistry.CAPSULE_CASE.get()), List.of(
-                text("capsule_case", "Holds DMZ's stat, mastery and empty capsules, a stack in each of its 12 compartments. Use it to open it, or right-click capsules onto it.")));
+                text("capsule_case", "Holds DMZ's stat, mastery and empty capsules, a stack in each of its 12 compartments. With DMZ Ultra installed, it holds Ultra's capsules too. Use it to open it, or right-click capsules onto it.")));
     }
 
     private static Page mightTreeFruit() {

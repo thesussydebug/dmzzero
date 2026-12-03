@@ -25,8 +25,12 @@ public final class PotentialService {
         return data != null && data.getStatus().isHasCreatedCharacter();
     }
 
+    public static int effective(ServerPlayer player) {
+        return PotentialChoice.usesUltras() ? 0 : PotentialData.of(player);
+    }
+
     public static void ensureRolled(ServerPlayer player) {
-        if (PotentialData.of(player) != 0 || !hasCharacter(player)) return;
+        if (PotentialChoice.usesUltras() || PotentialData.of(player) != 0 || !hasCharacter(player)) return;
         int potential = Potential.roll(player.getRandom().nextDouble());
         PotentialData.store(player, potential);
         ZeroNetwork.sendPotential(player, potential);
@@ -42,7 +46,7 @@ public final class PotentialService {
     }
 
     public static void sync(ServerPlayer player) {
-        ZeroNetwork.sendPotential(player, PotentialData.of(player));
+        ZeroNetwork.sendPotential(player, effective(player));
     }
 
     public static Component tooltipLine(int potential) {
