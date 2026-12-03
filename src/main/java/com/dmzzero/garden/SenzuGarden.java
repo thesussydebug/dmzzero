@@ -79,6 +79,7 @@ public final class SenzuGarden {
 
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (!ZeroRegistry.registeredHere()) return;
         BlockPos pos = event.getPos();
         if (!(event.getLevel() instanceof ServerLevel level)) {
             // the client doesn't go on to eat the bean it's planting

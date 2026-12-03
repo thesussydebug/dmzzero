@@ -1,6 +1,7 @@
 package com.dmzzero.client;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.blast.BlastAttack;
 import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.settings.ConfigFiles;
@@ -473,6 +474,7 @@ public final class SettingsScreen extends Screen {
         if (value == FightTrack.RANDOM) return Component.translatableWithFallback("dmzzero.settings.randomTrack", "Random Dragon Ball track");
         if (value instanceof FightTrack track) return Component.literal(FightTrack.withoutLead(Component.translatable(track.discKey()).getString()));
         if (value instanceof MasteryPlace place) return Component.translatableWithFallback(place.key(), place.english());
+        if (value instanceof BlastAttack attack) return Component.translatableWithFallback(attack.key(), attack.english());
         return Component.literal(SettingsText.show(value));
     }
 

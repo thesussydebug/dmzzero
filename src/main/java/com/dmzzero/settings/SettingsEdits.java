@@ -60,6 +60,10 @@ public final class SettingsEdits {
         apply();
     }
 
+    public <T> void set(ForgeConfigSpec.ConfigValue<T> value, T changed) {
+        all.stream().filter(item -> item.value() == value).findFirst().ifPresent(item -> set(item, changed));
+    }
+
     /** Writes the changes to the file. False when it can't be read whole or replaced: they count until the game closes. */
     public boolean save() {
         long start = System.nanoTime();
@@ -82,28 +86,34 @@ public final class SettingsEdits {
     // a private copy of the file takes its place in one step, so a reload reads the whole old file or the whole new one
     private void write() throws IOException {
         Path file = config.get().getNioPath().toRealPath();
-        Path next = file.resolveSibling(file.getFileName() + ".new");
         try (CommentedFileConfig copy = CommentedFileConfig.builder(file).preserveInsertionOrder().build()) {
             copy.load();
             for (SettingsTree.Item item : all) {
                 if (copy.get(item.value().getPath()) == null) throw new IOException(item.path() + " is missing from the file");
             }
             pending.forEach((item, value) -> copy.set(item.value().getPath(), value));
+            replaceFile(copy, file);
+        }
+        apply();
+    }
+
+    static void replaceFile(CommentedFileConfig copy, Path file) throws IOException {
+        Path next = file.resolveSibling(file.getFileName() + ".new");
+        try {
             copy.configFormat().createWriter().write(copy, next, WritingMode.REPLACE);
             Files.move(next, file, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(next);
         }
-        apply();
     }
 
     private void apply() {
-        pending.forEach(this::replace);
+        pending.forEach((item, value) -> replace(config.get(), item, value));
     }
 
-    private void replace(SettingsTree.Item item, Object value) {
+    static void replace(Config live, SettingsTree.Item item, Object value) {
         List<String> path = item.value().getPath();
-        Object section = config.get().get(path.subList(0, path.size() - 1));
+        Object section = live.get(path.subList(0, path.size() - 1));
         if (section instanceof Config c) c.valueMap().replace(path.get(path.size() - 1), value);
         item.value().clearCache();
     }

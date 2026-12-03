@@ -93,15 +93,21 @@ public final class Moon {
             if (revert) shrink(pl);
         }
         DMZZero.LOG.info("[DMZ Zero] {} destroyed the moon in {}", by, level.dimension().location());
+        MoonWish.update();
+    }
+
+    static Component back() {
+        return Component.translatableWithFallback("dmzzero.moon.back", "The moon is back in the sky.").withStyle(ChatFormatting.AQUA);
     }
 
     public static void restore(ServerLevel level) {
         MoonSave.get(level).restore();
-        Component told = Component.translatableWithFallback("dmzzero.moon.back", "The moon is back in the sky.").withStyle(ChatFormatting.AQUA);
+        Component told = back();
         for (ServerPlayer pl : level.players()) {
             ZeroNetwork.send(pl, new MoonS2C(false, false));
             pl.sendSystemMessage(told);
         }
+        MoonWish.update();
     }
 
     // with the moon gone, an oozaru by the moon shrinks back, as gohan did; one kept up by a fake moon nearby stays
@@ -145,7 +151,7 @@ public final class Moon {
 
     public static boolean tickReturn(ServerLevel level) {
         MoonSave s = MoonSave.get(level);
-        if (!s.gone() || level.getGameTime() < s.returnsAt()) return false;
+        if (!s.gone() || !MoonMath.returnsByItself(level.getGameTime(), s.returnsAt(), ZeroConfig.SERVER.moonOnlyByWish.get())) return false;
         restore(level);
         return true;
     }
@@ -184,7 +190,10 @@ public final class Moon {
                                 .executes(ctx -> destroyCommand(ctx.getSource())))
                         .then(Commands.literal("restore")
                                 .requires(src -> src.hasPermission(2))
-                                .executes(ctx -> restoreCommand(ctx.getSource())))));
+                                .executes(ctx -> restoreCommand(ctx.getSource())))
+                        .then(Commands.literal("wish")
+                                .requires(src -> src.hasPermission(2))
+                                .executes(ctx -> MoonWish.grant(ctx.getSource())))));
     }
 
     private static int status(CommandSourceStack src) {
@@ -194,12 +203,19 @@ public final class Moon {
             return 0;
         }
         MoonSave s = MoonSave.get(level);
-        Component line = s.gone()
-                ? Component.translatableWithFallback("dmzzero.moon.status.gone", "The moon is gone, destroyed by %s. It comes back in %s min.",
-                s.by(), MoonMath.minutesLeft(level.getGameTime(), s.returnsAt()))
-                : Component.translatableWithFallback("dmzzero.moon.status.up", "The moon is in the sky.");
+        Component line = s.gone() ? goneLine(level, s) : Component.translatableWithFallback("dmzzero.moon.status.up", "The moon is in the sky.");
         src.sendSuccess(() -> line, false);
         return 1;
+    }
+
+    private static Component goneLine(ServerLevel level, MoonSave s) {
+        if (!ZeroConfig.SERVER.moonOnlyByWish.get()) {
+            return Component.translatableWithFallback("dmzzero.moon.status.gone", "The moon is gone, destroyed by %s. It comes back in %s min.",
+                    s.by(), MoonMath.minutesLeft(level.getGameTime(), s.returnsAt()));
+        }
+        return ZeroConfig.SERVER.moonWish.get()
+                ? Component.translatableWithFallback("dmzzero.moon.status.wish", "The moon is gone, destroyed by %s. Only a wish to Shenron or Porunga brings it back.", s.by())
+                : Component.translatableWithFallback("dmzzero.moon.status.op", "The moon is gone, destroyed by %s. Only an op can bring it back.", s.by());
     }
 
     private static int destroyCommand(CommandSourceStack src) {

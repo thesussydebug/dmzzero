@@ -6,6 +6,8 @@ import com.dmzzero.impact.ImpactWorld;
 import com.dmzzero.impact.Leaves;
 import com.dmzzero.network.ImpactPulseS2C;
 import com.dmzzero.network.ZeroNetwork;
+import com.dmzzero.sound.FarSound;
+import com.dmzzero.sound.SoundTravel;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.init.MainParticles;
 import com.dragonminez.common.stats.StatsCapability;
@@ -22,15 +24,18 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -70,11 +75,13 @@ public final class FlightImpacts {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
         boolean touchdowns = Touchdowns.enabled();
         boolean flight = ZeroConfig.SERVER.wake.get() || ZeroConfig.SERVER.sonicBoom.get() || ZeroConfig.SERVER.throughTrees.get();
-        if (!touchdowns && !flight) return;
+        Entity nimbus = steeredNimbus(player);
+        if (!touchdowns && !flight && nimbus == null) return;
         boolean skill = flySkill(player);
         long now = player.server.getTickCount();
         if (touchdowns) Touchdowns.step(player, player.position(), Touchdowns.grounded(player), skill, now);
-        if (flight) step(player, player.position(), skill && airborne(player), now);
+        if (nimbus != null) glide(player, nimbus.position());
+        else if (flight) step(player, player.position(), skill && airborne(player), now);
     }
 
     @SubscribeEvent
@@ -85,6 +92,13 @@ public final class FlightImpacts {
     @SubscribeEvent
     public static void onChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         State s = STATES.get(event.getEntity().getUUID());
+        if (s != null) s.track.reset();
+    }
+
+    @SubscribeEvent
+    public static void onMount(EntityMountEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntityMounting() instanceof ServerPlayer player)) return;
+        State s = STATES.get(player.getUUID());
         if (s != null) s.track.reset();
     }
 
@@ -122,6 +136,20 @@ public final class FlightImpacts {
         if (ZeroConfig.SERVER.throughTrees.get() && speed >= ZeroConfig.SERVER.throughSpeed.get()) {
             ThroughTrees.clear(level, player, at, s.track.direction(), speed);
         }
+    }
+
+    @Nullable
+    private static Entity steeredNimbus(ServerPlayer player) {
+        Entity ridden = player.getVehicle();
+        boolean steers = Nimbus.is(ridden) && ridden.getControllingPassenger() == player;
+        return steers && ZeroConfig.SERVER.nimbusWake.get() ? ridden : null;
+    }
+
+    public static void glide(ServerPlayer player, Vec3 at) {
+        State s = STATES.computeIfAbsent(player.getUUID(), id -> new State());
+        s.track.add(at.x, at.y, at.z);
+        double speed = s.track.speed();
+        if (speed >= ZeroConfig.SERVER.wakeSpeed.get()) wake(player.serverLevel(), at, s.track.direction(), speed);
     }
 
     static void wake(ServerLevel level, Vec3 at, double[] dir, double speed) {
@@ -245,7 +273,11 @@ public final class FlightImpacts {
         level.sendParticles(ParticleTypes.EXPLOSION, x - ax, y - ay, z - az, 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.FLASH, x, y, z, 1, 0, 0, 0, 0);
         level.playSound(null, x, y, z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.0f, 0.55f);
-        level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.PLAYERS, 3.0f, 0.6f);
+        if (FarSound.on()) {
+            FarSound.play(level, new Vec3(x, y, z), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.PLAYERS, 0.6f, ZeroConfig.SERVER.soundRange.get());
+        } else {
+            level.playSound(null, x, y, z, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.PLAYERS, SoundTravel.SOURCE_VOLUME, 0.6f);
+        }
         ZeroNetwork.sendAround(level, at, BOOM_RANGE, new ImpactPulseS2C(x, y, z, 1.1f, (float) BOOM_RANGE, 0xFFFFFF, 0.12f, 0f));
         if (ImpactWorld.destructionAllowed(player)) ImpactWorld.shatterAll(level, player, new Vec3(x, y, z), BOOM_SHATTER, 24);
         Leaves.tear(level, new Vec3(x, y, z), BOOM_LEAVES, 1f);

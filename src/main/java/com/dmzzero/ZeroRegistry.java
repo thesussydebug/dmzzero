@@ -53,18 +53,28 @@ public final class ZeroRegistry {
 
     static {
         LOOT_MODIFIERS.register("find", () -> FindModifier.CODEC);
-        TABS.register("main", () -> CreativeModeTab.builder()
+        TABS.register("main", ZeroRegistry::mainTab);
+    }
+
+    private ZeroRegistry() {
+    }
+
+    private static CreativeModeTab mainTab() {
+        Item icon = TAB_ICON.get();
+        return CreativeModeTab.builder()
                 .title(Component.translatableWithFallback("itemGroup.dmzzero", "DMZ Zero"))
-                .icon(() -> new ItemStack(TAB_ICON.get()))
+                .icon(() -> new ItemStack(icon))
                 .displayItems((parameters, output) -> {
+                    if (!registeredHere()) return;
                     output.accept(BOTTOMLESS_SENZU_BAG.get());
                     output.accept(CAPSULE_CASE.get());
                     output.accept(SENZU_BUSH_ITEM.get());
                 })
-                .build());
+                .build();
     }
 
-    private ZeroRegistry() {
+    public static boolean registeredHere() {
+        return SENZU_BUSH_ITEM.isPresent();
     }
 
     static void register(IEventBus modBus) {

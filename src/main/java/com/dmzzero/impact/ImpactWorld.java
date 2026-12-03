@@ -4,6 +4,8 @@ import com.dmzzero.ZeroConfig;
 import com.dmzzero.heal.AttachedBlocks;
 import com.dmzzero.heal.DoubleBlocks;
 import com.dmzzero.heal.WorldHealing;
+import com.dmzzero.sound.FarSound;
+import com.dmzzero.sound.SoundTravel;
 import com.dragonminez.common.init.MainGameRules;
 import com.dragonminez.common.init.MainParticles;
 import net.minecraft.core.BlockPos;
@@ -188,8 +190,11 @@ public final class ImpactWorld {
         return changed;
     }
 
-    public static void shockwave(ServerLevel level, ServerPlayer player, ImpactProfile p) {
-        shockwave(level, player.position().add(0, 0.15, 0), p);
+    public static void shockwaveHeardFar(ServerLevel level, ServerPlayer player, ImpactProfile p) {
+        Vec3 at = player.position().add(0, 0.15, 0);
+        shockwave(level, at, p);
+        double range = SoundTravel.burstRange(p.tier(), ZeroConfig.SERVER.soundRange.get());
+        if (range > 0 && FarSound.on()) FarSound.play(level, at, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST_FAR, SoundSource.PLAYERS, 0.5f, range);
     }
 
     public static void shockwave(ServerLevel level, Vec3 at, ImpactProfile p) {

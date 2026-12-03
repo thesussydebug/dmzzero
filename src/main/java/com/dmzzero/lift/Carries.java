@@ -6,7 +6,6 @@ import com.dmzzero.status.TickCost;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -102,8 +101,7 @@ public final class Carries {
         if (!"ok".equals(why)) return why;
         if (target.level() != carrier.level()) return "too_far";
         if (!target.startRiding(carrier, true)) return "full";
-        // vanilla tells everyone watching the carrier, but not the carrier themself
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tell(carrier);
         CARRIED.put(carrier.getUUID(), target.getUUID());
         CROUCHING.remove(carrier.getUUID());
         carrier.displayClientMessage(Component.translatableWithFallback("message.dmzzero.carry.picked",
@@ -160,7 +158,7 @@ public final class Carries {
         Entity carried = carrier.getFirstPassenger();
         carrier.ejectPassengers();
         if (carried != null && !(carried instanceof Player)) setDown(carrier, carried);
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tell(carrier);
     }
 
     // vanilla leaves it on top of the carrier's head; it goes in front of them, at their feet, where there's room
@@ -183,7 +181,7 @@ public final class Carries {
         if (!event.isDismounting() || event.getLevel().isClientSide()) return;
         if (!(event.getEntityBeingMounted() instanceof ServerPlayer carrier) || !(event.getEntityMounting() instanceof LivingEntity carried)
                 || carried instanceof Player) return;
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tellAfterDismount(carrier);
         int floatTicks = ZeroConfig.SERVER.liftFloatSeconds.get() * 20;
         if (floatTicks > 0 && !carrier.onGround()) {
             carried.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, floatTicks, 0, false, false, true));

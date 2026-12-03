@@ -9,10 +9,11 @@ import mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
 import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.registration.IExtraIngredientRegistration;
+import mezz.jei.api.registration.IModIngredientRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +27,7 @@ import java.util.List;
 public final class ZeroJeiPlugin implements IModPlugin {
     private static final ResourceLocation ID = new ResourceLocation(DMZZero.MOD_ID, "jei");
     private static final ResourceLocation TAB_ICON = new ResourceLocation(DMZZero.MOD_ID, "tab_icon");
+    private final JeiCatalog catalog = new JeiCatalog();
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -55,10 +57,18 @@ public final class ZeroJeiPlugin implements IModPlugin {
     }
 
     @Override
+    public void registerIngredients(IModIngredientRegistration registration) {
+        catalog.registerIngredients(registration);
+    }
+
+    @Override
+    public void registerCategories(IRecipeCategoryRegistration registration) {
+        catalog.registerCategories(registration);
+    }
+
+    @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        for (InfoPages.Page page : InfoPages.all()) {
-            registration.addItemStackInfo(page.stack(), page.lines().toArray(new Component[0]));
-        }
+        catalog.registerRecipes(registration);
     }
 
     // JEI lists every item no creative tab holds, and the tab's icon is one
@@ -68,5 +78,11 @@ public final class ZeroJeiPlugin implements IModPlugin {
         if (icon != null && icon != Items.AIR) {
             runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, List.of(new ItemStack(icon)));
         }
+        catalog.start(runtime);
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        catalog.stop();
     }
 }

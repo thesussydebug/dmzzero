@@ -4,5 +4,40 @@
     "sounds": [
       "dmzzero:radar_beep"
     ]
+  },
+  "ki.transform": {
+    "subtitle": "sounds.dragonminez.transform_on",
+    "sounds": [
+      {
+        "name": "dmzzero:ki/transform"
+      }
+    ]
+  },
+  "ki.detransform": {
+    "subtitle": "sounds.dragonminez.transform_off",
+    "sounds": [
+      {
+        "name": "dmzzero:ki/detransform",
+        "volume": 0.7
+      }
+    ]
+  },
+  "ki.no_ki_detransform": {
+    "subtitle": "sounds.dragonminez.no_ki_form",
+    "sounds": [
+      {
+        "name": "dmzzero:ki/no_ki_detransform",
+        "volume": 0.624
+      }
+    ]
+  },
+  "ki.ki_blast": {
+    "subtitle": "sounds.dragonminez.kiblast_shoot",
+    "sounds": [
+      {
+        "name": "dmzzero:ki/ki_blast",
+        "volume": 0.355
+      }
+    ]
   }
 }

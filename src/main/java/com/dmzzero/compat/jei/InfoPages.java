@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// the "i" tab text for each item DMZ Zero adds or changes: where it comes from and what it is for. JEI registers these
-// when it loads, so a number comes from the server's settings when the player has joined one, and from their own file before.
+// the "i" tab text for each item DMZ Zero adds or changes: where it comes from and what it is for. JeiCatalog replaces
+// the pages when they change, so a number follows the server's settings once they arrive, and the player's own file before.
 // to add a page: write a method that returns a Page (or null when its item or its feature is missing) and list it in PAGES
 final class InfoPages {
     private static final ResourceLocation SENZU_BEAN = new ResourceLocation("dragonminez", "senzu_bean");
@@ -33,8 +33,13 @@ final class InfoPages {
     private InfoPages() {
     }
 
+    static Object source() {
+        return all().stream().map(Page::lines).toList();
+    }
+
     static List<Page> all() {
         List<Page> pages = new ArrayList<>();
+        if (!ZeroRegistry.registeredHere()) return pages;
         for (Supplier<Page> page : PAGES) {
             Page p = page.get();
             if (p != null) pages.add(p);

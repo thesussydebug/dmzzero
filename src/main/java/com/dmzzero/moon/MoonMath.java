@@ -55,6 +55,10 @@ public final class MoonMath {
         return now + days * DAY;
     }
 
+    public static boolean returnsByItself(long now, long returnsAt, boolean onlyByWish) {
+        return !onlyByWish && now >= returnsAt;
+    }
+
     public static long minutesLeft(long now, long returnsAt) {
         return Math.max(0, (long) Math.ceil((returnsAt - now) / MINUTE));
     }

@@ -1,13 +1,18 @@
 package com.dmzzero;
 
 import com.dmzzero.music.FightTrack;
+import com.dmzzero.blast.BlastColor;
+import com.dmzzero.blast.BlastHold;
+import com.dmzzero.blast.BlastTap;
 import com.dmzzero.potential.Potential;
 import com.dmzzero.carts.CartMath;
 import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.settings.SettingsTree;
+import com.dmzzero.sound.KiSound;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
+import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -86,6 +91,13 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue standoffRange;
         public final ForgeConfigSpec.BooleanValue wake;
         public final ForgeConfigSpec.BooleanValue sonicBoom;
+        public final ForgeConfigSpec.BooleanValue nimbusWake;
+        public final ForgeConfigSpec.DoubleValue nimbusSpeed;
+        public final ForgeConfigSpec.DoubleValue carSpeed;
+        public final ForgeConfigSpec.DoubleValue capsuleCorpSpeed;
+        public final ForgeConfigSpec.DoubleValue spacePodSpeed;
+        public final ForgeConfigSpec.DoubleValue friezaCapsuleSpeed;
+        public final ForgeConfigSpec.BooleanValue kiBlastLaser;
         public final ForgeConfigSpec.DoubleValue wakeSpeed;
         public final ForgeConfigSpec.IntValue wakeHeight;
         public final ForgeConfigSpec.DoubleValue boomSpeed;
@@ -207,9 +219,15 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue techniqueNames;
         public final ForgeConfigSpec.BooleanValue moonDestroyable;
         public final ForgeConfigSpec.IntValue moonReturnDays;
+        public final ForgeConfigSpec.BooleanValue moonWish;
+        public final ForgeConfigSpec.BooleanValue moonOnlyByWish;
         public final ForgeConfigSpec.BooleanValue moonRevertsOozaru;
         public final ForgeConfigSpec.BooleanValue moonOozaruAnyMoon;
         public final ForgeConfigSpec.DoubleValue moonOozaruLookDegrees;
+        public final ForgeConfigSpec.BooleanValue soundFar;
+        public final ForgeConfigSpec.BooleanValue soundDelay;
+        public final ForgeConfigSpec.IntValue soundSpeed;
+        public final ForgeConfigSpec.IntValue soundRange;
         public final ForgeConfigSpec.BooleanValue clashColors;
         public final ForgeConfigSpec.BooleanValue swat;
         public final ForgeConfigSpec.DoubleValue swatReach;
@@ -266,6 +284,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue standGinyuPoses;
         public final ForgeConfigSpec.BooleanValue lifts;
         public final ForgeConfigSpec.DoubleValue liftReach;
+        public final ForgeConfigSpec.BooleanValue liftPartyOnly;
         public final ForgeConfigSpec.IntValue liftFloatSeconds;
         public final ForgeConfigSpec.BooleanValue carryAnimals;
         public final ForgeConfigSpec.BooleanValue carryVillagers;
@@ -285,6 +304,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue statusTiming;
         public final ForgeConfigSpec.IntValue statusSeconds;
         public final ForgeConfigSpec.BooleanValue leaves;
+        public final ForgeConfigSpec.BooleanValue chargeLeaves;
         public final ForgeConfigSpec.BooleanValue leafStrip;
         public final ForgeConfigSpec.IntValue leafStripTier;
         public final ForgeConfigSpec.BooleanValue ceilings;
@@ -550,6 +570,8 @@ public final class ZeroConfig {
                     .define("clashColors", true);
             leaves = b.comment("Shockwaves, sonic booms and smashes near trees tear leaves loose. Particles only.")
                     .define("leaves", true);
+            chargeLeaves = b.comment("Charging ki or powering up near trees shakes a few leaves loose. Particles only.")
+                    .define("chargeLeaves", true);
             leafStrip = b.comment("With destruction on, strong forms' shockwaves strip leaf blocks. They heal like other ki damage.")
                     .define("leafStrip", true);
             leafStripTier = b.comment("Weakest form tier whose shockwave strips leaf blocks. Super Saiyan 3 is 4.")
@@ -725,6 +747,11 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("ki");
+            b.push("blast");
+            kiBlastLaser = b.comment("Players may fire a laser instead of the basic ki blast, at the same ki cost, damage and cooldown.")
+                    .define("laser", true);
+            b.pop();
+
             b.push("share");
             teachKi = b.comment("Giving ki teaches both players each other's ki, so Power Sense can name them.")
                     .define("teachKi", true);
@@ -845,6 +872,8 @@ public final class ZeroConfig {
             b.push("flight");
             wake = b.comment("Fast, low flight leaves a wake of spray, leaves, dust or snow.")
                     .define("wake", true);
+            nimbusWake = b.comment("Riding a Flying Nimbus or a Black Nimbus fast and low leaves the same wake.")
+                    .define("nimbusWake", true);
             wakeSpeed = b.comment("Flight speed that leaves a wake, in blocks per tick. DMZ's flight tops out near 2.")
                     .defineInRange("wakeSpeed", 0.6, 0.1, 10.0);
             wakeHeight = b.comment("Most blocks above the ground that still leave a wake.")
@@ -918,10 +947,12 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("lifts");
-            lifts = b.comment("Crouch and right-click a party member with an empty hand, then stand up, to ride on their back.")
+            lifts = b.comment("Crouch and right-click a player with an empty hand, then stand up, to ride on their back.")
                     .define("enabled", true);
-            liftReach = b.comment("Most blocks away a party member can be to climb on.")
+            liftReach = b.comment("Most blocks away the other player can be to climb on.")
                     .defineInRange("reach", 4.0, 1.0, 8.0);
+            liftPartyOnly = b.comment("Only party members can climb on each other's backs. Off: others can too, once the carrier crouch-clicks them back.")
+                    .define("partyOnly", false);
             liftFloatSeconds = b.comment("Seconds of slow falling after you let go in the air. 0 turns it off.")
                     .defineInRange("floatSeconds", 5, 0, 30);
             carryAnimals = b.comment("Crouch and right-click an animal with an empty hand to carry it over your head. Pets only by their owner.")
@@ -943,6 +974,19 @@ public final class ZeroConfig {
                     .defineInRange("kiCost", 0.05, 0.0, 1.0);
             shoulderPartyOnly = b.comment("Only the traveller's DragonMineZ party can go along.")
                     .define("partyOnly", true);
+            b.pop();
+
+            b.push("vehicles");
+            nimbusSpeed = b.comment("How fast both Nimbuses fly, climb and boost, as a share of DragonMineZ's own. 2 is twice as fast.")
+                    .defineInRange("nimbus", 1.0, 0.25, 2.0);
+            carSpeed = b.comment("How fast the Car drives, as a share of DragonMineZ's own. 2 is twice as fast.")
+                    .defineInRange("car", 1.0, 0.25, 2.0);
+            capsuleCorpSpeed = b.comment("How fast the Capsule Corp. 576 flies, climbs and boosts, as a share of DragonMineZ's own. 2 is twice as fast.")
+                    .defineInRange("capsuleCorp576", 1.0, 0.25, 2.0);
+            spacePodSpeed = b.comment("How fast the Space Pod flies, climbs and boosts, as a share of DragonMineZ's own. 2 is twice as fast.")
+                    .defineInRange("spacePod", 1.0, 0.25, 2.0);
+            friezaCapsuleSpeed = b.comment("How fast Frieza's Capsule goes, climbs and boosts, as a share of DragonMineZ's own. 2 is twice as fast.")
+                    .defineInRange("friezaCapsule", 1.0, 0.25, 2.0);
             b.pop();
             b.pop();
 
@@ -1016,12 +1060,27 @@ public final class ZeroConfig {
                     .define("destroyable", true);
             moonReturnDays = b.comment("In-game days until a destroyed moon returns. One day is 20 minutes.")
                     .defineInRange("returnDays", 3, 1, 100);
+            moonWish = b.comment("While a moon is gone, Shenron and Porunga can grant Bring back the moon.")
+                    .define("wish", true);
+            moonOnlyByWish = b.comment("A destroyed moon never comes back by itself, only by the wish. Ops can still restore it.")
+                    .define("onlyByWish", false);
             moonRevertsOozaru = b.comment("Destroying the moon reverts Oozaru in that dimension, unless a Fake Moon is near them.")
                     .define("revertsOozaru", true);
             moonOozaruAnyMoon = b.comment("Every moon but the new moon lets a Saiyan go Oozaru. Off: the full moon only, 1 night in 8, as in DragonMineZ.")
                     .define("oozaruAnyMoon", true);
             moonOozaruLookDegrees = b.comment("How far off the moon you can look to start the Oozaru charge. Straight up always counts. 0 leaves only that.")
                     .defineInRange("oozaruLookDegrees", 18.0, 0.0, 45.0);
+            b.pop();
+
+            b.push("sound");
+            soundFar = b.comment("Sonic booms and strong forms' bursts can be heard far away, out to the range below.")
+                    .define("far", true);
+            soundDelay = b.comment("Far-off booms reach players a moment after the flash, at the speed of sound. Up close nothing changes.")
+                    .define("delay", true);
+            soundSpeed = b.comment("How fast sound travels, in blocks a second. A block is a metre, so 343 is real.")
+                    .defineInRange("speed", 343, 50, 2000);
+            soundRange = b.comment("How far a sonic boom or a strong form's burst can be heard, in blocks.")
+                    .defineInRange("range", 192, 48, 512);
             b.pop();
 
             b.push("villages");
@@ -1437,7 +1496,12 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue masteryBar;
         public final ForgeConfigSpec.EnumValue<MasteryPlace> masteryBarPlace;
         public final ForgeConfigSpec.DoubleValue masteryBarSize;
+        public final ForgeConfigSpec.BooleanValue fusionBar;
+        public final ForgeConfigSpec.EnumValue<MasteryPlace> fusionBarPlace;
+        public final ForgeConfigSpec.DoubleValue fusionBarSize;
         public final ForgeConfigSpec.BooleanValue hexagonFormColor;
+        public final ForgeConfigSpec.BooleanValue jeiMasters;
+        public final ForgeConfigSpec.BooleanValue jeiWishes;
         public final ForgeConfigSpec.BooleanValue auraTint;
         public final ForgeConfigSpec.BooleanValue pingLabels;
         public final ForgeConfigSpec.BooleanValue chamberReadout;
@@ -1448,6 +1512,14 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue kiLight;
         public final ForgeConfigSpec.BooleanValue beamWake;
         public final ForgeConfigSpec.BooleanValue kiTrails;
+        public final ForgeConfigSpec.BooleanValue nimbusTrails;
+        public final ForgeConfigSpec.BooleanValue missingServerLine;
+        public final ForgeConfigSpec.BooleanValue kiBlast;
+        public final ForgeConfigSpec.EnumValue<BlastTap> kiBlastTap;
+        public final ForgeConfigSpec.EnumValue<BlastHold> kiBlastHold;
+        public final ForgeConfigSpec.BooleanValue kiBlastOwnColors;
+        public final ForgeConfigSpec.ConfigValue<String> kiBlastInside;
+        public final ForgeConfigSpec.ConfigValue<String> kiBlastEdge;
         public final ForgeConfigSpec.BooleanValue watchMarkers;
         public final ForgeConfigSpec.BooleanValue chant;
         public final ForgeConfigSpec.IntValue chantTicks;
@@ -1456,6 +1528,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue gatherAt;
         public final ForgeConfigSpec.BooleanValue landingCrouch;
         public final ForgeConfigSpec.BooleanValue waterRipples;
+        public final ForgeConfigSpec.BooleanValue hoverRipples;
         public final ForgeConfigSpec.BooleanValue fightMusic;
         public final ForgeConfigSpec.EnumValue<FightTrack> fightTrack;
         public final ForgeConfigSpec.DoubleValue fightMusicVolume;
@@ -1466,6 +1539,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue sleepBubble;
         public final ForgeConfigSpec.BooleanValue sleepFlat;
         public final ForgeConfigSpec.BooleanValue sleepBubblePop;
+        public final ForgeConfigSpec.BooleanValue kiSounds;
+        public final Map<KiSound, ForgeConfigSpec.DoubleValue> kiSoundVolumes = new EnumMap<>(KiSound.class);
 
         Client(ForgeConfigSpec.Builder b) {
             b.push("fighting");
@@ -1480,6 +1555,8 @@ public final class ZeroConfig {
                     .define("landingCrouch", true);
             waterRipples = b.comment("Charging ki over water sends rings across it. Your screen only.")
                     .define("waterRipples", true);
+            hoverRipples = b.comment("Flying slowly a few blocks over water sends gentler rings across it. Your screen only.")
+                    .define("hoverRipples", true);
             b.pop();
 
             b.push("fightMusic");
@@ -1520,6 +1597,21 @@ public final class ZeroConfig {
                     .define("kiLight", true);
             b.pop();
 
+            b.push("blast");
+            kiBlast = b.comment("Use the choices below for the basic ki blast, and list Ki Blast in the Ki Attacks menu.")
+                    .define("enabled", true);
+            kiBlastTap = b.comment("What tapping the ki blast bind fires. An empty technique slot fires the ki blast.")
+                    .defineEnum("tap", BlastTap.BLAST);
+            kiBlastHold = b.comment("What holding the ki blast bind fires. An empty technique slot fires the volley.")
+                    .defineEnum("hold", BlastHold.VOLLEY);
+            kiBlastOwnColors = b.comment("Use the two colors below instead of your aura's.")
+                    .define("ownColors", false);
+            kiBlastInside = b.comment("Color inside the blast, like #33CCFF, or aura for your aura's color.")
+                    .define("inside", BlastColor.AURA, BlastColor::valid);
+            kiBlastEdge = b.comment("Color of the blast's edge, like #2BADD9, or aura for a darker shade of your aura's color.")
+                    .define("edge", BlastColor.AURA, BlastColor::valid);
+            b.pop();
+
             b.push("gathering");
             gather = b.comment("Overcharging a technique pulls DragonMineZ's ki specks and dust in toward the hands. Your screen only.")
                     .define("enabled", true);
@@ -1535,6 +1627,8 @@ public final class ZeroConfig {
             senseMarker = b.comment("A marker at the screen edge points to a much stronger power you feel.").define("marker", true);
             kiTrails = b.comment("With DMZ's ki sense on, fighters leave a trail where they flew in the last 5 seconds.")
                     .define("kiTrails", true);
+            nimbusTrails = b.comment("With DMZ's ki sense on, a ridden Nimbus leaves a trail in its own color, yours included.")
+                    .define("nimbusTrails", true);
             b.pop();
 
             b.push("kamiWatch");
@@ -1582,11 +1676,31 @@ public final class ZeroConfig {
                     .defineEnum("masteryBarPlace", MasteryPlace.BOTTOM_RIGHT);
             masteryBarSize = b.comment("How big the bar is. 1 is the normal size.")
                     .defineInRange("masteryBarSize", 1.0, 0.5, 2.0);
+            fusionBar = b.comment("While you're fused, a bar shows how long the fusion has left, drawn like your DragonMineZ HUD.")
+                    .define("fusionBar", true);
+            fusionBarPlace = b.comment("Where the fusion bar goes. It moves aside for DragonMineZ's own HUD and the mastery bar.")
+                    .defineEnum("fusionBarPlace", MasteryPlace.BOTTOM_RIGHT);
+            fusionBarSize = b.comment("How big the fusion bar is. 1 is the normal size.")
+                    .defineInRange("fusionBarSize", 1.0, 0.5, 2.0);
+            missingServerLine = b.comment("Say in chat when the server you join doesn't have DMZ Zero.")
+                    .define("missingServerLine", true);
+            b.pop();
+
+            b.push("sounds");
+            kiSounds = b.comment("Play the ki blast and form sounds below in place of DragonMineZ's. Your speakers only.")
+                    .define("enabled", true);
+            for (KiSound sound : KiSound.values()) {
+                kiSoundVolumes.put(sound, b.comment(sound.comment()).defineInRange(sound.key(), 1.0, 0.0, 4.0));
+            }
             b.pop();
 
             b.push("menus");
             hexagonFormColor = b.comment("Fill the hexagon stats view with your current form's aura color.")
                     .define("hexagonFormColor", true);
+            jeiMasters = b.comment("List DragonMineZ's skills in JEI, with the masters who teach them and what they cost.")
+                    .define("jeiMasters", true);
+            jeiWishes = b.comment("List each dragon's wishes in JEI, with the items they give.")
+                    .define("jeiWishes", true);
             b.pop();
 
             b.push("debug");

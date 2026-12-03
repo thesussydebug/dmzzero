@@ -51,15 +51,17 @@ public final class Ripples {
     private static final class Ring {
         final double x, y, z;
         final float strength, red, green, blue;
+        final boolean hover;
         // which parts of the circle are over open water, looked up once a tick
         final boolean[] wet = new boolean[RippleMath.SEGMENTS];
         int age;
 
-        Ring(double x, double y, double z, float strength, int rgb) {
+        Ring(double x, double y, double z, float strength, int rgb, boolean hover) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.strength = strength;
+            this.hover = hover;
             this.red = (rgb >> 16 & 0xFF) / 255f;
             this.green = (rgb >> 8 & 0xFF) / 255f;
             this.blue = (rgb & 0xFF) / 255f;
@@ -81,13 +83,15 @@ public final class Ripples {
         for (Player p : mc.level.players()) {
             if (p.distanceToSqr(mc.player) > RANGE * RANGE) continue;
             StatsData d = p.isSpectator() ? null : StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
-            if (d == null || !charging(d)) {
-                NEXT.remove(p.getId());
-                continue;
+            boolean charging = d != null && charging(d);
+            int period = charging ? RippleMath.PERIOD : d != null && hovering(p, d) ? RippleMath.HOVER_PERIOD : 0;
+            int wait = RippleMath.waitLeft(NEXT.getOrDefault(p.getId(), 0), period);
+            if (period > 0 && wait == 0) {
+                send(mc.level, p, d, charging);
+                wait = period;
             }
-            int wait = NEXT.getOrDefault(p.getId(), 0);
-            NEXT.put(p.getId(), wait > 0 ? wait - 1 : RippleMath.PERIOD - 1);
-            if (wait == 0) send(mc.level, p, d);
+            if (wait > 0) NEXT.put(p.getId(), wait);
+            else NEXT.remove(p.getId());
         }
     }
 
@@ -95,16 +99,34 @@ public final class Ripples {
         return d.getStatus().isChargingKi() && !d.getStatus().isDescending() || d.getStatus().isActionCharging();
     }
 
-    private static void send(ClientLevel level, Player p, StatsData d) {
+    private static boolean hovering(Player p, StatsData d) {
+        if (!ZeroConfig.CLIENT.hoverRipples.get() || p.onGround() || p.isInWater() || p.isPassenger()) return false;
+        return RippleMath.hovering(d.getSkills().isSkillActive("fly"), Math.hypot(p.getX() - p.xo, p.getZ() - p.zo));
+    }
+
+    private static void send(ClientLevel level, Player p, StatsData d, boolean charging) {
         double surface = surface(level, p);
         if (Double.isNaN(surface)) return;
-        float strength = RippleMath.strength(p.getY() - surface);
+        double height = p.getY() - surface;
+        float strength = charging ? RippleMath.strength(height) : RippleMath.hoverStrength(height);
         if (strength <= 0f) return;
-        if (RINGS.size() >= MAX_RINGS) RINGS.remove(0);
-        Ring ring = new Ring(p.getX(), surface, p.getZ(), strength, RippleMath.tint(PowerSense.color(d.getCharacter().getActiveAuraColor())));
+        if (RINGS.size() >= MAX_RINGS && !makeRoom(charging)) return;
+        Ring ring = new Ring(p.getX(), surface, p.getZ(), strength, RippleMath.tint(PowerSense.color(d.getCharacter().getActiveAuraColor())), !charging);
         look(level, ring);
         RINGS.add(ring);
         sent++;
+    }
+
+    private static boolean makeRoom(boolean charging) {
+        if (!charging) return false;
+        for (int i = 0; i < RINGS.size(); i++) {
+            if (RINGS.get(i).hover) {
+                RINGS.remove(i);
+                return true;
+            }
+        }
+        RINGS.remove(0);
+        return true;
     }
 
     // the water's surface under a fighter's eyes, NaN with none in reach or something solid in between

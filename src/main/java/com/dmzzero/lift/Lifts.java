@@ -9,7 +9,6 @@ import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -29,7 +28,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-// give a friend a lift: they ride on your back while you fly. Crouch-click a party member with an empty hand, stand up, and you're on
+// give a friend a lift: they ride on your back while you fly. Crouch-click a player with an empty hand, stand up, and you're on.
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Lifts {
     private static final int COST = TickCost.id("travel.lifts", () -> Lifts.PENDING.size() + Lifts.CROUCHING.size());
@@ -40,15 +39,15 @@ public final class Lifts {
     private Lifts() {
     }
 
-    record Pending(UUID carrier, long askedAt) {
+    record Pending(UUID carrier, long askedAt, boolean agreed) {
     }
 
     @SubscribeEvent
     public static void onInteract(PlayerInteractEvent.EntityInteract event) {
-        if (!(event.getEntity() instanceof ServerPlayer clicker) || !(event.getTarget() instanceof ServerPlayer carrier)) return;
+        if (!(event.getEntity() instanceof ServerPlayer clicker) || !(event.getTarget() instanceof ServerPlayer target)) return;
         if (event.getHand() != InteractionHand.MAIN_HAND || !clicker.isShiftKeyDown() || !clicker.getMainHandItem().isEmpty()) return;
-        String why = ask(clicker, carrier);
-        if ("ok".equals(why)) {
+        String why = click(clicker, target);
+        if ("ok".equals(why) || "asked".equals(why)) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
         } else if (!"off".equals(why) && !"not_party".equals(why)) {
@@ -62,21 +61,62 @@ public final class Lifts {
             case "full" -> "They're already carrying someone, or riding something.";
             case "too_far" -> "Get closer to climb on.";
             case "down" -> "Not while one of you is knocked down.";
+            case "asleep" -> "Not while one of you is asleep.";
+            case "arena" -> "Not while one of you is in a duel, a battle or the Null Realm.";
             default -> "You can't climb on right now.";
         };
     }
 
-    /** The crouch-click: "ok" when you'll climb on once you stand up, or why not. */
+    public static String click(ServerPlayer clicker, ServerPlayer target) {
+        return waitingOn(target, clicker) ? agree(clicker, target) : ask(clicker, target);
+    }
+
+    /** The crouch-click: "ok" when you'll climb on once you stand up, "asked" when the carrier has to agree first, or why not. */
     public static String ask(ServerPlayer clicker, ServerPlayer carrier) {
-        String why = LiftMath.reason(new LiftMath.Ask(ZeroConfig.SERVER.lifts.get(),
-                carrier != clicker && PartyManager.areInSameParty(clicker, carrier),
-                clicker.isPassenger(), carrier.isVehicle(), carrier.isPassenger(),
-                clicker.distanceTo(carrier), down(clicker), down(carrier)), ZeroConfig.SERVER.liftReach.get());
+        LiftMath.Consent consent = consent(clicker, carrier);
+        String why = reason(clicker, carrier, consent);
         if (!"ok".equals(why)) return why;
-        PENDING.put(clicker.getUUID(), new Pending(carrier.getUUID(), clicker.server.getTickCount()));
-        clicker.displayClientMessage(Component.translatableWithFallback("message.dmzzero.lift.stand",
-                "Stand up to climb on %s's back.", carrier.getGameProfile().getName()).withStyle(ChatFormatting.GRAY), true);
-        return why;
+        boolean agreed = LiftMath.agreed(consent, agreedBefore(clicker, carrier));
+        PENDING.put(clicker.getUUID(), new Pending(carrier.getUUID(), clicker.server.getTickCount(), agreed));
+        if (agreed) {
+            tell(clicker, "stand", "Stand up to climb on %s's back.", carrier);
+            return why;
+        }
+        tell(clicker, "asked", "You asked %s for a lift.", carrier);
+        tell(carrier, "wants", "%s wants to climb on your back. Crouch-click them with an empty hand to agree.", clicker);
+        return "asked";
+    }
+
+    private static String agree(ServerPlayer carrier, ServerPlayer asker) {
+        if (agreedBefore(asker, carrier)) return "ok";
+        PENDING.put(asker.getUUID(), new Pending(carrier.getUUID(), carrier.server.getTickCount(), true));
+        tell(asker, "agreed", "%s agreed. Stand up to climb on their back.", carrier);
+        tell(carrier, "agreeing", "You agreed. %s climbs on once they stand up.", asker);
+        return "ok";
+    }
+
+    private static boolean waitingOn(ServerPlayer asker, ServerPlayer carrier) {
+        Pending p = PENDING.get(asker.getUUID());
+        return p != null && p.carrier().equals(carrier.getUUID()) && LiftMath.stillWaiting(p.askedAt(), asker.server.getTickCount(), p.agreed());
+    }
+
+    private static boolean agreedBefore(ServerPlayer asker, ServerPlayer carrier) {
+        return waitingOn(asker, carrier) && PENDING.get(asker.getUUID()).agreed();
+    }
+
+    private static void tell(ServerPlayer player, String key, String english, ServerPlayer other) {
+        player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.lift." + key, english,
+                other.getGameProfile().getName()).withStyle(ChatFormatting.GRAY), true);
+    }
+
+    private static LiftMath.Consent consent(ServerPlayer clicker, ServerPlayer carrier) {
+        return LiftMath.consent(clicker == carrier, ZeroConfig.SERVER.liftPartyOnly.get(), PartyManager.areInSameParty(clicker, carrier));
+    }
+
+    private static String reason(ServerPlayer clicker, ServerPlayer carrier, LiftMath.Consent consent) {
+        return LiftMath.reason(new LiftMath.Ask(ZeroConfig.SERVER.lifts.get(), consent != LiftMath.Consent.REFUSED,
+                clicker.isPassenger(), carrier.isVehicle(), carrier.isPassenger(), clicker.distanceTo(carrier), down(clicker), down(carrier),
+                clicker.isSleeping() || carrier.isSleeping(), Arenas.holds(clicker) || Arenas.holds(carrier)), ZeroConfig.SERVER.liftReach.get());
     }
 
     static boolean down(ServerPlayer p) {
@@ -98,7 +138,7 @@ public final class Lifts {
         step(server.getTickCount(), id -> server.getPlayerList().getPlayer(id), server.getPlayerList().getPlayers());
     }
 
-    /** One tick: pending climbers who stood up get on, carriers crouching on the ground set theirs down. */
+    /** One tick: agreed climbers who stood up get on, carriers crouching on the ground set theirs down. */
     public static void step(long now, java.util.function.Function<UUID, ServerPlayer> lookup, Iterable<ServerPlayer> carriers) {
         if (!PENDING.isEmpty()) {
             Iterator<Map.Entry<UUID, Pending>> it = PENDING.entrySet().iterator();
@@ -106,22 +146,22 @@ public final class Lifts {
                 Map.Entry<UUID, Pending> e = it.next();
                 ServerPlayer clicker = lookup.apply(e.getKey());
                 ServerPlayer carrier = lookup.apply(e.getValue().carrier());
-                if (clicker == null || carrier == null || !LiftMath.stillWaiting(e.getValue().askedAt(), now)) {
+                if (clicker == null || carrier == null || !LiftMath.stillWaiting(e.getValue().askedAt(), now, e.getValue().agreed())) {
                     it.remove();
                     continue;
                 }
-                if (clicker.isShiftKeyDown()) continue;
+                if (!LiftMath.climbsNow(e.getValue().agreed(), clicker.isShiftKeyDown())) continue;
                 it.remove();
                 climbOn(clicker, carrier);
             }
         }
-        // a carrier crouching on the ground for a moment sets their passenger down; one knocked down drops them
+        // a carrier crouching on the ground for a moment sets their passenger down; one knocked down or asleep, or either in an arena, drops them
         for (ServerPlayer carrier : carriers) {
-            if (!(carrier.getFirstPassenger() instanceof ServerPlayer)) {
+            if (!(carrier.getFirstPassenger() instanceof ServerPlayer rider)) {
                 CROUCHING.remove(carrier.getUUID());
                 continue;
             }
-            if (down(carrier)) {
+            if (down(carrier) || carrier.isSleeping() || Arenas.holds(carrier) || Arenas.holds(rider)) {
                 drop(carrier);
                 continue;
             }
@@ -135,13 +175,10 @@ public final class Lifts {
 
     /** Re-checks everything, then puts the clicker on the carrier's back. */
     public static boolean climbOn(ServerPlayer clicker, ServerPlayer carrier) {
-        String why = LiftMath.reason(new LiftMath.Ask(ZeroConfig.SERVER.lifts.get(), PartyManager.areInSameParty(clicker, carrier),
-                clicker.isPassenger(), carrier.isVehicle(), carrier.isPassenger(), clicker.distanceTo(carrier), down(clicker), down(carrier)),
-                ZeroConfig.SERVER.liftReach.get());
+        String why = reason(clicker, carrier, consent(clicker, carrier));
         if (!"ok".equals(why) || clicker.level() != carrier.level()) return false;
         if (!clicker.startRiding(carrier, true)) return false;
-        // vanilla tells everyone watching the carrier, but not the carrier themself
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tell(carrier);
         carrier.displayClientMessage(Component.translatableWithFallback("message.dmzzero.lift.carrying",
                 "%s is riding on your back. Crouch on the ground to set them down.", clicker.getGameProfile().getName()).withStyle(ChatFormatting.GRAY), true);
         clicker.displayClientMessage(Component.translatableWithFallback("message.dmzzero.lift.riding",
@@ -151,7 +188,7 @@ public final class Lifts {
 
     private static void drop(ServerPlayer carrier) {
         carrier.ejectPassengers();
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tell(carrier);
         CROUCHING.remove(carrier.getUUID());
     }
 
@@ -161,9 +198,9 @@ public final class Lifts {
         if (!event.isDismounting() || event.getLevel().isClientSide()) return;
         Entity vehicle = event.getEntityBeingMounted();
         if (!(event.getEntityMounting() instanceof ServerPlayer rider) || !(vehicle instanceof ServerPlayer carrier)) return;
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tellAfterDismount(carrier);
         int floatTicks = ZeroConfig.SERVER.liftFloatSeconds.get() * 20;
-        if (ZeroConfig.SERVER.lifts.get() && floatTicks > 0 && LiftMath.needsSoftLanding(rider.onGround(), 0)) {
+        if (ZeroConfig.SERVER.lifts.get() && floatTicks > 0 && LiftMath.needsSoftLanding(carrier.onGround(), 0)) {
             rider.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, floatTicks, 0, false, false, true));
         }
     }

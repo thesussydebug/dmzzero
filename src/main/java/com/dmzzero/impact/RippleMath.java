@@ -10,6 +10,10 @@ public final class RippleMath {
     public static final double MAX_HEIGHT = 6;
     /** Drawn this far above the surface, so it doesn't flicker with it. */
     public static final double LIFT = 0.015;
+    public static final int HOVER_PERIOD = 20;
+    public static final double HOVER_SPEED = 0.2;
+    public static final double HOVER_HEIGHT = 4;
+    private static final float HOVER_STRENGTH = 0.6f;
     private static final float START = 0.5f;
     private static final float REACH = 8f;
     private static final float ALPHA = 0.55f;
@@ -21,6 +25,20 @@ public final class RippleMath {
     public static float strength(double height) {
         if (!Double.isFinite(height)) return 0f;
         return (float) Math.max(0, Math.min(1, 1 - height / MAX_HEIGHT));
+    }
+
+    public static boolean hovering(boolean flying, double horizontalSpeed) {
+        return flying && Double.isFinite(horizontalSpeed) && horizontalSpeed <= HOVER_SPEED;
+    }
+
+    public static int waitLeft(int waiting, int period) {
+        int left = Math.max(0, waiting - 1);
+        return period > 0 ? Math.min(left, period - 1) : left;
+    }
+
+    public static float hoverStrength(double height) {
+        if (!Double.isFinite(height) || height > HOVER_HEIGHT) return 0f;
+        return HOVER_STRENGTH * strength(height);
     }
 
     /** Fast at first, slowing as it spreads. */

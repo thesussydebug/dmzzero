@@ -131,7 +131,7 @@ public final class ImpactServer {
         State s = state(player);
         ServerLevel level = player.serverLevel();
         if (s.echoAt >= 0 && now >= s.echoAt) {
-            if (s.echo != null) ImpactWorld.shockwave(level, player, s.echo);
+            if (s.echo != null) ImpactWorld.shockwaveHeardFar(level, player, s.echo);
             s.echoAt = -1;
             s.echo = null;
         }
@@ -208,6 +208,7 @@ public final class ImpactServer {
         if (progress >= 0.2f) {
             water(level, player, p.tier(), progress, now);
             lava(level, player, p.tier(), progress, now);
+            leaves(level, player, p.tier(), progress, now);
         }
     }
 
@@ -221,6 +222,11 @@ public final class ImpactServer {
     static void lava(ServerLevel level, ServerPlayer player, int tier, float strength, long now) {
         if (now % 3 != 0 || !ZeroConfig.SERVER.lava.get()) return;
         LavaReactions.spit(level, player.position(), 1.5 + (1.5 + tier) * strength, 2 + tier, strength);
+    }
+
+    static void leaves(ServerLevel level, ServerPlayer player, int tier, float strength, long now) {
+        if (Math.floorMod(now + player.getId(), 10) != 0) return;
+        Leaves.shake(level, player.position().add(0, 1, 0), LeafMath.chargeRadius(tier, strength), strength);
     }
 
     static void charging(ServerLevel level, ServerPlayer player, StatsData data, State s, long now) {
@@ -241,7 +247,10 @@ public final class ImpactServer {
             }
         }
         if (intensity >= 0.3f || player.isUnderWater()) water(level, player, p.tier(), intensity, now);
-        if (intensity >= 0.3f) lava(level, player, p.tier(), intensity, now);
+        if (intensity >= 0.3f) {
+            lava(level, player, p.tier(), intensity, now);
+            leaves(level, player, p.tier(), intensity, now);
+        }
     }
 
     // true when this ascent was the character's first time in the form
@@ -284,7 +293,7 @@ public final class ImpactServer {
         ServerLevel level = player.serverLevel();
         long now = player.server.getTickCount();
         int tier = p.tier();
-        if (p.has(SHOCKWAVE)) ImpactWorld.shockwave(level, player, p);
+        if (p.has(SHOCKWAVE)) ImpactWorld.shockwaveHeardFar(level, player, p);
         if (p.has(LIGHT)) ImpactWorld.lightPulse(level, player, tier, true);
         if (p.has(DARK)) ImpactWorld.darkPulse(level, player, tier, true);
         if (p.has(LIGHTNING) && ZeroConfig.SERVER.lightning.get()) {

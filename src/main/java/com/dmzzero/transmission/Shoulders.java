@@ -2,10 +2,9 @@ package com.dmzzero.transmission;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
-import com.dmzzero.duel.Duels;
+import com.dmzzero.lift.Arenas;
+import com.dmzzero.lift.CarrierView;
 import com.dmzzero.magic.SpellMath;
-import com.dmzzero.realm.Battles;
-import com.dmzzero.realm.NullRealm;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.quest.PartyManager;
@@ -17,7 +16,6 @@ import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.server.world.dimension.OtherworldDimension;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -60,7 +58,7 @@ public final class Shoulders {
     public static void depart(ServerPlayer traveller) {
         PENDING.remove(traveller.getUUID());
         lastCharged = 0;
-        List<ServerPlayer> riders = ridersOf(traveller);
+        List<ServerPlayer> riders = ridersGoing(traveller);
         if (!ZeroConfig.SERVER.shoulder.get()) {
             if (!riders.isEmpty()) PENDING.put(traveller.getUUID(), new Trip(List.of(), 0, riders));
             return;
@@ -95,7 +93,7 @@ public final class Shoulders {
         List<Hold> holds = new ArrayList<>();
         for (int i = 0; i < going; i++) {
             ServerPlayer p = near.get(picked.get(i));
-            holds.add(new Hold(p, p.getX() - traveller.getX(), p.getY() - traveller.getY(), p.getZ() - traveller.getZ(), ridersOf(p)));
+            holds.add(new Hold(p, p.getX() - traveller.getX(), p.getY() - traveller.getY(), p.getZ() - traveller.getZ(), ridersGoing(p)));
             ITTeleportHelper.departVfx(p, MainSounds.TP.get());
         }
         PENDING.put(traveller.getUUID(), new Trip(holds, traveller.isCreative() ? 0 : each, riders));
@@ -134,8 +132,23 @@ public final class Shoulders {
         else if (came > 1) tell(traveller, "took", "You took %s others along.", true, came);
     }
 
+    private static List<ServerPlayer> ridersGoing(ServerPlayer carrier) {
+        List<ServerPlayer> going = new ArrayList<>();
+        for (ServerPlayer rider : ridersOf(carrier)) {
+            if (mayGo(rider)) going.add(rider);
+            else letGo(rider, carrier);
+        }
+        return going;
+    }
+
     private static List<ServerPlayer> ridersOf(ServerPlayer carrier) {
         return carrier.getPassengers().stream().filter(e -> e instanceof ServerPlayer).map(e -> (ServerPlayer) e).toList();
+    }
+
+    private static void letGo(ServerPlayer rider, ServerPlayer carrier) {
+        rider.stopRiding();
+        tell(rider, "rider_off", "You can't come along, so you got off %s's back.", false, carrier.getDisplayName());
+        tell(carrier, "rider_left", "%s can't come along and got off your back.", false, rider.getDisplayName());
     }
 
     // a change of dimension throws riders off, so they follow their carrier and get back on
@@ -180,14 +193,16 @@ public final class Shoulders {
 
     private static void seat(ServerPlayer rider, ServerPlayer carrier) {
         if (!rider.startRiding(carrier, true)) return;
-        // vanilla tells everyone watching the carrier, but not the carrier themself
-        if (carrier.connection != null) carrier.connection.send(new ClientboundSetPassengersPacket(carrier));
+        CarrierView.tell(carrier);
     }
 
     // who may hold on: alive, standing on their own, and in no duel, battle or Null Realm
     private static boolean canGo(ServerPlayer traveller, ServerPlayer p) {
-        if (!p.isAlive() || p.isSpectator() || p.isSleeping() || p.isPassenger() || p.level() != traveller.level()) return false;
-        if (Duels.inDuel(p) || Battles.involved(p) || NullRealm.in(p)) return false;
+        return !p.isPassenger() && p.level() == traveller.level() && mayGo(p);
+    }
+
+    private static boolean mayGo(ServerPlayer p) {
+        if (!p.isAlive() || p.isSpectator() || p.isSleeping() || Arenas.holds(p)) return false;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
         return data == null || !data.getStatus().isStunned();
     }

@@ -2,6 +2,7 @@ package com.dmzzero.client;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.flight.Nimbus;
 import com.dmzzero.kishare.StreamMath;
 import com.dmzzero.sense.TrailMath;
 import com.dragonminez.client.systems.kisense.KiSenseScan;
@@ -52,7 +53,8 @@ public final class KiTrails {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) return;
         ticks++;
-        if (!ZeroConfig.CLIENT.kiTrails.get() || !KiSenseState.isActive()) {
+        boolean fighters = ZeroConfig.CLIENT.kiTrails.get(), nimbuses = ZeroConfig.CLIENT.nimbusTrails.get();
+        if (!fighters && !nimbuses || !KiSenseState.isActive()) {
             TRAILS.clear();
             return;
         }
@@ -61,17 +63,15 @@ public final class KiTrails {
         for (int id : sensed) {
             Entity e = mc.level.getEntity(id);
             if (!(e instanceof LivingEntity living) || e == mc.player || !e.isAlive()) continue;
-            double dx = e.getX() - e.xo, dy = e.getY() - e.yo, dz = e.getZ() - e.zo;
-            if (!TrailMath.leavesTrail(e.onGround(), dx * dx + dy * dy + dz * dz)) continue;
-            Trailed t = TRAILS.get(id);
-            if (t == null) {
-                if (TRAILS.size() >= MAX_TRAILS) continue;
-                t = new Trailed();
-                t.color = color(living);
-                TRAILS.put(id, t);
+            Entity nimbus = Nimbus.is(e) ? e : e.getVehicle();
+            if (nimbuses && Nimbus.is(nimbus)) {
+                if (nimbus.isVehicle()) follow(nimbus, Nimbus.color(nimbus));
+            } else if (fighters && !Nimbus.is(e)) {
+                follow(e, color(living));
             }
-            t.trail.add(ticks, e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
         }
+        Entity own = mc.player.getVehicle();
+        if (nimbuses && Nimbus.is(own)) follow(own, Nimbus.color(own));
         Iterator<Trailed> it = TRAILS.values().iterator();
         while (it.hasNext()) {
             Trailed t = it.next();
@@ -79,6 +79,19 @@ public final class KiTrails {
             if (t.trail.size() == 0) it.remove();
         }
         if (ticks % DRAW_EVERY == 0) draw(mc.level);
+    }
+
+    private static void follow(Entity e, int rgb) {
+        double dx = e.getX() - e.xo, dy = e.getY() - e.yo, dz = e.getZ() - e.zo;
+        if (!TrailMath.leavesTrail(e.onGround(), dx * dx + dy * dy + dz * dz)) return;
+        Trailed t = TRAILS.get(e.getId());
+        if (t == null) {
+            if (TRAILS.size() >= MAX_TRAILS) return;
+            t = new Trailed();
+            t.color = new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+            TRAILS.put(e.getId(), t);
+        }
+        t.trail.add(ticks, e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ());
     }
 
     private static void draw(ClientLevel level) {
@@ -95,13 +108,13 @@ public final class KiTrails {
         }
     }
 
-    private static Vector3f color(LivingEntity e) {
+    private static int color(LivingEntity e) {
         int rgb = 0xF4FBFF;
         if (e instanceof Player p) {
             StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
             if (data != null) rgb = StreamMath.hex(data.getCharacter().getActiveAuraColor(), rgb);
         }
-        return new Vector3f(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+        return rgb;
     }
 
     @SubscribeEvent
