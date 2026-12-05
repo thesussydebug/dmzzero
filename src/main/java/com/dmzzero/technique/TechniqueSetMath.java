@@ -1,5 +1,6 @@
 package com.dmzzero.technique;
 
+import com.mojang.brigadier.StringReader;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -17,6 +18,12 @@ public final class TechniqueSetMath {
     private static final String LAST = "techniqueSetLast";
 
     private TechniqueSetMath() {
+    }
+
+    public static boolean validName(String name) {
+        if (name == null || name.isEmpty() || name.length() > MAX_NAME) return false;
+        for (int i = 0; i < name.length(); i++) if (!StringReader.isAllowedInUnquotedString(name.charAt(i))) return false;
+        return true;
     }
 
     public static List<String> names(CompoundTag persisted) {
@@ -72,10 +79,58 @@ public final class TechniqueSetMath {
         return sets.getCompound((last + 1) % sets.size()).getString("name");
     }
 
+    public static String rename(CompoundTag persisted, String from, String to) {
+        ListTag sets = sets(persisted);
+        int i = indexOf(sets, from);
+        if (i < 0) return null;
+        CompoundTag set = sets.getCompound(i);
+        String stored = set.getString("name");
+        set.putString("name", to);
+        store(persisted, sets);
+        if (stored.equalsIgnoreCase(last(persisted))) used(persisted, to);
+        return stored;
+    }
+
     public static void used(CompoundTag persisted, String name) {
         CompoundTag root = persisted.getCompound(ROOT);
         root.putString(LAST, name);
         persisted.put(ROOT, root);
+    }
+
+    public static String last(CompoundTag persisted) {
+        return persisted.getCompound(ROOT).getString(LAST);
+    }
+
+    public static String inSlots(CompoundTag persisted, String[] equipped) {
+        ListTag sets = sets(persisted);
+        String found = null;
+        for (int i = 0; i < sets.size(); i++) {
+            CompoundTag set = sets.getCompound(i);
+            if (!same(equipped, set.getList("slots", Tag.TAG_STRING))) continue;
+            String name = set.getString("name");
+            if (name.equalsIgnoreCase(last(persisted))) return name;
+            if (found == null) found = name;
+        }
+        return found;
+    }
+
+    public static CompoundTag shared(CompoundTag persisted) {
+        CompoundTag own = persisted.getCompound(ROOT);
+        CompoundTag root = new CompoundTag();
+        if (own.contains(SETS)) root.put(SETS, own.getList(SETS, Tag.TAG_COMPOUND).copy());
+        if (own.contains(LAST)) root.putString(LAST, own.getString(LAST));
+        CompoundTag out = new CompoundTag();
+        out.put(ROOT, root);
+        return out;
+    }
+
+    private static boolean same(String[] equipped, ListTag saved) {
+        for (int i = 0; i < Math.max(equipped.length, saved.size()); i++) {
+            String now = i < equipped.length && equipped[i] != null ? equipped[i] : "";
+            String want = i < saved.size() ? saved.getString(i) : "";
+            if (!now.equals(want)) return false;
+        }
+        return true;
     }
 
     /**

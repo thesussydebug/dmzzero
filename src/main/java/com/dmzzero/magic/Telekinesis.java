@@ -9,6 +9,7 @@ import com.dmzzero.sense.PowerSense;
 import com.dmzzero.smash.SmashMath;
 import com.dmzzero.smash.Smashes;
 import com.dmzzero.status.TickCost;
+import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.stats.StatsData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
@@ -210,7 +211,7 @@ public final class Telekinesis implements Spell {
         if (target.isVehicle()) target.ejectPassengers();
         HOLDS.put(caster.getUUID(), new Hold(caster, caster.serverLevel(), target, fetch));
         HELD_BY.put(target.getUUID(), caster.getUUID());
-        caster.serverLevel().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.3f);
+        caster.serverLevel().playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.PLAYERS, 0.8f, 1.2f);
         sparkle(caster.serverLevel(), target, 12);
         if (fetch) {
             tell(caster, "fetching");
@@ -314,23 +315,23 @@ public final class Telekinesis implements Spell {
                 if (THROWN.size() < MAX_THROWN) THROWN.add(new Thrown(caster, h.level, living, motion.length()));
             }
             thrown++;
-            h.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1f, 1.2f);
+            h.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 1f, 1f);
             sparkle(h.level, target, 10);
             return tell(caster, "thrown");
         }
         if (target instanceof ServerPlayer held && !held.onGround()) {
-            held.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false, true));
+            held.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 60, 0, false, false, false));
         }
         if ("broke_free".equals(why)) {
             if (target instanceof ServerPlayer held) {
                 held.displayClientMessage(Component.translatableWithFallback("message.dmzzero.telekinesis.you_broke_free", "You broke free.")
                         .withStyle(ChatFormatting.LIGHT_PURPLE), true);
             }
-            h.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1f, 1f);
+            h.level.playSound(null, target.getX(), target.getY(), target.getZ(), MainSounds.UNBLOCK.get(), SoundSource.PLAYERS, 1f, 1f);
             return tell(caster, why, target.getDisplayName());
         }
         if ("fetched".equals(why) || "lost".equals(why) || "gone".equals(why)) return why;
-        h.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_BLOCK_STEP, SoundSource.PLAYERS, 1f, 0.8f);
+        h.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1f);
         return tell(caster, why);
     }
 

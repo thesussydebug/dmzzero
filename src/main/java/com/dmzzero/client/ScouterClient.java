@@ -209,7 +209,7 @@ public final class ScouterClient {
             String text = text(m.msg, mc.player.position().distanceTo(at), self);
             lastText = text;
             drawn++;
-            float scale = (float) (LABEL_SCALE * Mth.clamp(dist / 6.0, 1.0, 20.0));
+            float scale = (float) (LABEL_SCALE * TextSize.scale() * Mth.clamp(dist / 6.0, 1.0, 20.0));
             ps.pushPose();
             ps.translate(at.x - cp.x, at.y - cp.y, at.z - cp.z);
             ps.mulPose(cam.rotation());

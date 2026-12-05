@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.IntPredicate;
 import java.util.function.LongPredicate;
 
 // the blocks of one dimension waiting to heal: where, what was there first, what the damage left, who did it, and when it's due.
@@ -93,6 +94,15 @@ public final class HealQueue {
 
     public boolean pending(long p) {
         return slotOf.containsKey(p);
+    }
+
+    public long[] positions(LongPredicate where, int max) {
+        long[] out = new long[Math.max(0, Math.min(size, max))];
+        int n = 0;
+        for (int s = 0; s < size && n < out.length; s++) {
+            if (where.test(pos[s])) out[n++] = pos[s];
+        }
+        return n == out.length ? out : Arrays.copyOf(out, n);
     }
 
     public int size() {
@@ -186,6 +196,29 @@ public final class HealQueue {
         // in due order already, so it's a valid heap as it stands
         for (int i = 0; i < size; i++) place(i, order[i]);
         return size;
+    }
+
+    public int hurry(long now, UUID by) {
+        int owner = by == null ? 0 : ownerIndex.getInt(by);
+        if (owner == 0) return 0;
+        return hurrySlots(now, s -> who[s] == owner);
+    }
+
+    public int hurryWithin(long now, LongPredicate where) {
+        return hurrySlots(now, s -> where.test(pos[s]));
+    }
+
+    private int hurrySlots(long now, IntPredicate slot) {
+        int n = 0;
+        for (int s : sorted()) {
+            if (!slot.test(s)) continue;
+            n++;
+            if (due[s] <= now) continue;
+            due[s] = now;
+            seq[s] = nextSeq++;
+            resift(heapAt[s]);
+        }
+        return n;
     }
 
     // gives the memory back too: a forgotten 50,000-block list shouldn't stay that big

@@ -294,7 +294,7 @@ public final class Callouts {
             pose.pushPose();
             pose.translate(x - cam.x, y - cam.y, z - cam.z);
             pose.mulPose(camera.rotation());
-            float s = SIZE * scale;
+            float s = SIZE * scale * TextSize.scale();
             pose.scale(-s, -s, s);
             font.drawInBatch8xOutline(seq, -font.width(seq) / 2f, -font.lineHeight / 2f, c.color, c.outline, pose.last().pose(), buffers, LightTexture.FULL_BRIGHT);
             pose.popPose();

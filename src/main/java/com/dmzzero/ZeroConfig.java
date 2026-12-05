@@ -13,8 +13,11 @@ import com.dmzzero.sound.KiSound;
 import net.minecraftforge.common.ForgeConfigSpec;
 import org.apache.commons.lang3.tuple.Pair;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 // comments are the English descriptions on the settings screen too, so each stays one short line
@@ -99,6 +102,15 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue spacePodSpeed;
         public final ForgeConfigSpec.DoubleValue friezaCapsuleSpeed;
         public final ForgeConfigSpec.BooleanValue kiBlastLaser;
+        public final ForgeConfigSpec.BooleanValue kiBlastSpread;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadDamage;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadAngle;
+        public final ForgeConfigSpec.BooleanValue kiBlastCharged;
+        public final ForgeConfigSpec.IntValue kiBlastChargeSeconds;
+        public final ForgeConfigSpec.DoubleValue kiBlastChargeDamage;
+        public final ForgeConfigSpec.DoubleValue kiBlastChargeSize;
+        public final ForgeConfigSpec.DoubleValue kiBlastChargeKi;
+        public final ForgeConfigSpec.BooleanValue kiBlastChargeJoin;
         public final ForgeConfigSpec.DoubleValue wakeSpeed;
         public final ForgeConfigSpec.IntValue wakeHeight;
         public final ForgeConfigSpec.DoubleValue boomSpeed;
@@ -165,8 +177,12 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue ringOutSeconds;
         public final ForgeConfigSpec.BooleanValue duelOptOut;
         public final ForgeConfigSpec.IntValue duelDeclineWait;
+        public final ForgeConfigSpec.BooleanValue duelHeals;
         public final ForgeConfigSpec.DoubleValue potentialTp;
         public final ForgeConfigSpec.DoubleValue potentialMastery;
+        public final List<ForgeConfigSpec.DoubleValue> potentialChances = new ArrayList<>();
+        public final Map<String, List<ForgeConfigSpec.DoubleValue>> potentialRaceChances;
+        public final Map<String, List<ForgeConfigSpec.DoubleValue>> potentialClassChances;
         public final ForgeConfigSpec.DoubleValue zenkaiPerLevel;
         public final ForgeConfigSpec.BooleanValue useUltraPotential;
         public final ForgeConfigSpec.BooleanValue sense;
@@ -176,6 +192,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue tenaciousBody;
         public final ForgeConfigSpec.IntValue tenaciousBodyBonus;
         public final ForgeConfigSpec.BooleanValue chamberDepths;
+        public final ForgeConfigSpec.BooleanValue chamberSummary;
         public final ForgeConfigSpec.IntValue chamberOutAt;
         public final ForgeConfigSpec.IntValue chamberDeepAt;
         public final ForgeConfigSpec.IntValue chamberFarAt;
@@ -328,6 +345,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue overchargeMax;
         public final ForgeConfigSpec.IntValue overchargeFillSeconds;
         public final ForgeConfigSpec.IntValue overchargeFadeSeconds;
+        public final ForgeConfigSpec.BooleanValue overchargeSpend;
+        public final ForgeConfigSpec.DoubleValue overchargeSpendDamage;
         public final ForgeConfigSpec.IntValue senzuDays;
         public final ForgeConfigSpec.BooleanValue strikeNames;
         public final ForgeConfigSpec.BooleanValue techniqueSets;
@@ -449,6 +468,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue snifferFindsChance;
         public final ForgeConfigSpec.BooleanValue meditationRest;
         public final ForgeConfigSpec.DoubleValue meditationNights;
+        public final ForgeConfigSpec.BooleanValue sleepRefill;
         public final ForgeConfigSpec.BooleanValue senzuKeptInBackpacks;
         public final ForgeConfigSpec.BooleanValue senzuAutoStore;
         public final ForgeConfigSpec.BooleanValue senzuBottomlessBag;
@@ -470,6 +490,12 @@ public final class ZeroConfig {
                     .defineInRange("tpPerLevel", Potential.TP_PER_LEVEL, 0.0, 10.0);
             potentialMastery = b.comment("Form mastery bonus for each Potential level above 1.")
                     .defineInRange("masteryPerLevel", Potential.MASTERY_PER_LEVEL, 0.0, 10.0);
+            for (int p = Potential.MIN; p <= Potential.MAX; p++) {
+                potentialChances.add(b.comment("Percent chance a new character rolls Potential " + p + ". The five are scaled to add up to 100.")
+                        .defineInRange("chance" + p, Potential.defaultChance(p), 0.0, 100.0));
+            }
+            potentialRaceChances = ownPotentialChances(b, Potential.RACES, "this race", "leaves it to the class, then the general chance");
+            potentialClassChances = ownPotentialChances(b, Potential.CLASSES, "this class", "uses the general chance");
             zenkaiPerLevel = b.comment("Zenkai boost added for each Potential level above 1, in normal boosts. 0 turns it off.")
                     .defineInRange("zenkaiPerLevel", 1.0, 0.0, 4.0);
             useUltraPotential = b.comment("With DMZ Ultra 0.7.0 or later, use Ultra's Potential instead of DMZ Zero's. A change takes effect after a restart.")
@@ -536,7 +562,7 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("diary");
-            diary = b.comment("Keep a training diary: /dmzzero today shows the TP you earned today and yesterday, by where it came from.")
+            diary = b.comment("Keep a training diary: /dmzzero today shows the TP you earned and time in each form, today and yesterday.")
                     .define("enabled", true);
             b.pop();
             b.pop();
@@ -686,7 +712,7 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("techniqueSets");
-            techniqueSets = b.comment("Save what's in your technique slots as named sets and swap them: /dmzzero techniques, or the ; key.")
+            techniqueSets = b.comment("Save your technique slots as named sets and swap them: the Skills menu, /dmzzero techniques, or the ; key.")
                     .define("enabled", true);
             techniqueSetMax = b.comment("Sets each character can keep.")
                     .defineInRange("maxSets", 4, 1, 16);
@@ -755,6 +781,24 @@ public final class ZeroConfig {
             b.push("blast");
             kiBlastLaser = b.comment("Players may fire a laser instead of the basic ki blast, at the same ki cost, damage and cooldown.")
                     .define("laser", true);
+            kiBlastSpread = b.comment("Players may tap a spread shot: three smaller blasts in a fan, for one blast's ki cost and cooldown.")
+                    .define("spread", true);
+            kiBlastSpreadDamage = b.comment("Damage of each spread blast, as a share of one basic ki blast's.")
+                    .defineInRange("spreadDamage", 0.4, 0.1, 1.0);
+            kiBlastSpreadAngle = b.comment("Degrees between the spread's blasts.")
+                    .defineInRange("spreadAngle", 12.0, 2.0, 45.0);
+            kiBlastCharged = b.comment("Players may hold for a charged ball: it grows in front of you and flies when you let go.")
+                    .define("charged", true);
+            kiBlastChargeSeconds = b.comment("Seconds until a charged ball is full. It flies on its own then.")
+                    .defineInRange("chargeSeconds", 3, 1, 10);
+            kiBlastChargeDamage = b.comment("Damage of a full charged ball, times a basic ki blast's.")
+                    .defineInRange("chargeDamage", 3.0, 1.0, 10.0);
+            kiBlastChargeSize = b.comment("Size of a full charged ball, times a basic ki blast's.")
+                    .defineInRange("chargeSize", 3.0, 1.0, 6.0);
+            kiBlastChargeKi = b.comment("Ki a charged ball takes each second while it grows, as a share of your max ki.")
+                    .defineInRange("chargeKiPerSecond", 0.05, 0.0, 1.0);
+            kiBlastChargeJoin = b.comment("Allies' charged balls that touch while growing join into one, thrown by whoever lets go last.")
+                    .define("chargeJoin", true);
             b.pop();
 
             b.push("share");
@@ -870,6 +914,10 @@ public final class ZeroConfig {
                     .defineInRange("fillSeconds", 8, 0, 600);
             overchargeFadeSeconds = b.comment("Seconds the whole extra takes to fade back to full after the overcharge. 0 drops it at once.")
                     .defineInRange("fadeSeconds", 10, 0, 600);
+            overchargeSpend = b.comment("A technique fired with ki past full uses up the extra for more damage: 1% more per 1% past full.")
+                    .define("spend", true);
+            overchargeSpendDamage = b.comment("Most extra damage from spending the overcharge, as a share: 0.25 is 25% more.")
+                    .defineInRange("spendDamage", 0.25, 0.0, 1.0);
             b.pop();
             b.pop();
 
@@ -1013,6 +1061,8 @@ public final class ZeroConfig {
                     .define("optOut", true);
             duelDeclineWait = b.comment("Seconds before someone you declined can challenge you again. 0 turns the wait off.")
                     .defineInRange("declineWaitSeconds", 60, 0, 3600);
+            duelHeals = b.comment("When a duel ends, the damage in and around its ring heals right away, at the healing wish's speed.")
+                    .define("healsAfter", true);
             b.pop();
 
             b.push("battles");
@@ -1169,6 +1219,8 @@ public final class ZeroConfig {
                     .defineInRange("wishDays", 2, 1, 1000);
             chamberMastery = b.comment("DMZ's passive form mastery is multiplied by this while you stay transformed in the Time Chamber. 1 is off.")
                     .defineInRange("masteryMultiplier", 3.0, 1.0, 10.0);
+            chamberSummary = b.comment("Leaving the Time Chamber gives a line with how long you were inside, the TP you earned and how deep you went.")
+                    .define("summary", true);
 
             b.push("training");
             training = b.comment("Refight the bosses and mobs you've beaten as copies that drop nothing (key K). DMZ Ultra 0.7.0 or later turns it off.")
@@ -1354,6 +1406,10 @@ public final class ZeroConfig {
                     .defineInRange("nightsPerLevel", 1.0, 0.0, 10.0);
             b.pop();
 
+            b.push("sleep");
+            sleepRefill = b.comment("A full night's sleep refills ki and stamina.").define("refill", true);
+            b.pop();
+
             b.push("recipes");
             flowerDyes = b.comment("DragonMineZ's flowers craft into dyes. A change takes effect after /reload or a restart.")
                     .define("flowerDyes", true);
@@ -1488,6 +1544,22 @@ public final class ZeroConfig {
             b.pop();
             b.pop();
         }
+
+        private static Map<String, List<ForgeConfigSpec.DoubleValue>> ownPotentialChances(ForgeConfigSpec.Builder b, List<String> names,
+                                                                                         String who, String unset) {
+            Map<String, List<ForgeConfigSpec.DoubleValue>> table = new LinkedHashMap<>();
+            for (String name : names) {
+                b.push(name);
+                List<ForgeConfigSpec.DoubleValue> own = new ArrayList<>();
+                for (int p = Potential.MIN; p <= Potential.MAX; p++) {
+                    own.add(b.comment("Percent chance " + who + " rolls Potential " + p + ". -1 " + unset + p + ".")
+                            .defineInRange("chance" + p, Potential.SAME_AS_GENERAL, Potential.SAME_AS_GENERAL, 100.0));
+                }
+                table.put(name, own);
+                b.pop();
+            }
+            return table;
+        }
     }
 
     public static final class Client {
@@ -1504,7 +1576,11 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue fusionBar;
         public final ForgeConfigSpec.EnumValue<MasteryPlace> fusionBarPlace;
         public final ForgeConfigSpec.DoubleValue fusionBarSize;
+        public final ForgeConfigSpec.DoubleValue textSize;
         public final ForgeConfigSpec.BooleanValue hexagonFormColor;
+        public final ForgeConfigSpec.BooleanValue pinTechniques;
+        public final ForgeConfigSpec.BooleanValue potentialOdds;
+        public final ForgeConfigSpec.BooleanValue partyPotential;
         public final ForgeConfigSpec.BooleanValue jeiMasters;
         public final ForgeConfigSpec.BooleanValue jeiWishes;
         public final ForgeConfigSpec.BooleanValue auraTint;
@@ -1515,10 +1591,15 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue callouts;
         public final ForgeConfigSpec.BooleanValue ownCallouts;
         public final ForgeConfigSpec.BooleanValue kiLight;
+        public final ForgeConfigSpec.BooleanValue auraBreathing;
+        public final ForgeConfigSpec.BooleanValue lightningLight;
+        public final ForgeConfigSpec.BooleanValue explosionLight;
+        public final ForgeConfigSpec.BooleanValue debugLines;
         public final ForgeConfigSpec.BooleanValue beamWake;
         public final ForgeConfigSpec.BooleanValue kiTrails;
         public final ForgeConfigSpec.BooleanValue nimbusTrails;
         public final ForgeConfigSpec.BooleanValue missingServerLine;
+        public final ForgeConfigSpec.BooleanValue techniqueSetName;
         public final ForgeConfigSpec.BooleanValue kiBlast;
         public final ForgeConfigSpec.EnumValue<BlastTap> kiBlastTap;
         public final ForgeConfigSpec.EnumValue<BlastHold> kiBlastHold;
@@ -1601,6 +1682,12 @@ public final class ZeroConfig {
                     .define("auraLight", true);
             kiLight = b.comment("Ki attacks light up the area as they fly. Your screen only.")
                     .define("kiLight", true);
+            auraBreathing = b.comment("An aura's light dims a little and comes back every two seconds, like a breath. Your screen only.")
+                    .define("breathe", true);
+            lightningLight = b.comment("Lightning lights up the ground around it for the moment it strikes. Your screen only.")
+                    .define("lightning", true);
+            explosionLight = b.comment("A ki blast's explosion lights up the area for a moment. Your screen only.")
+                    .define("explosions", true);
             b.pop();
 
             b.push("blast");
@@ -1688,8 +1775,14 @@ public final class ZeroConfig {
                     .defineEnum("fusionBarPlace", MasteryPlace.BOTTOM_RIGHT);
             fusionBarSize = b.comment("How big the fusion bar is. 1 is the normal size.")
                     .defineInRange("fusionBarSize", 1.0, 0.5, 2.0);
+            textSize = b.comment("How big DMZ Zero's text is: callouts, scouter labels, title cards, the Chamber readout, Kami's watch. 1 is normal.")
+                    .defineInRange("textSize", 1.0, 0.5, 2.0);
+            debugLines = b.comment("Add your Potential, form, gravity and Time Chamber state to the F3 screen.")
+                    .define("debugLines", true);
             missingServerLine = b.comment("Say in chat when the server you join doesn't have DMZ Zero.")
                     .define("missingServerLine", true);
+            techniqueSetName = b.comment("Show the name of the technique set in your slots in the bottom left corner.")
+                    .define("techniqueSetName", true);
             b.pop();
 
             b.push("sounds");
@@ -1703,6 +1796,12 @@ public final class ZeroConfig {
             b.push("menus");
             hexagonFormColor = b.comment("Fill the hexagon stats view with your current form's aura color.")
                     .define("hexagonFormColor", true);
+            pinTechniques = b.comment("Shift-click a technique in the skills menu to pin it to the top of the list.")
+                    .define("pinTechniques", true);
+            potentialOdds = b.comment("Show the server's Potential odds on DragonMineZ's race selection screen.")
+                    .define("potentialOdds", true);
+            partyPotential = b.comment("Show each party member's Potential in DragonMineZ's party menu.")
+                    .define("partyPotential", true);
             jeiMasters = b.comment("List DragonMineZ's skills in JEI, with the masters who teach them and what they cost.")
                     .define("jeiMasters", true);
             jeiWishes = b.comment("List each dragon's wishes in JEI, with the items they give.")

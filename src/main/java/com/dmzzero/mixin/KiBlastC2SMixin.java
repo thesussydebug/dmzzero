@@ -1,6 +1,6 @@
 package com.dmzzero.mixin;
 
-import com.dmzzero.blast.KiBlastLaser;
+import com.dmzzero.blast.KiBlastShots;
 import com.dragonminez.common.network.C2S.KiBlastC2S;
 import com.dragonminez.common.stats.StatsData;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class KiBlastC2SMixin {
     @Redirect(method = "lambda$handle$0", require = 0, at = @At(value = "INVOKE", remap = true,
             target = "Lnet/minecraft/world/level/Level;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
-    private static boolean dmzzero$laser(Level level, Entity blast, ServerPlayer player, KiBlastC2S packet, StatsData data) {
-        return level.addFreshEntity(KiBlastLaser.shot(player, blast));
+    private static boolean dmzzero$spawn(Level level, Entity blast, ServerPlayer player, KiBlastC2S packet, StatsData data) {
+        return KiBlastShots.spawn(level, player, blast);
     }
 }

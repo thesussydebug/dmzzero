@@ -8,4 +8,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface KiBlastC2SAccess {
     @Accessor("volley")
     boolean dmzzero$volley();
+
+    @Accessor("colorMain")
+    int dmzzero$colorMain();
+
+    @Accessor("colorBorder")
+    int dmzzero$colorBorder();
 }

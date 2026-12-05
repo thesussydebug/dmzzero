@@ -1,6 +1,10 @@
 package com.dmzzero.capsule;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.mixin.CapsuleItemAccess;
+import com.dragonminez.common.config.ConfigManager;
+import com.dragonminez.common.config.GeneralServerConfig;
+import com.dragonminez.common.init.item.consumables.CapsuleItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -102,6 +106,25 @@ public final class CapsuleCaseItem extends Item {
         if (kinds.isEmpty()) {
             lines.add(Component.translatableWithFallback("item.dmzzero.capsule_case.empty", "Empty").withStyle(ChatFormatting.GRAY));
         }
+        CaseTotals totals = totals(kinds);
+        if (!totals.isEmpty()) {
+            lines.add(Component.translatableWithFallback("item.dmzzero.capsule_case.total", "In all: %s", totals.text()).withStyle(ChatFormatting.GREEN));
+        }
+    }
+
+    private static CaseTotals totals(List<ItemStack> kinds) {
+        CaseTotals totals = new CaseTotals();
+        GeneralServerConfig config = ConfigManager.getServerConfig();
+        if (config == null || config.getGameplay() == null || config.getGameplay().getCapsules() == null) return totals;
+        for (ItemStack kind : kinds) {
+            if (!(kind.getItem() instanceof CapsuleItem capsule)) continue;
+            CapsuleItemAccess access = (CapsuleItemAccess) capsule;
+            GeneralServerConfig.CapsuleValues values = config.getGameplay().getCapsules().getCapsuleValues(access.dmzzero$type());
+            if (values == null || values.getPoints() == null) continue;
+            Integer tier = access.dmzzero$tierMultiplier();
+            totals.add(values.getStats(), values.getPoints() * (tier == null ? 1 : tier), kind.getCount());
+        }
+        return totals;
     }
 
     private static MutableComponent offLine() {

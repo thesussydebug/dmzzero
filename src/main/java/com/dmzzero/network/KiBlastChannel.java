@@ -7,7 +7,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class KiBlastChannel {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(DMZZero.MOD_ID, "ki_blast"),
@@ -19,10 +19,15 @@ public final class KiBlastChannel {
     }
 
     public static void register() {
-        CHANNEL.messageBuilder(KiBlastLaserC2S.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(KiBlastLaserC2S::encode)
-                .decoder(KiBlastLaserC2S::decode)
-                .consumerNetworkThread(KiBlastLaserC2S::handle)
+        CHANNEL.messageBuilder(KiBlastShotC2S.class, 0, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(KiBlastShotC2S::encode)
+                .decoder(KiBlastShotC2S::decode)
+                .consumerNetworkThread(KiBlastShotC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(KiBlastChargeC2S.class, 1, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(KiBlastChargeC2S::encode)
+                .decoder(KiBlastChargeC2S::decode)
+                .consumerNetworkThread(KiBlastChargeC2S::handle)
                 .add();
     }
 }

@@ -24,7 +24,7 @@ public record BattleCryC2S(List<BattleCryMath.Change> changes) {
 
     public static BattleCryC2S decode(FriendlyByteBuf buf) {
         int n = buf.readVarInt();
-        if (n < 0 || n > BattleCryMath.MAX_CRIES) throw new DecoderException("too many battle cries: " + n);
+        if (n < 0 || n > BattleCryMath.MAX_CRIES) throw new DecoderException("too many technique callouts: " + n);
         List<BattleCryMath.Change> changes = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             changes.add(new BattleCryMath.Change(buf.readUtf(BattleCryMath.MAX_ID), buf.readUtf(BattleCryMath.MAX_LENGTH)));

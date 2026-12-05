@@ -11,11 +11,11 @@ import com.dmzzero.impact.ImpactProfiles;
 import com.dmzzero.impact.ImpactWorld;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.status.TickCost;
+import com.dragonminez.common.init.MainParticles;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.init.MainGameRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -231,9 +231,9 @@ public final class RockLift implements Spell {
         block.time = 1;
         block.setDeltaMovement(0, 0.25, 0);
         Vec3 at = Vec3.atCenterOf(pos);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), at.x, at.y, at.z, first ? 20 : 10, 0.4, 0.4, 0.4, 0.1);
+        level.sendParticles(new BlockParticleOption(MainParticles.FLYING_BLOCK.get(), state), at.x, at.y, at.z, first ? 20 : 10, 0.4, 0.4, 0.4, 0.1);
         level.playSound(null, at.x, at.y, at.z, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, first ? 1f : 0.7f, 0.7f);
-        if (first) level.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.1f);
+        if (first) level.playSound(null, at.x, at.y, at.z, SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.PLAYERS, 0.8f, 1.1f);
         return new Rock(block, state, slot);
     }
 
@@ -308,7 +308,7 @@ public final class RockLift implements Spell {
         thrown++;
         COOLDOWNS.start(c.caster.getUUID(), now, ZeroConfig.SERVER.rockCooldown.get() * 20L);
         FallingBlockEntity first = c.rocks.get(0).block;
-        c.level.playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1f, n > 1 ? 0.8f : 1.0f);
+        c.level.playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.PLAYERS, 1f, n > 1 ? 0.8f : 1.0f);
         if (n > 1) tell(c.caster, "thrown_many", "Thrown %s rocks.", true, n);
         else tell(c.caster, "thrown", "Thrown.", true);
         return "thrown";
@@ -465,7 +465,7 @@ public final class RockLift implements Spell {
     private static void crumble(ServerLevel level, Rock r, boolean quiet) {
         FallingBlockEntity b = r.block;
         if (!b.isRemoved()) {
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, r.state), b.getX(), b.getY() + 0.5, b.getZ(), quiet ? 10 : 24, 0.3, 0.3, 0.3, 0.1);
+            level.sendParticles(new BlockParticleOption(MainParticles.FLYING_BLOCK.get(), r.state), b.getX(), b.getY() + 0.5, b.getZ(), quiet ? 10 : 24, 0.3, 0.3, 0.3, 0.1);
             if (!quiet) level.playSound(null, b.getX(), b.getY(), b.getZ(), r.state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1f, 0.8f);
             b.discard();
         }

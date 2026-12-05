@@ -48,7 +48,7 @@ public final class MasteryBar {
         draw(event.getGuiGraphics(), data.getCharacter(), skin, scale, share);
     }
 
-    private static double share(StatsData data) {
+    static double share(StatsData data) {
         Character c = data.getCharacter();
         FormConfig.FormData form = c.hasActiveForm() ? c.getActiveFormData() : null;
         if (form == null || form.getMaxMastery() == null || form.getMaxMastery() <= 0 || "base".equalsIgnoreCase(c.getActiveForm())) return -1;

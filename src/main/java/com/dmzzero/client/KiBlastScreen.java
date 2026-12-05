@@ -4,6 +4,7 @@ import com.dmzzero.ZeroConfig;
 import com.dmzzero.blast.BlastAttack;
 import com.dmzzero.blast.BlastColor;
 import com.dmzzero.blast.BlastHold;
+import com.dmzzero.blast.BlastStyle;
 import com.dmzzero.blast.BlastTap;
 import com.dmzzero.settings.ConfigFiles;
 import com.dmzzero.settings.SettingsEdits;
@@ -53,6 +54,7 @@ public final class KiBlastScreen extends ScaledScreen {
     private static final int BUTTON_W = 74;
     private static final int BUTTON_H = 20;
     private static final int BUTTON_GAP = 4;
+    private static final int FORM_Y = PANEL_H + BUTTON_GAP + BUTTON_H + 8;
     private static final float SMALLEST_TEXT = 0.7f;
     private static final float NOTE_TEXT = 0.8f;
     private static final float ORBIT = 0.45f;
@@ -60,6 +62,7 @@ public final class KiBlastScreen extends ScaledScreen {
     private static final float EDGE_SHADE = 0.85f;
     private static final float BLAST_SIZE = 0.5f;
     private static final float BLAST_SPEED = 1.5f;
+    private static final float CHARGED_SIZE = 3f;
     private static final int GOLD = 0xFFFFD700;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int MUTED = 0xFFCCCCCC;
@@ -68,21 +71,26 @@ public final class KiBlastScreen extends ScaledScreen {
 
     private final Screen parent;
     private final SettingsEdits edits = SettingsEdits.of(ZeroConfig.CLIENT_SPEC, ConfigFiles.CLIENT);
-    private BlastTap tap = ZeroConfig.CLIENT.kiBlastTap.get();
-    private BlastHold hold = ZeroConfig.CLIENT.kiBlastHold.get();
-    private boolean own = ZeroConfig.CLIENT.kiBlastOwnColors.get();
+    private final String form = KiBlastForms.currentForm();
+    private final List<Scope> scopes = form != null ? List.of(Scope.FORM, Scope.EVERY, Scope.MAIN)
+            : KiBlastForms.hasAny() ? List.of(Scope.MAIN, Scope.EVERY) : List.of();
+    private Scope scope = form != null && KiBlastForms.of(form).isPresent() ? Scope.FORM : Scope.MAIN;
     private final int auraInside = auraColor();
     private final int auraEdge = ColorUtils.darkenColor(auraInside, EDGE_SHADE) & 0xFFFFFF;
-    private int inside = BlastColor.or(ZeroConfig.CLIENT.kiBlastInside.get(), auraInside);
-    private int edge = BlastColor.or(ZeroConfig.CLIENT.kiBlastEdge.get(), auraEdge);
+    private BlastTap tap;
+    private BlastHold hold;
+    private boolean own;
+    private int inside;
+    private int edge;
     private boolean editingEdge;
-    private BlastAttack shown = tap;
+    private BlastAttack shown;
     private float panelX = -PANEL_W - MARGIN;
     private int panelY;
     private boolean orbiting;
     private Row tapRow;
     private Row holdRow;
     private Row colorRow;
+    private Row formRow;
     private BlastSwatch insideSwatch;
     private BlastSwatch edgeSwatch;
     private BlastColorPicker picker;
@@ -90,8 +98,26 @@ public final class KiBlastScreen extends ScaledScreen {
     private TexturedTextButton save;
 
     public KiBlastScreen(Screen parent) {
-        super(KiBlastMenu.title());
+        super(title());
         this.parent = parent;
+        load(scope == Scope.FORM ? KiBlastForms.of(form).orElseGet(KiBlastForms::main) : KiBlastForms.main());
+    }
+
+    private enum Scope {
+        FORM, MAIN, EVERY
+    }
+
+    private void load(BlastStyle style) {
+        tap = style.tap();
+        hold = style.hold();
+        own = style.ownColors();
+        inside = BlastColor.or(style.inside(), auraInside);
+        edge = BlastColor.or(style.edge(), auraEdge);
+        shown = tap;
+    }
+
+    private BlastStyle style() {
+        return new BlastStyle(tap, hold, own, BlastColor.hex(inside), BlastColor.hex(edge));
     }
 
     private record Row(CustomTextureButton left, CustomTextureButton right, int y) {
@@ -105,10 +131,11 @@ public final class KiBlastScreen extends ScaledScreen {
     @Override
     protected void init() {
         super.init();
-        panelY = Math.max(30, (getUiHeight() - PANEL_H - BUTTON_GAP - BUTTON_H) / 2);
+        panelY = Math.max(30, (getUiHeight() - PANEL_H - BUTTON_GAP - BUTTON_H - formHeight()) / 2);
         tapRow = row(TAP_Y, text("tap", "Tap"), this::changeTap);
         holdRow = row(HOLD_Y, text("hold", "Hold"), this::changeHold);
         colorRow = row(COLOR_Y, text("color", "Color"), direction -> changeOwn());
+        formRow = scopes.isEmpty() ? null : row(FORM_Y, text("style", "Style for"), this::changeScope);
         insideSwatch = addRenderableWidget(new BlastSwatch(text("inside", "Inside"), () -> own ? inside : auraInside, () -> own && !editingEdge, () -> edit(false)));
         edgeSwatch = addRenderableWidget(new BlastSwatch(text("edge", "Edge"), () -> own ? edge : auraEdge, () -> own && editingEdge, () -> edit(true)));
         picker = new BlastColorPicker(font, this::pickColor);
@@ -146,8 +173,13 @@ public final class KiBlastScreen extends ScaledScreen {
                 .textColors(0xFFFFFF, LIT_TEXT).message(message).onPress(press).build();
     }
 
+    private int formHeight() {
+        return scopes.isEmpty() ? 0 : FORM_Y + NOTE + VALUE - PANEL_H;
+    }
+
     private void layout() {
-        for (Row row : List.of(tapRow, holdRow, colorRow)) {
+        List<Row> rows = formRow == null ? List.of(tapRow, holdRow, colorRow) : List.of(tapRow, holdRow, colorRow, formRow);
+        for (Row row : rows) {
             row.left().setY(panelY + row.y() + VALUE - 3);
             row.right().setY(panelY + row.y() + VALUE - 3);
             slideX(row.left(), ARROW_LEFT_X, panelX);
@@ -175,12 +207,14 @@ public final class KiBlastScreen extends ScaledScreen {
 
     private void changeTap(int direction) {
         tap = BlastAttack.next(BlastAttack.choices(BlastTap.values(), tap,
-                a -> a == BlastTap.BLAST || a == BlastTap.LASER && KiBlastKeys.laserAllowed() || filled(a)), tap, direction);
+                a -> a == BlastTap.BLAST || a == BlastTap.LASER && KiBlastKeys.laserAllowed() || a == BlastTap.SPREAD && KiBlastKeys.spreadAllowed()
+                        || filled(a)), tap, direction);
         show(tap);
     }
 
     private void changeHold(int direction) {
-        hold = BlastAttack.next(BlastAttack.choices(BlastHold.values(), hold, a -> a == BlastHold.VOLLEY || filled(a)), hold, direction);
+        hold = BlastAttack.next(BlastAttack.choices(BlastHold.values(), hold,
+                a -> a == BlastHold.VOLLEY || a == BlastHold.CHARGED && KiBlastKeys.chargeAllowed() || filled(a)), hold, direction);
         show(hold);
     }
 
@@ -191,6 +225,15 @@ public final class KiBlastScreen extends ScaledScreen {
     private void changeOwn() {
         own = !own;
         showOwn();
+        showColored();
+    }
+
+    private void changeScope(int direction) {
+        scope = scopes.get(Math.floorMod(scopes.indexOf(scope) + direction, scopes.size()));
+        if (scope == Scope.FORM) load(KiBlastForms.of(form).orElseGet(this::style));
+        if (scope == Scope.MAIN) load(KiBlastForms.main());
+        showOwn();
+        edit(editingEdge);
         showColored();
     }
 
@@ -222,14 +265,14 @@ public final class KiBlastScreen extends ScaledScreen {
 
     private void preview() {
         TechniqueData technique = KiBlastKeys.technique(shown.slot());
-        TechniquePreview.show(technique instanceof KiAttackData ki ? ki : blast(shown == BlastTap.LASER));
+        TechniquePreview.show(technique instanceof KiAttackData ki ? ki : blast(shown == BlastTap.LASER, shown == BlastHold.CHARGED ? CHARGED_SIZE : 1f));
     }
 
-    private KiAttackData blast(boolean laser) {
+    private KiAttackData blast(boolean laser, float sizeTimes) {
         KiAttackData ki = new KiAttackData();
         ki.setKiType(laser ? KiAttackData.KiType.LASER : KiAttackData.KiType.SMALL_BALL);
         ki.setUtility(KiAttackData.Utility.DAMAGE);
-        ki.setSize(BLAST_SIZE);
+        ki.setSize(BLAST_SIZE * sizeTimes);
         ki.setSpeed(BLAST_SPEED);
         ki.setColorInterior(own ? inside : auraInside);
         ki.setColorExterior(own ? edge : auraEdge);
@@ -238,6 +281,13 @@ public final class KiBlastScreen extends ScaledScreen {
     }
 
     private void saveAndClose() {
+        if (scope == Scope.FORM) {
+            KiBlastForms.put(form, style());
+            onClose();
+            return;
+        }
+        if (scope == Scope.EVERY) KiBlastForms.clearAll();
+        else if (form != null) KiBlastForms.remove(form);
         edits.set(ZeroConfig.CLIENT.kiBlastTap, tap);
         edits.set(ZeroConfig.CLIENT.kiBlastHold, hold);
         edits.set(ZeroConfig.CLIENT.kiBlastOwnColors, own);
@@ -247,6 +297,10 @@ public final class KiBlastScreen extends ScaledScreen {
         }
         edits.save();
         onClose();
+    }
+
+    static Component title() {
+        return Component.translatableWithFallback("gui.dmzzero.blast.title", "Ki Blast");
     }
 
     private static MutableComponent text(String key, String english, Object... args) {
@@ -281,7 +335,7 @@ public final class KiBlastScreen extends ScaledScreen {
         panelX += (MARGIN - panelX) * frameEase(SLIDE);
         layout();
         int middle = getUiWidth() / 2;
-        TextUtil.drawCenteredStringWithBorder(g, font, font(KiBlastMenu.title().copy()), middle, 8, GOLD);
+        TextUtil.drawCenteredStringWithBorder(g, font, font(title().copy()), middle, 8, GOLD);
         TextUtil.drawCenteredStringWithBorder(g, font, bind(), middle, 19, MUTED);
         TextUtil.drawCenteredStringWithBorder(g, font, tr("gui.dragonminez.skills.creator.camera_hint"), middle, getUiHeight() - 14, MUTED);
         g.pose().pushPose();
@@ -301,9 +355,26 @@ public final class KiBlastScreen extends ScaledScreen {
         blit(g, MENU, 0, 0, 0, 0, PANEL_W, PANEL_H);
         blit(g, MENU, 17, PLATE_Y, 142, 22, 107, 21);
         TextUtil.drawCenteredStringWithBorder(g, font, text("attack", "Attack"), CENTER, PLATE_Y + 6, GOLD);
-        renderRow(g, TAP_Y, text("tap", "Tap"), label(tap), tap == BlastTap.LASER && !KiBlastKeys.laserAllowed());
-        renderRow(g, HOLD_Y, text("hold", "Hold"), label(hold), false);
+        renderRow(g, TAP_Y, text("tap", "Tap"), label(tap), tap == BlastTap.LASER && !KiBlastKeys.laserAllowed()
+                || tap == BlastTap.SPREAD && !KiBlastKeys.spreadAllowed());
+        renderRow(g, HOLD_Y, text("hold", "Hold"), label(hold), hold == BlastHold.CHARGED && !KiBlastKeys.chargeAllowed());
         renderRow(g, COLOR_Y, text("color", "Color"), own ? text("own", "Custom") : text("aura", "Aura"), false);
+        if (!scopes.isEmpty()) renderScope(g);
+    }
+
+    private void renderScope(GuiGraphics g) {
+        Component value = switch (scope) {
+            case FORM -> text("form_only", "%s only", KiBlastForms.currentFormName());
+            case MAIN -> text("main", "Main style");
+            case EVERY -> text("every_form", "Every form");
+        };
+        Component note = switch (scope) {
+            case FORM -> text("form_only_note", "Kept for this form");
+            case MAIN -> text("main_note", "For forms without their own");
+            case EVERY -> text("every_form_note", "Replaces each form's own");
+        };
+        renderRow(g, FORM_Y, text("style", "Style for"), value, false);
+        renderFitted(g, note, FORM_Y + NOTE, NOTE_TEXT, MUTED);
     }
 
     private void renderRow(GuiGraphics g, int y, Component label, Component value, boolean notHere) {
@@ -333,7 +404,7 @@ public final class KiBlastScreen extends ScaledScreen {
 
     private boolean overPanel(double uiX, double uiY) {
         double x = uiX - panelX;
-        return x >= 0 && x < PANEL_W && uiY >= panelY && uiY < panelY + PANEL_H + BUTTON_GAP + BUTTON_H;
+        return x >= 0 && x < PANEL_W && uiY >= panelY && uiY < panelY + PANEL_H + BUTTON_GAP + BUTTON_H + formHeight();
     }
 
     @Override

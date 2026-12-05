@@ -194,7 +194,7 @@ public final class InspectReport {
                 : line("known", "Known ki (%s): %s.", f.knownKi().size(), names(f.knownKi(), MAX_NAMES)));
 
         if (!f.battleCries().isEmpty()) {
-            out.add(line("battle_cries", "Battle cries (%s): %s.", f.battleCries().size(), names(f.battleCries(), MAX_CRIES)));
+            out.add(line("battle_cries", "Technique callouts (%s): %s.", f.battleCries().size(), names(f.battleCries(), MAX_CRIES)));
         }
         out.add(line("forms", "Forms reached: %s. Fusion partners: %s.", f.firstForms(), f.fusions()));
         out.add(f.destructionOff()

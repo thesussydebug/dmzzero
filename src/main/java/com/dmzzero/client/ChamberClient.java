@@ -44,19 +44,24 @@ public final class ChamberClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
         GuiGraphics g = event.getGuiGraphics();
-        int x = event.getWindow().getGuiScaledWidth() / 2, y = TOP;
+        int x = event.getWindow().getGuiScaledWidth() / 2;
+        int lineY = TOP;
         if (ClientChamber.active() && ZeroConfig.CLIENT.chamberReadout.get()) {
             lastLine = line();
             if (!lastLine.getString().isEmpty()) {
                 drawn++;
-                TextUtil.drawCenteredStringWithBorder(g, mc.font, lastLine, x, y, 0xFFFFFF);
-                y += LINE;
+                TextSize.around(g, x, TOP, () -> TextUtil.drawCenteredStringWithBorder(g, mc.font, lastLine, x, TOP, 0xFFFFFF));
+                lineY += Math.round(LINE * TextSize.scale());
             }
         }
         long left = ClientChamber.left();
         lastClock = left == TimeLimit.NO_LIMIT || !ZeroConfig.CLIENT.chamberClock.get() ? Component.empty() : clock(left);
+        int clockY = lineY;
+        int clockColor = CLOCK[TimeLimit.urgency(left)];
         // bordered, as the chamber is white all round
-        if (!lastClock.getString().isEmpty()) TextUtil.drawCenteredStringWithBorder(g, mc.font, lastClock, x, y, CLOCK[TimeLimit.urgency(left)]);
+        if (!lastClock.getString().isEmpty()) {
+            TextSize.around(g, x, clockY, () -> TextUtil.drawCenteredStringWithBorder(g, mc.font, lastClock, x, clockY, clockColor));
+        }
     }
 
     // in-game days, hours and minutes, like everything else the chamber says about time

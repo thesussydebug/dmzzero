@@ -54,8 +54,6 @@ public final class BattleCryScreen extends Screen {
     private static final int WHITE = 0xFFFFFF;
     private static final int MUTED = 0xA8A8A8;
     private static final int BAD = 0xFF9090;
-    // on dmz's light green hovered button, where white can't be read
-    private static final int LIT_TEXT = 0x06240A;
     private static final int ROW_HOVER = 0x16FFFFFF;
     private static final int RULE = 0x60FFD700;
     private static final int BOX = 0x90000000;
@@ -78,7 +76,7 @@ public final class BattleCryScreen extends Screen {
     private int panelX, panelY, panelW, panelH, previewY;
 
     public BattleCryScreen() {
-        super(Component.translatableWithFallback("gui.dmzzero.cries.title", "Battle cries"));
+        super(Component.translatableWithFallback("gui.dmzzero.cries.title", "Technique callouts"));
     }
 
     @Override
@@ -164,9 +162,9 @@ public final class BattleCryScreen extends Screen {
 
     private Component stateText() {
         return switch (state) {
-            case NO_SERVER -> Component.translatableWithFallback("gui.dmzzero.cries.no_server", "This server doesn't have DMZ Zero, so it can't keep battle cries.");
-            case OFF -> Component.translatableWithFallback("gui.dmzzero.cries.off", "Battle cries are turned off on this server.");
-            case LOADING -> Component.translatableWithFallback("gui.dmzzero.cries.loading", "Getting your battle cries from the server...");
+            case NO_SERVER -> Component.translatableWithFallback("gui.dmzzero.cries.no_server", "This server doesn't have DMZ Zero, so it can't keep technique callouts.");
+            case OFF -> Component.translatableWithFallback("gui.dmzzero.cries.off", "Technique callouts are turned off on this server.");
+            case LOADING -> Component.translatableWithFallback("gui.dmzzero.cries.loading", "Getting your technique callouts from the server...");
             case NO_CHARACTER -> Component.translatableWithFallback("gui.dmzzero.cries.no_character", "Make your DragonMineZ character first, then write what they shout.");
             case NO_TECHNIQUES -> Component.translatableWithFallback("gui.dmzzero.cries.no_techniques",
                     "You have no ki attack or strike yet. Learn one from a master, or make one in DragonMineZ's Skills menu.");
@@ -340,7 +338,7 @@ public final class BattleCryScreen extends Screen {
         Row(Technique technique, int width) {
             this.technique = technique;
             boxW = Mth.clamp(width - RESET_W - 4 - 104, 110, 200);
-            box = new EditBox(font, 0, 0, boxW - 8, LINE, Component.translatableWithFallback("gui.dmzzero.cries.box", "Battle cry for %s", technique.name()));
+            box = new EditBox(font, 0, 0, boxW - 8, LINE, Component.translatableWithFallback("gui.dmzzero.cries.box", "Callout for %s", technique.name()));
             box.setBordered(false);
             box.setMaxLength(BattleCryMath.MAX_LENGTH);
             box.setHint(hint(technique.name(), boxW - 8));
@@ -348,7 +346,7 @@ public final class BattleCryScreen extends Screen {
             box.moveCursorToStart();
             box.setResponder(this::changed);
             reset = new PanelButton(0, 0, RESET_W, 14, Component.translatableWithFallback("gui.dmzzero.cries.reset", "Reset"), b -> clear(),
-                    Component.translatableWithFallback("gui.dmzzero.cries.reset_who", "Reset the battle cry for %s", technique.name()));
+                    Component.translatableWithFallback("gui.dmzzero.cries.reset_who", "Reset the callout for %s", technique.name()));
             style();
         }
 
@@ -417,22 +415,6 @@ public final class BattleCryScreen extends Screen {
         @Override
         public List<? extends NarratableEntry> narratables() {
             return List.of(box, reset);
-        }
-    }
-
-    // dmz's button, with a focus outline and text that can be read on its hovered color too
-    private static final class PanelButton extends Button {
-        PanelButton(int x, int y, int w, int h, Component text, OnPress press, Component narration) {
-            super(x, y, w, h, text, press, plain -> Component.translatable("gui.narrate.button", narration));
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics g, int mx, int my, float partial) {
-            (isHoveredOrFocused() ? PanelSkin.BUTTON_HOVER : PanelSkin.BUTTON).draw(g, getX(), getY(), getWidth(), getHeight());
-            if (isFocused()) g.renderOutline(getX() - 1, getY() - 1, getWidth() + 2, getHeight() + 2, FOCUS);
-            var font = Minecraft.getInstance().font;
-            g.drawString(font, getMessage(), getX() + (getWidth() - font.width(getMessage())) / 2, getY() + (getHeight() - 8) / 2,
-                    isHoveredOrFocused() ? LIT_TEXT : WHITE, false);
         }
     }
 

@@ -7,6 +7,8 @@ public final class AuraLight {
     public static final int STRIDE = 4;
     private static final int BASE = 10;
     private static final int DARK_DIMMING = 3;
+    public static final int BREATH_TICKS = 40;
+    public static final int LIGHTNING_LEVEL = 15;
 
     private AuraLight() {
     }
@@ -15,6 +17,11 @@ public final class AuraLight {
         int level = BASE + Math.max(1, tier);
         if (dark) level -= DARK_DIMMING;
         return Mth.clamp(level, 0, 15);
+    }
+
+    public static int breathe(int level, long tick) {
+        boolean out = Math.floorMod(tick, BREATH_TICKS) >= BREATH_TICKS / 2;
+        return out ? Math.max(0, level - 1) : level;
     }
 
     public static int lightAt(float[] sources, int x, int y, int z) {

@@ -2,14 +2,19 @@ package com.dmzzero.heal;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.network.HealShowS2C;
+import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.NullRealm;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.init.entities.ki.AbstractKiProjectile;
+import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -38,11 +43,13 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.LongPredicate;
 
 // the world heals itself: blocks broken or roughened in ki fights come back after a while, a few at a time,
 // only in loaded chunks and only where the damage is still as it was left
@@ -52,6 +59,7 @@ public final class WorldHealing {
     // retry an unloaded block after this long, someone stood in the way after this; a block waits for the one below until
     // that one is due, and never less than BELOW_RETRY
     private static final int UNLOADED_RETRY = 600;
+    private static final int SHOW_SECONDS = 15;
     private static final int BLOCKED_RETRY = 40;
     private static final int BELOW_RETRY = 5;
     // at most this many due blocks are looked at for every one put back
@@ -417,9 +425,63 @@ public final class WorldHealing {
                                 .executes(ctx -> who(ctx.getSource(), HealBlame.DEFAULT_RADIUS))
                                 .then(Commands.argument("radius", IntegerArgumentType.integer(1, HealBlame.MAX_RADIUS))
                                         .executes(ctx -> who(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius")))))
+                        .then(Commands.literal("show")
+                                .requires(src -> src.hasPermission(2))
+                                .executes(ctx -> show(ctx.getSource(), HealBlame.DEFAULT_RADIUS))
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, HealBlame.MAX_RADIUS))
+                                        .executes(ctx -> show(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius")))))
+                        .then(Commands.literal("player")
+                                .requires(src -> src.hasPermission(2))
+                                .then(Commands.argument("player", GameProfileArgument.gameProfile())
+                                        .executes(ctx -> player(ctx.getSource(), GameProfileArgument.getGameProfiles(ctx, "player")))))
                         .then(Commands.literal("wish")
                                 .requires(src -> src.hasPermission(2))
                                 .executes(ctx -> wished(ctx.getSource())))));
+    }
+
+    private static int player(CommandSourceStack src, Collection<GameProfile> players) {
+        if (!healingOn(src)) return 0;
+        int total = 0;
+        for (GameProfile profile : players) {
+            int n = 0;
+            for (ServerLevel level : src.getServer().getAllLevels()) n += hurryAtWishSpeed(level, profile.getId());
+            total += n;
+            int blocks = n;
+            String name = profile.getName();
+            if (blocks == 0) {
+                src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.player.none",
+                        "Nothing %s broke is waiting to heal, in any dimension.", name), false);
+            } else {
+                src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.player.now",
+                        "%s blocks %s broke start coming back now at the wish's speed, in every dimension.", blocks, name)
+                        .withStyle(ChatFormatting.GREEN), true);
+            }
+        }
+        return total;
+    }
+
+    private static int hurryAtWishSpeed(ServerLevel level, UUID by) {
+        HealSave save = HealSave.get(level);
+        int n = save.queue().hurry(level.getGameTime(), by);
+        if (n == 0) return 0;
+        save.setDirty();
+        atWishSpeed(level, n);
+        return n;
+    }
+
+    public static int hurryWithin(ServerLevel level, LongPredicate where) {
+        if (!ZeroConfig.SERVER.healing.get()) return 0;
+        HealSave save = HealSave.get(level);
+        int n = save.queue().hurryWithin(level.getGameTime(), where);
+        if (n == 0) return 0;
+        save.setDirty();
+        atWishSpeed(level, n);
+        return n;
+    }
+
+    private static void atWishSpeed(ServerLevel level, int blocks) {
+        long ends = HealMath.wishEnds(level.getGameTime(), blocks, HealMath.perTick(ZeroConfig.SERVER.healWishPerSecond.get()));
+        WISHED.merge(level.dimension(), ends, Math::max);
     }
 
     private static boolean healingOn(CommandSourceStack src) {
@@ -431,11 +493,38 @@ public final class WorldHealing {
     // the players behind the damage waiting to heal in a cube around the command's source
     private static int who(CommandSourceStack src, int radius) {
         if (!healingOn(src)) return 0;
-        BlockPos at = BlockPos.containing(src.getPosition());
-        HealQueue.Tally tally = HealSave.get(src.getLevel()).queue().tally(p -> Math.abs(BlockPos.getX(p) - at.getX()) <= radius
-                && Math.abs(BlockPos.getY(p) - at.getY()) <= radius && Math.abs(BlockPos.getZ(p) - at.getZ()) <= radius);
+        HealQueue.Tally tally = HealSave.get(src.getLevel()).queue().tally(within(BlockPos.containing(src.getPosition()), radius));
         for (Component line : HealBlame.lines(src.getServer(), tally, radius)) src.sendSuccess(() -> line, false);
         return tally.total();
+    }
+
+    private static int show(CommandSourceStack src, int radius) throws CommandSyntaxException {
+        if (!healingOn(src)) return 0;
+        ServerPlayer player = src.getPlayerOrException();
+        if (!ZeroNetwork.reachable(player)) {
+            src.sendFailure(Component.translatableWithFallback("dmzzero.heal.show.no_client", "Outlines need DMZ Zero in your game too."));
+            return 0;
+        }
+        long[] spots = HealSave.get(src.getLevel()).queue().positions(within(player.blockPosition(), radius), HealShowS2C.MAX);
+        if (spots.length == 0) {
+            src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.show.none",
+                    "Nothing within %s blocks is waiting to heal.", radius), false);
+            return 0;
+        }
+        ZeroNetwork.send(player, new HealShowS2C(spots, SHOW_SECONDS));
+        int n = spots.length;
+        src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.show.shown",
+                "Outlining %s blocks waiting to heal within %s blocks, for %s seconds.", n, radius, SHOW_SECONDS), false);
+        if (n == HealShowS2C.MAX) {
+            src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.show.capped",
+                    "That's only the first %s; a smaller radius shows the rest around you.", HealShowS2C.MAX).withStyle(ChatFormatting.GRAY), false);
+        }
+        return n;
+    }
+
+    private static LongPredicate within(BlockPos at, int radius) {
+        return p -> Math.abs(BlockPos.getX(p) - at.getX()) <= radius
+                && Math.abs(BlockPos.getY(p) - at.getY()) <= radius && Math.abs(BlockPos.getZ(p) - at.getZ()) <= radius;
     }
 
     private static int status(CommandSourceStack src) {
@@ -485,7 +574,7 @@ public final class WorldHealing {
         int n = save.queue().hurry(level.getGameTime());
         save.setDirty();
         HangingSave.get(level).hurry(level.getGameTime());
-        if (n > 0) WISHED.put(level.dimension(), HealMath.wishEnds(level.getGameTime(), n, HealMath.perTick(ZeroConfig.SERVER.healWishPerSecond.get())));
+        if (n > 0) atWishSpeed(level, n);
         wishes++;
         return n;
     }

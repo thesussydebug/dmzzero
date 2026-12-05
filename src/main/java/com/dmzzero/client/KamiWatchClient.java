@@ -65,7 +65,7 @@ public final class KamiWatchClient {
             String label = e.name().isEmpty() ? e.distance() + "m" : e.name() + " " + e.distance() + "m";
             int tw = mc.font.width(label);
             float lx = cx - (float) Math.sin(rad) * 16 - tw / 2f, ly = cy + (float) Math.cos(rad) * 16 - 4;
-            g.drawString(mc.font, Component.literal(label), Math.round(lx), Math.round(ly), (alpha << 24) | 0xFFFFFF, true);
+            TextSize.around(g, lx + tw / 2f, ly + 4, () -> g.drawString(mc.font, Component.literal(label), Math.round(lx), Math.round(ly), (alpha << 24) | 0xFFFFFF, true));
             drawn++;
         }
     }

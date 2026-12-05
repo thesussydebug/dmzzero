@@ -3,12 +3,12 @@ package com.dmzzero.magic;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.status.TickCost;
+import com.dragonminez.common.init.MainParticles;
+import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.quest.PartyManager;
 import com.dragonminez.common.stats.StatsData;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.dmzzero.magic.SpellKit.LILAC;
+import static com.dmzzero.magic.SpellKit.glow;
 import static com.dmzzero.magic.SpellKit.pay;
 import static com.dmzzero.magic.SpellKit.stats;
 
@@ -111,7 +111,7 @@ public final class Mend implements Spell {
         if (!caster.isCreative() && !SpellMath.affords(data.getResources().getCurrentEnergy(), cost)) return tell(caster, "no_ki", "Not enough ki.", false);
         ServerPlayer target = who == MendMath.Target.FRIEND ? friend : caster;
         MENDING.put(caster.getUUID(), new Mending(caster, target));
-        caster.serverLevel().playSound(null, caster.getX(), caster.getY(), caster.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.8f, 1.2f);
+        caster.serverLevel().playSound(null, caster.getX(), caster.getY(), caster.getZ(), MainSounds.KI_SPARKS.get(), SoundSource.PLAYERS, 0.6f, 1.4f);
         if (target == caster) {
             tell(caster, "started", "Mending. Stand still.", true);
             return "ok";
@@ -186,7 +186,7 @@ public final class Mend implements Spell {
                     } else {
                         tell(m.caster, "done", "Your armor is mended.", true);
                     }
-                    m.level.playSound(null, m.target.getX(), m.target.getY(), m.target.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1f, 1.5f);
+                    m.level.playSound(null, m.target.getX(), m.target.getY(), m.target.getZ(), MainSounds.ABSORB1.get(), SoundSource.PLAYERS, 0.8f, 1.4f);
                 }
                 case "moved" -> tell(m.caster, "moved", "You moved. The mend stops.", false);
                 case "out_of_ki" -> tell(m.caster, "out_of_ki", "Out of ki. The mend stops.", false);
@@ -208,8 +208,8 @@ public final class Mend implements Spell {
                 || !MendMath.inReach(caster.distanceTo(target), ZeroConfig.SERVER.mendFriendRange.get(), FRIEND_SLACK))) return "out_of_reach";
         m.age++;
         if (m.age % 4 == 0) {
-            m.level.sendParticles(LILAC, target.getX(), target.getY() + 1, target.getZ(), 3, 0.4, 0.6, 0.4, 0.01);
-            m.level.sendParticles(ParticleTypes.ENCHANT, target.getX(), target.getY() + 1.2, target.getZ(), 4, 0.5, 0.5, 0.5, 0.5);
+            glow(m.level, target.getX(), target.getY() + 1, target.getZ(), 3, 0.4, 0.6, 0.4);
+            m.level.sendParticles(MainParticles.STARDUST.get(), target.getX(), target.getY() + 1.2, target.getZ(), 4, 0.5, 0.5, 0.5, 0.03);
         }
         if (m.age % 20 != 0) return null;
         if (m.friend() && !mayMend(caster, target)) return "out_of_reach";
@@ -217,7 +217,7 @@ public final class Mend implements Spell {
         double share = ZeroConfig.SERVER.mendShare.get();
         for (ItemStack stack : damaged(target)) stack.setDamageValue(MendMath.repaired(stack.getDamageValue(), stack.getMaxDamage(), share));
         m.pulses++;
-        m.level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.7f, 1.6f);
+        m.level.playSound(null, target.getX(), target.getY(), target.getZ(), MainSounds.KI_SPARKS.get(), SoundSource.PLAYERS, 0.5f, 1.6f);
         if (damaged(target).isEmpty() || m.pulses >= ZeroConfig.SERVER.mendSeconds.get()) return "done";
         return null;
     }

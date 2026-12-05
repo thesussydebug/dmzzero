@@ -1,7 +1,7 @@
 package com.dmzzero.blast;
 
 public enum BlastTap implements BlastAttack {
-    BLAST, LASER, SLOT_1, SLOT_2, SLOT_3, SLOT_4, SLOT_5, SLOT_6, SLOT_7, SLOT_8;
+    BLAST, LASER, SPREAD, SLOT_1, SLOT_2, SLOT_3, SLOT_4, SLOT_5, SLOT_6, SLOT_7, SLOT_8;
 
     @Override
     public int slot() {
@@ -13,6 +13,7 @@ public enum BlastTap implements BlastAttack {
         return switch (this) {
             case BLAST -> "Ki Blast";
             case LASER -> "Ki Laser";
+            case SPREAD -> "Spread shot";
             default -> BlastAttack.english(slot());
         };
     }

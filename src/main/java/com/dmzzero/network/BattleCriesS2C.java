@@ -24,7 +24,7 @@ public record BattleCriesS2C(Map<String, String> cries) {
 
     public static BattleCriesS2C decode(FriendlyByteBuf buf) {
         int n = buf.readVarInt();
-        if (n < 0 || n > BattleCryMath.MAX_CRIES) throw new DecoderException("too many battle cries: " + n);
+        if (n < 0 || n > BattleCryMath.MAX_CRIES) throw new DecoderException("too many technique callouts: " + n);
         Map<String, String> cries = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) cries.put(buf.readUtf(BattleCryMath.MAX_ID), buf.readUtf(BattleCryMath.MAX_LENGTH));
         return new BattleCriesS2C(cries);

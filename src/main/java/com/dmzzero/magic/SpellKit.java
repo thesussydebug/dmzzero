@@ -2,16 +2,16 @@ package com.dmzzero.magic;
 
 import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.duel.Duels;
+import com.dragonminez.common.init.MainParticles;
 import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
@@ -19,11 +19,12 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /** What the Glind spells share: stats, paying ki, the lilac sparkle, and what they never move. */
 final class SpellKit {
-    static final DustParticleOptions LILAC = new DustParticleOptions(new Vector3f(0.78f, 0.62f, 1f), 1.1f);
+    private static final float[] LILAC = {0.78f, 0.62f, 1f};
+    private static final int LILAC_RGB = 0xC79EFF;
+    private static final double WAVE_SIZE = 1.0;
 
     private SpellKit() {
     }
@@ -72,8 +73,20 @@ final class SpellKit {
 
     static void sparkle(ServerLevel level, Entity target, int count) {
         double w = target.getBbWidth() * 0.6, hh = target.getBbHeight() * 0.5;
-        level.sendParticles(LILAC, target.getX(), target.getY() + hh, target.getZ(), count, w, hh, w, 0.01);
-        if (count >= 4) level.sendParticles(ParticleTypes.WITCH, target.getX(), target.getY() + hh, target.getZ(), count / 4, w, hh, w, 0.02);
+        glow(level, target.getX(), target.getY() + hh, target.getZ(), count, w, hh, w);
+        if (count >= 4) level.sendParticles(MainParticles.STARDUST.get(), target.getX(), target.getY() + hh, target.getZ(), count / 4, w, hh, w, 0.02);
+    }
+
+    static void glow(ServerLevel level, double x, double y, double z, int count, double spreadX, double spreadY, double spreadZ) {
+        RandomSource r = level.random;
+        for (int i = 0; i < count; i++) {
+            level.sendParticles(MainParticles.DIVINE.get(), x + r.nextGaussian() * spreadX, y + r.nextGaussian() * spreadY, z + r.nextGaussian() * spreadZ,
+                    0, LILAC[0], LILAC[1], LILAC[2], 1);
+        }
+    }
+
+    static void wave(ServerLevel level, Vec3 at) {
+        level.sendParticles(MainParticles.KI_SPLASH_WAVE.get(), at.x, at.y, at.z, 0, LILAC_RGB, WAVE_SIZE, 0, 1);
     }
 
     /** An action-bar line from message.dmzzero.&lt;group&gt;.&lt;why&gt;; returns why. */

@@ -31,7 +31,9 @@ public final class PotentialService {
 
     public static void ensureRolled(ServerPlayer player) {
         if (PotentialChoice.usesUltras() || PotentialData.of(player) != 0 || !hasCharacter(player)) return;
-        int potential = Potential.roll(player.getRandom().nextDouble());
+        double[] chances = StatsProvider.get(StatsCapability.INSTANCE, player)
+                .map(d -> Potential.chancesFor(d.getCharacter().getRaceName(), d.getCharacter().getCharacterClass())).orElseGet(Potential::chances);
+        int potential = Potential.roll(player.getRandom().nextDouble(), chances);
         PotentialData.store(player, potential);
         ZeroNetwork.sendPotential(player, potential);
         DMZZero.LOG.info("{} rolled Potential {}", player.getGameProfile().getName(), potential);

@@ -14,6 +14,7 @@ import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.character.Status;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.SectionPos;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -47,6 +48,10 @@ public final class AuraLightClient {
     private static final int KI_EVERY = 2;
     private static float[] kiSnapshot = NONE;
     private static int kiTick;
+    private static final List<LightningBolt> BOLTS = new ArrayList<>();
+    private static final int MAX_BOLTS = 4;
+    private static final List<float[]> FLASHES = new ArrayList<>();
+    private static final int MAX_FLASHES = 8;
 
     private AuraLightClient() {
     }
@@ -80,12 +85,37 @@ public final class AuraLightClient {
         if (!event.getLevel().isClientSide()) return;
         sources = NONE;
         KI.clear();
+        BOLTS.clear();
+        FLASHES.clear();
         kiSnapshot = NONE;
     }
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() && event.getEntity() instanceof AbstractKiProjectile ki) KI.add(ki);
+        if (!event.getLevel().isClientSide()) return;
+        if (event.getEntity() instanceof AbstractKiProjectile ki) KI.add(ki);
+        if (event.getEntity() instanceof LightningBolt bolt) BOLTS.add(bolt);
+    }
+
+    public static int boltCount() {
+        return BOLTS.size();
+    }
+
+    public static void flash(double x, double y, double z, int level) {
+        if (!ZeroConfig.CLIENT.explosionLight.get() || level <= 0) return;
+        FLASHES.add(new float[]{(float) x, (float) y, (float) z, level, KiLightMath.FLASH_TICKS});
+    }
+
+    public static int flashCount() {
+        return FLASHES.size();
+    }
+
+    private static float[] flashSources(Vec3 eye) {
+        FLASHES.removeIf(f -> --f[AuraLight.STRIDE] < 0);
+        if (FLASHES.isEmpty()) return NONE;
+        float[] all = new float[FLASHES.size() * AuraLight.STRIDE];
+        for (int i = 0; i < FLASHES.size(); i++) System.arraycopy(FLASHES.get(i), 0, all, i * AuraLight.STRIDE, AuraLight.STRIDE);
+        return KiLightMath.nearest(all, eye.x, eye.y, eye.z, MAX_FLASHES);
     }
 
     public static int kiSourceCount() {
@@ -109,21 +139,19 @@ public final class AuraLightClient {
     private static float[] collect(Minecraft mc) {
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         float[] out = testSource == null ? NONE : testSource.clone();
-        int n = out.length / AuraLight.STRIDE;
         if (!ZeroConfig.CLIENT.kiLight.get()) {
             // onJoin keeps adding ki while the light is off; drop the dead ones so the list stays as long as what's flying
             KI.removeIf(e -> e.isRemoved() || e.level() != mc.level);
             kiSnapshot = NONE;
         }
-        float[] ki = ZeroConfig.CLIENT.kiLight.get() ? kiSources(mc, eye) : NONE;
-        if (ki.length > 0) {
-            float[] grown = new float[out.length + ki.length];
-            System.arraycopy(out, 0, grown, 0, n * AuraLight.STRIDE);
-            System.arraycopy(ki, 0, grown, n * AuraLight.STRIDE, ki.length);
-            out = grown;
-            n += ki.length / AuraLight.STRIDE;
-        }
+        BOLTS.removeIf(b -> b.isRemoved() || b.level() != mc.level);
+        out = concat(out, ZeroConfig.CLIENT.kiLight.get() ? kiSources(mc, eye) : NONE);
+        out = concat(out, ZeroConfig.CLIENT.lightningLight.get() ? boltSources(eye) : NONE);
+        out = concat(out, flashSources(eye));
+        int n = out.length / AuraLight.STRIDE;
         if (!ZeroConfig.CLIENT.auraLight.get()) return trim(out, n);
+        boolean breathing = ZeroConfig.CLIENT.auraBreathing.get();
+        long tick = mc.level.getGameTime();
         for (Player player : mc.level.players()) {
             if (!player.isAlive() || player.isSpectator() || player.distanceToSqr(eye) > RANGE * RANGE) continue;
             StatsData stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
@@ -139,10 +167,34 @@ public final class AuraLightClient {
             out[i] = (float) player.getX();
             out[i + 1] = (float) (player.getY() + player.getBbHeight() * 0.5);
             out[i + 2] = (float) player.getZ();
-            out[i + 3] = level;
+            out[i + 3] = breathing ? AuraLight.breathe(level, tick) : level;
             n++;
         }
         return trim(out, n);
+    }
+
+    private static float[] concat(float[] a, float[] b) {
+        if (b.length == 0) return a;
+        if (a.length == 0) return b;
+        float[] both = new float[a.length + b.length];
+        System.arraycopy(a, 0, both, 0, a.length);
+        System.arraycopy(b, 0, both, a.length, b.length);
+        return both;
+    }
+
+    private static float[] boltSources(Vec3 eye) {
+        if (BOLTS.isEmpty()) return NONE;
+        float[] all = new float[BOLTS.size() * AuraLight.STRIDE];
+        int n = 0;
+        for (LightningBolt bolt : BOLTS) {
+            if (bolt.distanceToSqr(eye) > RANGE * RANGE) continue;
+            int i = n++ * AuraLight.STRIDE;
+            all[i] = (float) bolt.getX();
+            all[i + 1] = (float) bolt.getY() + 1;
+            all[i + 2] = (float) bolt.getZ();
+            all[i + 3] = AuraLight.LIGHTNING_LEVEL;
+        }
+        return n == 0 ? NONE : KiLightMath.nearest(trim(all, n), eye.x, eye.y, eye.z, MAX_BOLTS);
     }
 
     private static float[] trim(float[] out, int n) {

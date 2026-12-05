@@ -83,7 +83,7 @@ public final class BattleCries {
         BattleCryMath.write(persisted, saved.cries());
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         // other players will read these, so they're in the log as chat is
-        DMZZero.LOG.info("<{}> battle cries: {}", player.getGameProfile().getName(), BattleCryMath.logLine(saved.changed()));
+        DMZZero.LOG.info("<{}> technique callouts: {}", player.getGameProfile().getName(), BattleCryMath.logLine(saved.changed()));
         return saved.result();
     }
 
@@ -105,11 +105,11 @@ public final class BattleCries {
 
     private static String refuse(ServerPlayer player, String code) {
         String english = switch (code) {
-            case "off" -> "Battle cries are turned off on this server.";
+            case "off" -> "Technique callouts are turned off on this server.";
             case "cannot" -> "Make your DragonMineZ character first.";
-            case "key" -> "A battle cry can't be one of the game's own text names.";
-            case "full" -> "You can't keep any more battle cries.";
-            default -> "You can only write a battle cry for a technique you have.";
+            case "key" -> "A technique callout can't be one of the game's own text names.";
+            case "full" -> "You can't keep any more technique callouts.";
+            default -> "You can only write a callout for a technique you have.";
         };
         player.displayClientMessage(Component.translatableWithFallback(K + code, english).withStyle(ChatFormatting.RED), true);
         return code;

@@ -7,11 +7,10 @@ import com.dmzzero.kishare.TossMath;
 import com.dmzzero.sense.CreaturePower;
 import com.dmzzero.sense.PowerSense;
 import com.dmzzero.smash.Smashes;
+import com.dragonminez.common.init.MainSounds;
 import com.dragonminez.common.stats.StatsData;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -26,7 +25,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.Comparator;
 import java.util.List;
 
-import static com.dmzzero.magic.SpellKit.LILAC;
+import static com.dmzzero.magic.SpellKit.glow;
 import static com.dmzzero.magic.SpellKit.offLimits;
 import static com.dmzzero.magic.SpellKit.pay;
 import static com.dmzzero.magic.SpellKit.sparkle;
@@ -126,13 +125,13 @@ public final class TelekineticWave implements Spell {
                 double a = angle * k / 2.0;
                 Vec3 dir = look.scale(Math.cos(a)).add(side.scale(Math.sin(a)));
                 Vec3 p = eye.add(dir.scale(d));
-                level.sendParticles(LILAC, p.x, p.y, p.z, 2, 0.15, 0.15, 0.15, 0.01);
+                glow(level, p.x, p.y, p.z, 2, 0.15, 0.15, 0.15);
             }
         }
-        Vec3 front = eye.add(look.scale(1.5));
-        level.sendParticles(ParticleTypes.SWEEP_ATTACK, front.x, front.y, front.z, 1, 0, 0, 0, 0);
-        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1f, 0.9f);
-        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1f, 0.7f);
+        Vec3 front = eye.add(look.scale(range / 2));
+        SpellKit.wave(level, front);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), MainSounds.KIBLAST_ATTACK.get(), SoundSource.PLAYERS, 1f, 0.9f);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), MainSounds.KNOCKBACK_CHARACTER.get(), SoundSource.PLAYERS, 1f, 0.7f);
     }
 
     private static String tell(ServerPlayer caster, String why, String english, boolean bright, Object... args) {

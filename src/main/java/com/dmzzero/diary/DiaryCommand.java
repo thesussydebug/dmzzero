@@ -36,7 +36,8 @@ public final class DiaryCommand {
             source.sendFailure(Component.translatableWithFallback("command.dmzzero.today.off", "The training diary is off on this server."));
             return 0;
         }
-        List<Component> lines = lines(Diaries.view(player, Diaries.today()), self ? null : player);
+        List<Component> lines = new ArrayList<>(lines(Diaries.view(player, Diaries.today()), self ? null : player));
+        lines.addAll(FormTimes.lines(player));
         for (Component line : lines) source.sendSuccess(() -> line, false);
         return (int) Math.min(Integer.MAX_VALUE, DiaryMath.total(Diaries.view(player, Diaries.today()).today()));
     }
@@ -79,7 +80,7 @@ public final class DiaryCommand {
         });
     }
 
-    static String number(long n) {
+    public static String number(long n) {
         return String.format(Locale.ROOT, "%,d", n);
     }
 }

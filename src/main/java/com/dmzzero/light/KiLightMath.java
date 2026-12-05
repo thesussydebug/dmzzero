@@ -19,6 +19,13 @@ public final class KiLightMath {
         return 15;
     }
 
+    public static final int FLASH_BOOST = 3;
+    public static final int FLASH_TICKS = 8;
+
+    public static int flashLevel(float size) {
+        return Math.min(15, Math.max(10, ballLevel(size)) + FLASH_BOOST);
+    }
+
     /** A wave, laser or beam's light by its size (dmz's default is 1). */
     public static int beamLevel(float size) {
         if (!(size > 0)) return 0;

@@ -57,8 +57,9 @@ public final class TitleCard {
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;
         int w = event.getWindow().getGuiScaledWidth(), h = event.getWindow().getGuiScaledHeight();
-        float titleScale = fit(font.width(title), w, TITLE_SCALE);
-        float subScale = fit(font.width(subtitle), w, SUB_SCALE);
+        float size = TextSize.scale();
+        float titleScale = fit(font.width(title), w, TITLE_SCALE * size);
+        float subScale = fit(font.width(subtitle), w, SUB_SCALE * size);
         float y = h * 0.28f;
         draw(g, font, title, w / 2f, y, titleScale, a);
         draw(g, font, subtitle, w / 2f, y + font.lineHeight * titleScale + 4, subScale, a);

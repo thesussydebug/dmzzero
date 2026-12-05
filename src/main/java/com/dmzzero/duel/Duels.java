@@ -3,6 +3,7 @@ package com.dmzzero.duel;
 import com.dmzzero.DMZZero;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.network.FightMusicS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.Battles;
@@ -19,6 +20,7 @@ import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.quest.PartyManager;
 import com.dragonminez.server.events.players.combat.CombatEvent;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
@@ -60,6 +62,7 @@ import java.util.UUID;
 public final class Duels {
     private static final int COST = TickCost.id("versus.duels", () -> Duels.ARENAS.size() + Duels.GET_UP.size() + Duels.CHALLENGES.waits());
     private static final int GET_UP_DELAY = 40;
+    private static final double HEAL_REACH = 2;
     private static final DustParticleOptions EDGE = new DustParticleOptions(new Vector3f(1f, 0.55f, 0.1f), 1.6f);
     private static final DuelMath.Challenges CHALLENGES = new DuelMath.Challenges(
             () -> ZeroConfig.SERVER.challengeSeconds.get() * 20, () -> ZeroConfig.SERVER.duelDeclineWait.get() * 20);
@@ -387,6 +390,13 @@ public final class Duels {
             p.sendSystemMessage(line);
         }
         DMZZero.LOG.info("Duel ended: {} vs {}, {} ({})", an, bn, o.draw() ? "draw" : arena.of(o.winner()).getGameProfile().getName() + " won", o.reason());
+        if (ZeroConfig.SERVER.duelHeals.get()) healRing(arena);
+    }
+
+    private static void healRing(Arena arena) {
+        double reach = arena.radius * HEAL_REACH;
+        WorldHealing.hurryWithin(arena.level, p -> DuelMath.inRing(BlockPos.getX(p) + 0.5 - arena.center.x, BlockPos.getY(p) + 0.5 - arena.center.y,
+                BlockPos.getZ(p) + 0.5 - arena.center.z, reach));
     }
 
     private static Component reason(DuelMath.Reason reason, String loser) {

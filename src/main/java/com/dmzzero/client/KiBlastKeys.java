@@ -2,18 +2,26 @@ package com.dmzzero.client;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
-import com.dmzzero.blast.BlastTap;
 import com.dmzzero.blast.BlastBind;
 import com.dmzzero.blast.BlastColor;
+import com.dmzzero.blast.BlastHold;
+import com.dmzzero.blast.BlastShot;
+import com.dmzzero.blast.BlastStyle;
 import com.dmzzero.network.KiBlastChannel;
-import com.dmzzero.network.KiBlastLaserC2S;
+import com.dmzzero.mixin.client.KiBlastC2SAccess;
+import com.dmzzero.network.KiBlastChargeC2S;
+import com.dmzzero.network.KiBlastShotC2S;
 import com.dragonminez.client.util.KeyBinds;
+import com.dragonminez.common.init.entities.ki.KiBlastEntity;
+import com.dragonminez.common.network.C2S.KiBlastC2S;
+import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.techniques.TechniqueData;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
@@ -26,7 +34,11 @@ import java.util.Arrays;
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class KiBlastKeys {
     private static final BlastBind BIND = new BlastBind();
-    private static boolean laserAsked;
+    private static BlastShot shotAsked = BlastShot.BALL;
+    private static final double HELD_REACH = 4;
+    private static boolean charging;
+    private static boolean endHeld;
+    private static boolean ballSeen;
 
     private KiBlastKeys() {
     }
@@ -37,6 +49,14 @@ public final class KiBlastKeys {
 
     static boolean laserAllowed() {
         return reachesServer() && ZeroConfig.read(ZeroConfig.SERVER.kiBlastLaser, false);
+    }
+
+    static boolean spreadAllowed() {
+        return reachesServer() && ZeroConfig.read(ZeroConfig.SERVER.kiBlastSpread, false);
+    }
+
+    static boolean chargeAllowed() {
+        return reachesServer() && ZeroConfig.read(ZeroConfig.SERVER.kiBlastCharged, false);
     }
 
     @Nullable
@@ -54,31 +74,54 @@ public final class KiBlastKeys {
     }
 
     public static int inside(int aura) {
-        return ownColors() ? BlastColor.or(ZeroConfig.CLIENT.kiBlastInside.get(), aura) : aura;
+        BlastStyle style = KiBlastForms.current();
+        return on() && style.ownColors() ? BlastColor.or(style.inside(), aura) : aura;
     }
 
     public static int edge(int aura) {
-        return ownColors() ? BlastColor.or(ZeroConfig.CLIENT.kiBlastEdge.get(), aura) : aura;
-    }
-
-    private static boolean ownColors() {
-        return on() && ZeroConfig.CLIENT.kiBlastOwnColors.get();
+        BlastStyle style = KiBlastForms.current();
+        return on() && style.ownColors() ? BlastColor.or(style.edge(), aura) : aura;
     }
 
     public static boolean useTechnique(boolean volley) {
         BIND.blast();
-        int slot = volley ? ZeroConfig.CLIENT.kiBlastHold.get().slot() : ZeroConfig.CLIENT.kiBlastTap.get().slot();
+        BlastStyle style = KiBlastForms.current();
+        int slot = volley ? style.hold().slot() : style.tap().slot();
         if (!on() || technique(slot) == null) return false;
         BIND.press(slot, volley);
         return true;
     }
 
+    public static boolean takesShot(KiBlastC2S shot) {
+        KiBlastC2SAccess sent = (KiBlastC2SAccess) shot;
+        if (useTechnique(sent.dmzzero$volley())) return true;
+        if (!sent.dmzzero$volley() || !on() || KiBlastForms.current().hold() != BlastHold.CHARGED || !chargeAllowed()) return false;
+        charging = true;
+        KiBlastChannel.CHANNEL.sendToServer(new KiBlastChargeC2S(true));
+        NetworkHandler.sendToServer(new KiBlastC2S(true, false, sent.dmzzero$colorMain(), sent.dmzzero$colorBorder()));
+        return true;
+    }
+
+    static boolean charging() {
+        return charging;
+    }
+
     public static boolean takesEndOfShot() {
+        if (charging) {
+            endHeld = true;
+            return true;
+        }
         return BIND.takesEndOfShot();
     }
 
     public static void beforeKeys() {
-        BIND.beforeKeys(KeyBinds.SECOND_FUNCTION_KEY.isDown() && Minecraft.getInstance().options.keyUse.isDown());
+        boolean chordDown = KeyBinds.SECOND_FUNCTION_KEY.isDown() && Minecraft.getInstance().options.keyUse.isDown();
+        BIND.beforeKeys(chordDown);
+        if (charging && !chordDown) {
+            charging = false;
+            if (reachesServer()) KiBlastChannel.CHANNEL.sendToServer(new KiBlastChargeC2S(false));
+            endShot();
+        }
     }
 
     public static boolean presses(KeyMapping key) {
@@ -98,18 +141,36 @@ public final class KiBlastKeys {
         return mc.getConnection() != null && KiBlastChannel.CHANNEL.isRemotePresent(mc.getConnection().getConnection());
     }
 
+    private static void endShot() {
+        if (endHeld) NetworkHandler.sendToServer(new KiBlastC2S(false, 0, 0));
+        endHeld = false;
+        ballSeen = false;
+    }
+
+    private static boolean ballHeld(Player player) {
+        return !player.level().getEntitiesOfClass(KiBlastEntity.class, player.getBoundingBox().inflate(HELD_REACH),
+                b -> !b.isFiring() && (player.getUUID().equals(b.getOwnerUUID()) || b.distanceToSqr(player) < HELD_REACH * HELD_REACH)).isEmpty();
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || Minecraft.getInstance().player == null) return;
-        boolean laser = on() && ZeroConfig.CLIENT.kiBlastTap.get() == BlastTap.LASER;
-        if (laser == laserAsked || !reachesServer()) return;
-        laserAsked = laser;
-        KiBlastChannel.CHANNEL.sendToServer(new KiBlastLaserC2S(laser));
+        if (charging && endHeld) {
+            if (ballHeld(Minecraft.getInstance().player)) ballSeen = true;
+            else if (ballSeen) endShot();
+        }
+        BlastShot shot = on() ? BlastShot.of(KiBlastForms.current().tap()) : BlastShot.BALL;
+        if (shot == shotAsked || !reachesServer()) return;
+        shotAsked = shot;
+        KiBlastChannel.CHANNEL.sendToServer(new KiBlastShotC2S(shot));
     }
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         BIND.reset();
-        laserAsked = false;
+        shotAsked = BlastShot.BALL;
+        charging = false;
+        endHeld = false;
+        ballSeen = false;
     }
 }

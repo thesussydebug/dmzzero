@@ -45,6 +45,11 @@ public final class OverchargeMath {
         return Math.max(normal, next);
     }
 
+    public static float spendBonus(float current, float normal, double most) {
+        if (!(normal > 0f) || !(current > normal) || !(most > 0)) return 0f;
+        return (float) Math.min(most, (current - normal) / (double) normal);
+    }
+
     /** The hud's percent for ki above full, to one decimal ("112.5%"); null at or under full, where DMZ's text stays. */
     public static String percentText(float shown, float max) {
         if (!(max > 0f) || !(shown > max)) return null;

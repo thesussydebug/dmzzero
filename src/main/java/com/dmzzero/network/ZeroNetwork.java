@@ -14,7 +14,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class ZeroNetwork {
     // 13: fight music (FightMusicS2C), battle cries (BattleCryC2S, BattleCriesS2C), the time chamber clock (ChamberClockS2C) and
     // jade's senzu bush readout (SenzuBushInfoC2S, SenzuBushInfoS2C), and the clothing pattern menu (PatternMenuS2C, PatternPickC2S)
-    private static final String PROTOCOL = "13";
+    private static final String PROTOCOL = "14";
 
     // either side may lack the channel, so a client with dmz zero can join a server without it. the other way round, forge's
     // registry check turns away a client without dmz zero (ZeroRegistry)
@@ -147,6 +147,36 @@ public final class ZeroNetwork {
                 .encoder(PatternPickC2S::encode)
                 .decoder(PatternPickC2S::decode)
                 .consumerNetworkThread(PatternPickC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(HealShowS2C.class, 24, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(HealShowS2C::encode)
+                .decoder(HealShowS2C::decode)
+                .consumerMainThread(HealShowS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(KiFlashS2C.class, 25, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(KiFlashS2C::encode)
+                .decoder(KiFlashS2C::decode)
+                .consumerMainThread(KiFlashS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(TechniqueSetC2S.class, 26, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(TechniqueSetC2S::encode)
+                .decoder(TechniqueSetC2S::decode)
+                .consumerNetworkThread(TechniqueSetC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(TechniqueSetsS2C.class, 27, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(TechniqueSetsS2C::encode)
+                .decoder(TechniqueSetsS2C::decode)
+                .consumerMainThread(TechniqueSetsS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(PartyPotentialC2S.class, 28, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PartyPotentialC2S::encode)
+                .decoder(PartyPotentialC2S::decode)
+                .consumerNetworkThread(PartyPotentialC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(PartyPotentialS2C.class, 29, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(PartyPotentialS2C::encode)
+                .decoder(PartyPotentialS2C::decode)
+                .consumerMainThread(PartyPotentialS2C::handle)
                 .add();
     }
 

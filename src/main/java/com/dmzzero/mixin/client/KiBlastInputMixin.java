@@ -37,7 +37,7 @@ public abstract class KiBlastInputMixin {
     @Redirect(method = TICK, require = 0, slice = @Slice(from = @At(value = "INVOKE", target = SHOT)),
             at = @At(value = "INVOKE", target = SEND, ordinal = 0))
     private static void dmzzero$shot(Object packet) {
-        if (!(packet instanceof KiBlastC2S shot) || !KiBlastKeys.useTechnique(((KiBlastC2SAccess) shot).dmzzero$volley())) NetworkHandler.sendToServer(packet);
+        if (!(packet instanceof KiBlastC2S shot) || !KiBlastKeys.takesShot(shot)) NetworkHandler.sendToServer(packet);
     }
 
     @Redirect(method = TICK, require = 0, slice = @Slice(from = @At(value = "INVOKE", target = SHOT_END)),
