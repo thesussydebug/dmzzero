@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(HangingEntity.class)
+@Mixin(value = HangingEntity.class, priority = 1001)
 public abstract class HangingEntityMixin {
-    @Inject(method = "tick", cancellable = true,
+    @Inject(method = "tick", cancellable = true, require = 0,
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/decoration/HangingEntity;discard()V"))
     private void dmzzero$keep(CallbackInfo ci) {
         if (Hangings.keep((HangingEntity) (Object) this)) ci.cancel();

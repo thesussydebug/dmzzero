@@ -7,6 +7,7 @@ import com.dmzzero.blast.BlastTap;
 import com.dmzzero.potential.Potential;
 import com.dmzzero.carts.CartMath;
 import com.dmzzero.hud.MasteryPlace;
+import com.dmzzero.settings.ConfigHeader;
 import com.dmzzero.settings.SettingsTree;
 import com.dmzzero.sound.KiSound;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -460,6 +461,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue capsuleCase;
 
         Server(ForgeConfigSpec.Builder b) {
+            ConfigHeader.define(b);
             b.push("growth");
             b.push("potential");
             awakening = b.comment("The first master to unlock your power (Guru, Elder Kai or Babidi) raises Potential by 1, up to 5.")
@@ -1546,6 +1548,7 @@ public final class ZeroConfig {
         public final Map<KiSound, ForgeConfigSpec.DoubleValue> kiSoundVolumes = new EnumMap<>(KiSound.class);
 
         Client(ForgeConfigSpec.Builder b) {
+            ConfigHeader.define(b);
             b.push("fighting");
             b.push("impacts");
             shake = b.comment("Shake the camera when someone nearby transforms into a heavy form.").define("screenShake", true);

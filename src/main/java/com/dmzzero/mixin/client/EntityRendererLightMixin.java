@@ -1,5 +1,6 @@
 package com.dmzzero.mixin.client;
 
+import com.dmzzero.light.AuraLight;
 import com.dmzzero.light.AuraLightClient;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.core.BlockPos;
@@ -13,9 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererLightMixin {
 
-    @Inject(method = "getBlockLightLevel", at = @At("RETURN"), cancellable = true)
-    private void dmzzero$auraLight(Entity entity, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
+    @Inject(method = "getPackedLightCoords", at = @At("RETURN"), cancellable = true)
+    private void dmzzero$auraLight(Entity entity, float partialTick, CallbackInfoReturnable<Integer> cir) {
+        BlockPos pos = BlockPos.containing(entity.getLightProbePosition(partialTick));
         int light = AuraLightClient.lightAt(pos.getX(), pos.getY(), pos.getZ());
-        if (light > cir.getReturnValueI()) cir.setReturnValue(light);
+        if (light > 0) cir.setReturnValue(AuraLight.brighten(cir.getReturnValueI(), light));
     }
 }

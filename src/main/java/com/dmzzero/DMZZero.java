@@ -51,7 +51,7 @@ public final class DMZZero {
                 version(mods, MOD_ID), version(mods, "dragonminez"), version(mods, "dmzrevamp"), version(mods, "dmzsparking"));
     }
 
-    private static String version(ModList mods, String id) {
+    public static String version(ModList mods, String id) {
         return mods.getModContainerById(id)
                 .map(c -> c.getModInfo().getVersion().toString())
                 .orElse("not installed");

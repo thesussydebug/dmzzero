@@ -1,6 +1,7 @@
 package com.dmzzero.settings;
 
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.core.io.ParsingException;
 import com.electronwill.nightconfig.toml.TomlFormat;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -9,6 +10,8 @@ import java.io.IOException;
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Objects;
 
 // dmzzero's toml files all live in config/dmzzero/; versions before 0.13 kept them elsewhere
@@ -31,6 +34,24 @@ public final class ConfigFiles {
         Files.createDirectories(now.getParent());
         Files.move(old, now);
         return true;
+    }
+
+    public static ConfigMigration.Result upgrade(Path file, List<ConfigMigration.Step> steps) throws IOException {
+        if (!Files.isRegularFile(file)) return null;
+        try (CommentedFileConfig config = CommentedFileConfig.builder(file).preserveInsertionOrder().build()) {
+            config.load();
+            ConfigMigration.Result result = ConfigMigration.migrate(config, steps);
+            if (result.untouched()) return result;
+            if (result.needsBackup()) Files.copy(file, backup(file, result.from()), StandardCopyOption.REPLACE_EXISTING);
+            SettingsEdits.replaceFile(config, file);
+            return result;
+        } catch (ParsingException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    public static Path backup(Path file, int version) {
+        return file.resolveSibling(file.getFileName() + ".v" + version + ".bak");
     }
 
     /**

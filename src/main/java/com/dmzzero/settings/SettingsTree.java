@@ -24,6 +24,7 @@ public final class SettingsTree {
 
     private static void walk(UnmodifiableConfig specs, UnmodifiableConfig values, String prefix, List<Item> out) {
         for (Map.Entry<String, Object> e : specs.valueMap().entrySet()) {
+            if (prefix.isEmpty() && ConfigHeader.KEYS.contains(e.getKey())) continue;
             String path = prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey();
             Object spec = e.getValue();
             Object value = values.get(e.getKey());

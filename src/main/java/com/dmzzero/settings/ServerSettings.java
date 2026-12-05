@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -40,6 +41,25 @@ public final class ServerSettings {
             if (ConfigFiles.moveOldClientFile(configDir)) DMZZero.LOG.info("Moved dmzzero-client.toml to config/{}", ConfigFiles.CLIENT);
         } catch (IOException e) {
             DMZZero.LOG.warn("Couldn't move dmzzero-client.toml to config/{}: {}", ConfigFiles.CLIENT, e.toString());
+        }
+        upgrade(configDir.resolve(ConfigFiles.SERVER), ConfigMigration.SERVER);
+        upgrade(configDir.resolve(ConfigFiles.CLIENT), ConfigMigration.CLIENT);
+    }
+
+    private static void upgrade(Path file, List<ConfigMigration.Step> steps) {
+        try {
+            ConfigMigration.Result result = ConfigFiles.upgrade(file, steps);
+            if (result == null || result.untouched()) return;
+            if (result.newer()) {
+                DMZZero.LOG.warn("{} is from a newer DMZ Zero (config version {}, this one reads {}). The settings this version doesn't know are dropped; the file as it was is saved as {}",
+                        file, result.from(), result.to(), ConfigFiles.backup(file, result.from()));
+                return;
+            }
+            DMZZero.LOG.info("Brought {} from config version {} to {}", file, result.from(), result.to());
+            result.changes().forEach(change -> DMZZero.LOG.info("  {}", change));
+            if (result.needsBackup()) DMZZero.LOG.info("The file as it was is saved as {}", ConfigFiles.backup(file, result.from()));
+        } catch (IOException e) {
+            DMZZero.LOG.warn("Couldn't bring {} up to date, so Forge reads it as it is: {}", file, e.toString());
         }
     }
 
