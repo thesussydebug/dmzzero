@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-// catching an arrow: whether it's stuck in the ground, and the item it would give back
 @Mixin(AbstractArrow.class)
 public interface AbstractArrowAccess {
     @Accessor("inGround")

@@ -7,8 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a glind pressed dmz's Action key (cast), let go of it (release) or pressed Second Function (next spell) in Racial
-// mode. Magic.request rechecks it all
 public record SpellC2S(int action) {
 
     public static void encode(SpellC2S msg, FriendlyByteBuf buf) {

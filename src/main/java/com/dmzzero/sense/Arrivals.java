@@ -27,14 +27,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// the z fighters felt frieza and cell coming: a saga fighter or world boss far stronger than you appearing nearby is felt
-// like a player's transformation. a boss changing form is a new entity in dmz, so that's felt too
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Arrivals {
     private static final int COST = TickCost.id("ki.powerSense", () -> Arrivals.PENDING.size() + Arrivals.FELT.size());
-    /** More creatures dmz zero should feel arriving, for a datapack: entity type tag dmzzero:sensed_arrivals. */
     public static final TagKey<EntityType<?>> MORE = TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(DMZZero.MOD_ID, "sensed_arrivals"));
-    // a few ticks after it joins, once its quest has set its power
     private static final int DELAY = 3;
     private static final int MAX_PENDING = 64;
     private static final List<Pending> PENDING = new ArrayList<>();
@@ -81,7 +77,6 @@ public final class Arrivals {
         }
     }
 
-    /** Tells every weaker player in range, at most once per cooldown each. Returns how many felt it. */
     public static int feel(LivingEntity source, List<ServerPlayer> around, long now) {
         if (CreaturePower.hidden(source)) return 0;
         double power = CreaturePower.of(source);
@@ -117,7 +112,6 @@ public final class Arrivals {
         FELT.clear();
     }
 
-    /** The self-test feels the same arrival twice in a row. */
     public static void forget(UUID player) {
         FELT.remove(player);
     }

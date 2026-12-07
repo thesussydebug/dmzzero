@@ -20,13 +20,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-// comments are the English descriptions on the settings screen too, so each stays one short line
 public final class ZeroConfig {
     public static final ForgeConfigSpec SERVER_SPEC;
     public static final Server SERVER;
     public static final ForgeConfigSpec CLIENT_SPEC;
     public static final Client CLIENT;
-    // null unless this client is connected to a server in another process
     private static volatile Map<ForgeConfigSpec.ConfigValue<?>, Object> fromServer;
 
     static {
@@ -41,10 +39,6 @@ public final class ZeroConfig {
     private ZeroConfig() {
     }
 
-    /**
-     * Server settings as the server this client is connected to sent them, by setting path ("fighting.swat.reach").
-     * Null goes back to the local server.toml, for singleplayer, hosting and the main menu.
-     */
     public static void useServerValues(Map<String, ?> sent) {
         if (sent == null) {
             fromServer = null;
@@ -55,12 +49,10 @@ public final class ZeroConfig {
         fromServer = byValue;
     }
 
-    /** Joined a server in another process: until it sends its settings, server settings read as their fallbacks. */
     public static void awaitServerValues() {
         if (fromServer == null) useServerValues(Map.of());
     }
 
-    // safe from anywhere: a server setting on a client connected to a server is that server's value, or the fallback
     public static <T> T read(ForgeConfigSpec.ConfigValue<T> value, T fallback) {
         Map<ForgeConfigSpec.ConfigValue<?>, Object> sent = fromServer;
         if (sent != null && sent.containsKey(value)) {
@@ -160,6 +152,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue tossShare;
         public final ForgeConfigSpec.IntValue tossRange;
         public final ForgeConfigSpec.IntValue tossCooldown;
+        public final ForgeConfigSpec.BooleanValue tossPastFull;
+        public final ForgeConfigSpec.BooleanValue tossIntoCharge;
         public final ForgeConfigSpec.BooleanValue senzuToss;
         public final ForgeConfigSpec.IntValue senzuTossCooldown;
         public final ForgeConfigSpec.BooleanValue senzuEatOnCatch;
@@ -212,6 +206,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue scouterMute;
         public final ForgeConfigSpec.BooleanValue scouterSpyglass;
         public final ForgeConfigSpec.IntValue scouterSpyglassRange;
+        public final ForgeConfigSpec.BooleanValue scouterCharges;
+        public final ForgeConfigSpec.BooleanValue scouterClashes;
+        public final ForgeConfigSpec.IntValue scouterReadRange;
         public final ForgeConfigSpec.BooleanValue battles;
         public final ForgeConfigSpec.IntValue stageRadius;
         public final ForgeConfigSpec.IntValue battleMinutes;
@@ -284,6 +281,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue masteryRival;
         public final ForgeConfigSpec.IntValue masteryCooldown;
         public final ForgeConfigSpec.BooleanValue beamCancel;
+        public final ForgeConfigSpec.DoubleValue beamCancelRefund;
         public final ForgeConfigSpec.BooleanValue beamDeflect;
         public final ForgeConfigSpec.DoubleValue deflectRatio;
         public final ForgeConfigSpec.DoubleValue deflectShare;
@@ -347,6 +345,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue overchargeFadeSeconds;
         public final ForgeConfigSpec.BooleanValue overchargeSpend;
         public final ForgeConfigSpec.DoubleValue overchargeSpendDamage;
+        public final ForgeConfigSpec.BooleanValue overchargeSpendCharged;
         public final ForgeConfigSpec.IntValue senzuDays;
         public final ForgeConfigSpec.BooleanValue strikeNames;
         public final ForgeConfigSpec.BooleanValue techniqueSets;
@@ -555,8 +554,8 @@ public final class ZeroConfig {
                     .define("shadows", true);
             shadowStrength = b.comment("Shadow strength compared with the real rival. 1 is equal.")
                     .defineInRange("shadowStrength", 1.0, 0.25, 2.0);
-            shadowCooldown = b.comment("Minutes between rival shadows.")
-                    .defineInRange("shadowCooldownMinutes", 10, 0, 1440);
+            shadowCooldown = b.comment("Minutes between rival shadows. 0 lets you call up the next one as soon as the last is gone.")
+                    .defineInRange("shadowCooldownMinutes", 0, 0, 1440);
             shadowMinutes = b.comment("Minutes before a rival shadow fades.")
                     .defineInRange("shadowMinutes", 5, 1, 60);
             b.pop();
@@ -730,8 +729,10 @@ public final class ZeroConfig {
 
             b.push("beams");
             b.push("cancel");
-            beamCancel = b.comment("The Cancel beam key (M) ends your own ki wave early.")
+            beamCancel = b.comment("The Cancel attack key (M) ends your own ki wave early, or lets go of a technique you're charging.")
                     .define("enabled", true);
+            beamCancelRefund = b.comment("Share of the ki a cancelled charge took that comes back. 1 is all of it, 0 none.")
+                    .defineInRange("refund", 1.0, 0.0, 1.0);
             b.pop();
 
             b.push("deflect");
@@ -828,6 +829,10 @@ public final class ZeroConfig {
                     .defineInRange("range", 16, 4, 64);
             tossCooldown = b.comment("Seconds between tosses.")
                     .defineInRange("cooldownSeconds", 8, 0, 600);
+            tossPastFull = b.comment("With Ki Boost, a toss caught at full ki goes past full, up to the catcher's overcharge, then fades back.")
+                    .define("pastFull", true);
+            tossIntoCharge = b.comment("A toss caught while charging a technique pays for more charge first. The rest goes to the ki bar.")
+                    .define("intoCharge", true);
             b.pop();
 
             b.push("senzuToss");
@@ -901,6 +906,12 @@ public final class ZeroConfig {
                     .define("spyglass", true);
             scouterSpyglassRange = b.comment("Most blocks a scouter reads power from through a spyglass. Without one it reads 20.")
                     .defineInRange("spyglassRange", 128, 20, 256);
+            scouterCharges = b.comment("While you wear a scouter, players charging a technique or a charged ball nearby show how far it has got.")
+                    .define("charges", true);
+            scouterClashes = b.comment("While you wear a scouter, a beam clash nearby shows how far ahead each side is.")
+                    .define("clashes", true);
+            scouterReadRange = b.comment("Most blocks away a scouter reads a charge or a beam clash.")
+                    .defineInRange("readRange", 64, 8, 192);
             b.pop();
 
             b.push("overcharge");
@@ -918,6 +929,8 @@ public final class ZeroConfig {
                     .define("spend", true);
             overchargeSpendDamage = b.comment("Most extra damage from spending the overcharge, as a share: 0.25 is 25% more.")
                     .defineInRange("spendDamage", 0.25, 0.0, 1.0);
+            overchargeSpendCharged = b.comment("A charged ball thrown with ki past full uses up the extra for more damage, like a technique.")
+                    .define("spendCharged", true);
             b.pop();
             b.pop();
 
@@ -1585,6 +1598,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue jeiWishes;
         public final ForgeConfigSpec.BooleanValue auraTint;
         public final ForgeConfigSpec.BooleanValue pingLabels;
+        public final ForgeConfigSpec.BooleanValue chargeLabels;
+        public final ForgeConfigSpec.BooleanValue clashLabels;
         public final ForgeConfigSpec.BooleanValue chamberReadout;
         public final ForgeConfigSpec.BooleanValue chargePoseLog;
         public final ForgeConfigSpec.BooleanValue cloudHoles;
@@ -1732,6 +1747,10 @@ public final class ZeroConfig {
             b.push("scouters");
             pingLabels = b.comment("Show scouter pings and power spikes as labels, with an arrow when off screen.")
                     .define("pingLabels", true);
+            chargeLabels = b.comment("Show what players nearby are charging while you wear a scouter.")
+                    .define("chargeLabels", true);
+            clashLabels = b.comment("Show how a beam clash nearby is going while you wear a scouter.")
+                    .define("clashLabels", true);
             b.pop();
             b.pop();
 

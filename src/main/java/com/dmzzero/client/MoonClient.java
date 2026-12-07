@@ -11,7 +11,6 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// the moon in this client's sky: there, blowing up, or gone. vanilla's sky draws it at the size this hands back
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class MoonClient {
     private static int blastAge = -1;
@@ -40,7 +39,6 @@ public final class MoonClient {
         if (++blastAge >= MoonMath.BLAST_TICKS) blastAge = -1;
     }
 
-    // a new level is a new sky; the server says right after whether its moon is gone
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) reset();
@@ -56,7 +54,6 @@ public final class MoonClient {
         blastAge = -1;
     }
 
-    // read by the dev-game autotest
     public static boolean blasting() {
         return blastAge >= 0;
     }

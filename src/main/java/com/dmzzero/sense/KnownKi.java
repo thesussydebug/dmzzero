@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// players whose ki you know from fighting them; PlayerPersisted.dmzzero.knownKi, oldest first
 public final class KnownKi {
     public static final int LIMIT = 64;
     private static final String ROOT = "dmzzero";
@@ -46,7 +45,6 @@ public final class KnownKi {
         return list(persisted).size();
     }
 
-    // the names as last seen, oldest first
     public static List<String> names(CompoundTag persisted) {
         ListTag list = list(persisted);
         List<String> names = new ArrayList<>(list.size());
@@ -54,7 +52,6 @@ public final class KnownKi {
         return names;
     }
 
-    // true when something changed
     public static boolean learn(CompoundTag persisted, UUID id, String name) {
         CompoundTag root = persisted.getCompound(ROOT);
         ListTag list = root.getList(LIST, Tag.TAG_COMPOUND);

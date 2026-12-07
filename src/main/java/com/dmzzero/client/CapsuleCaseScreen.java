@@ -18,7 +18,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-// the open capsule case: the lid's numbered labels over the compartments they belong to, then the player's inventory
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CapsuleCaseScreen extends AbstractContainerScreen<CapsuleCaseMenu> {
     private static final ResourceLocation TEXTURE = new ResourceLocation(DMZZero.MOD_ID, "textures/gui/capsule_case.png");
@@ -28,8 +27,6 @@ public final class CapsuleCaseScreen extends AbstractContainerScreen<CapsuleCase
     private static final int LABELS_Y = 16;
     private static final int LABEL_W = 26;
     private static final int LABEL_H = 22;
-    // right of the screen in the texture: the labels with light on them, three to a row, then the capsules drawn in
-    // empty compartments, four to a row
     private static final int SPARE_U = 176;
     private static final int LIT_PER_ROW = 3;
     private static final int CAPSULES_V = 88;
@@ -76,14 +73,12 @@ public final class CapsuleCaseScreen extends AbstractContainerScreen<CapsuleCase
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, INK, false);
     }
 
-    // light falls on the label of the compartment under the mouse, which shows the two belong together
     private void lightLabel(GuiGraphics graphics, int compartment) {
         graphics.blit(TEXTURE, LABELS_X + compartment % CapsuleCaseMenu.COLUMNS * LABEL_W,
                 LABELS_Y + compartment / CapsuleCaseMenu.COLUMNS * LABEL_H,
                 SPARE_U + compartment % LIT_PER_ROW * LABEL_W, compartment / LIT_PER_ROW * LABEL_H, LABEL_W, LABEL_H);
     }
 
-    // a case renamed on an anvil can have a name wider than its lid
     private FormattedText fit(Component name) {
         int width = imageWidth - 2 * MARGIN;
         if (font.width(name) <= width) return name;

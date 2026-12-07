@@ -7,8 +7,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 
-// one log line with the mixin hook count once the server is up. a hook in a class that loads later is counted
-// when that class loads, and HookPlugin logs it then if it finds nothing
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class HookReport {
 

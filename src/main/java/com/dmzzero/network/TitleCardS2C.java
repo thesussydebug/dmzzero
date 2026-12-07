@@ -8,7 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a title that shrinks to fit the screen, vanilla's is always four times the font size
 public record TitleCardS2C(Component title, Component subtitle, int stay) {
 
     public static void encode(TitleCardS2C msg, FriendlyByteBuf buf) {

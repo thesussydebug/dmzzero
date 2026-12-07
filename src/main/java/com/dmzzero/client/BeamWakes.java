@@ -32,14 +32,11 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-// a beam fired low over the ground stirs it up along its path: spray over water, grass and leaves, dust or snow, thrown out to both sides.
-// only on this screen; the ground isn't changed
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class BeamWakes {
     private static final double RANGE = 80;
     private static final double SPACING = 3;
     private static final int MAX_SAMPLES = 32;
-    // the most particles the wakes add in one tick, whatever is firing
     private static final int BUDGET = 160;
     private static final List<AbstractKiProjectile> BEAMS = new ArrayList<>();
     private static long ticks;
@@ -84,7 +81,6 @@ public final class BeamWakes {
         }
     }
 
-    // every other spot each tick, the rest the next one
     private static int stir(ClientLevel level, AbstractKiProjectile beam, Vec3 eye, int budget) {
         BeamMath.V dir = BeamMath.direction(beam.getClashPitch(), beam.getClashYaw());
         if (!BeamWakeMath.skims(dir.y())) return 0;
@@ -136,7 +132,6 @@ public final class BeamWakes {
         }
         int added = n;
         if (surface == FlightImpacts.Surface.WATER) {
-            // the white mist is what shows against the water
             level.addParticle(ParticleTypes.CLOUD, x, y + 0.2, z, side[0] * out * 0.6, 0.08 + 0.15 * strength, side[1] * out * 0.6);
             if (random.nextFloat() < 0.5f) level.addParticle(ParticleTypes.BUBBLE_POP, x, y + 0.1, z, 0, 0.02, 0);
             added += 2;
@@ -147,7 +142,6 @@ public final class BeamWakes {
         return added;
     }
 
-    // for the dev autotest
     public static int stirred() {
         return stirred;
     }

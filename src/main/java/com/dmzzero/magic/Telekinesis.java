@@ -57,8 +57,6 @@ import static com.dmzzero.magic.SpellKit.sparkle;
 import static com.dmzzero.magic.SpellKit.stats;
 import static com.dmzzero.magic.SpellKit.v;
 
-// the first glind spell. cast at a weaker mob to hold it floating in front of you, cast again to throw it; cast at a
-// dropped item or experience to pull it over. the server moves what's held every tick, so everyone sees it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Telekinesis implements Spell {
     public static final Telekinesis SPELL = new Telekinesis();
@@ -72,6 +70,7 @@ public final class Telekinesis implements Spell {
     private static final double FETCH_MAX = 1.0;
     private static final double FETCH_DONE = 1.5;
     private static final double IMPACT_MIN = 0.3;
+    private static final double GRAVITY_PER_TICK = 0.08;
     private static final float FETCH_SHARE = 0.25f;
     private static final Map<UUID, Hold> HOLDS = new HashMap<>();
     private static final Map<UUID, UUID> HELD_BY = new HashMap<>();
@@ -159,7 +158,6 @@ public final class Telekinesis implements Spell {
         return HELD_BY.containsKey(entity.getUUID());
     }
 
-    /** What the caster is looking at: an entity along the look, else a dropped item or orb near where it ends. */
     static Entity aim(ServerPlayer caster) {
         double range = ZeroConfig.SERVER.tkRange.get();
         Vec3 eye = caster.getEyePosition();
@@ -180,7 +178,6 @@ public final class Telekinesis implements Spell {
         return e instanceof ItemEntity || e instanceof ExperienceOrb;
     }
 
-    /** "ok" when the caster may take hold of target, or why not. */
     public static String check(ServerPlayer caster, StatsData data, Entity target) {
         if (!Spells.on(SPELL.id())) return "off";
         if (target == null || target == caster || target.isRemoved() || !target.isAlive() || target.isSpectator()) return "no_target";
@@ -199,7 +196,6 @@ public final class Telekinesis implements Spell {
         return "ok";
     }
 
-    /** Takes hold of target after the checks and the ki. The self-test calls it straight. */
     public static String grab(ServerPlayer caster, StatsData data, Entity target, long now) {
         String why = check(caster, data, target);
         if ("off".equals(why)) return why;
@@ -233,7 +229,6 @@ public final class Telekinesis implements Spell {
         TickCost.add(COST, start);
     }
 
-    /** One tick: move what's held, drop what can't be held any more, and watch thrown mobs land. */
     public static void step(long now) {
         if (!HOLDS.isEmpty()) {
             Iterator<Hold> it = HOLDS.values().iterator();
@@ -259,7 +254,6 @@ public final class Telekinesis implements Spell {
         }
     }
 
-    // null to keep holding, else why it ends
     private static String keep(Hold h) {
         ServerPlayer caster = h.caster;
         Entity target = h.target;
@@ -289,8 +283,7 @@ public final class Telekinesis implements Spell {
         V point = TelekinesisMath.holdPoint(v(caster.getEyePosition()), v(caster.getViewVector(1f)),
                 ZeroConfig.SERVER.tkHoldDistance.get(), target.getBbHeight() * 0.5);
         V pull = TelekinesisMath.pull(v(target.position()), point, PULL_GAIN, PULL_MAX);
-        // gravity takes 0.08 a tick off a living entity's motion
-        target.setDeltaMovement(pull.x(), pull.y() + 0.08, pull.z());
+        target.setDeltaMovement(pull.x(), pull.y() + GRAVITY_PER_TICK, pull.z());
         target.fallDistance = 0;
         target.hurtMarked = true;
         if (target instanceof Mob mob) mob.getNavigation().stop();
@@ -335,7 +328,6 @@ public final class Telekinesis implements Spell {
         return tell(caster, why);
     }
 
-    // true when this thrown mob is done: it hit something, or flew long enough
     private static boolean land(Thrown f) {
         LivingEntity e = f.target;
         f.age++;
@@ -412,12 +404,10 @@ public final class Telekinesis implements Spell {
         testPlayers = null;
     }
 
-    /** Self-test only: whether players can be lifted, without writing server.toml. Null clears it. */
     public static void setTestPlayers(Boolean on) {
         testPlayers = on;
     }
 
-    /** Self-test only: drop everything and forget the cooldowns. */
     public static void clearAll() {
         HOLDS.clear();
         HELD_BY.clear();

@@ -10,11 +10,9 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
 
-// human racial passive: faster stamina regen, gone once dr. gero makes you an android
 public final class TenaciousBody {
     public static final String PART_ID = "racial_human.tenacious_body";
     public static final int DEFAULT_BONUS = 25;
-    // overhaul swaps dmz's "human" racial for its own "humanrevamp"
     private static final Set<String> HUMAN_SKILLS = Set.of("human", "humanrevamp");
     private static final String AFTER = "racial_human.adrenaline";
 
@@ -38,7 +36,6 @@ public final class TenaciousBody {
         return amount * multiplier(enabled, bonusPercent, applies);
     }
 
-    // race selection shows every variant, the player's own list drops it for androids
     public static boolean listed(boolean android, boolean allVariants) {
         return !android || allVariants;
     }

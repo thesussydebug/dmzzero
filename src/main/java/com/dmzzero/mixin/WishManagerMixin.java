@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// dmz reads the world's wish files at server start and on /dmzreload. /dmzreload sends players the lists right after this
 @Mixin(value = WishManager.class, remap = false)
 public abstract class WishManagerMixin {
     @Inject(method = "loadWishes(Lnet/minecraft/server/MinecraftServer;)V", at = @At("TAIL"), require = 0)

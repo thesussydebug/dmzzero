@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// the masters who draw out hidden power, after dmz has done its part of the service
 @Mixin(value = NPCActionC2S.class, remap = false)
 public abstract class NpcActionMixin {
 

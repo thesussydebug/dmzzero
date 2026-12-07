@@ -7,7 +7,6 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-// /dmzzero battle open|join|start|leave|record [player]
 public final class BattleCommand {
 
     private BattleCommand() {
@@ -32,11 +31,12 @@ public final class BattleCommand {
 
     private static int record(CommandSourceStack src, ServerPlayer player) {
         int[] s = Battles.score(player);
+        int played = s[BattleMath.SCORE_PLAYED], won = s[BattleMath.SCORE_WINS], kos = s[BattleMath.SCORE_KOS];
         boolean self = src.getEntity() == player;
         src.sendSuccess(() -> self
-                ? Component.translatableWithFallback("command.dmzzero.battle.record", "Null Realm: %s battles, %s won, %s knockouts.", s[0], s[1], s[2])
+                ? Component.translatableWithFallback("command.dmzzero.battle.record", "Null Realm: %s battles, %s won, %s knockouts.", played, won, kos)
                 : Component.translatableWithFallback("command.dmzzero.battle.record_other", "%s in the Null Realm: %s battles, %s won, %s knockouts.",
-                player.getGameProfile().getName(), s[0], s[1], s[2]), false);
+                player.getGameProfile().getName(), played, won, kos), false);
         return 1;
     }
 }

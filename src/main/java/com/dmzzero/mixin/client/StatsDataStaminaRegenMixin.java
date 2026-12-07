@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// only menus read this on the client; the server's regen gets the bonus through dmz's regen event
 @Mixin(value = StatsData.class, remap = false)
 public abstract class StatsDataStaminaRegenMixin {
 

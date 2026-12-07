@@ -21,7 +21,6 @@ public final class PotentialData {
         persisted.put(KEY, ours);
     }
 
-    // forge copies PlayerPersisted over death and the end portal
     public static int of(Player player) {
         return read(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));
     }

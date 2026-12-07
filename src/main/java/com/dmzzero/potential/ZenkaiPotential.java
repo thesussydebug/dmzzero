@@ -7,7 +7,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-// a saiyan's zenkai grows with their potential, in dmz's zenkai and in overhaul's
 public final class ZenkaiPotential {
     private static volatile double lastMultiplier = 1.0;
     private static volatile int scaled;

@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// hero or villain: after vanilla's own reputation and Hero of the Village discounts, dmz's alignment changes the price
 @Mixin(Villager.class)
 public abstract class VillagerPricesMixin {
     @Inject(method = "updateSpecialPrices", at = @At("TAIL"))

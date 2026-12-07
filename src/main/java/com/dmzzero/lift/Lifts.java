@@ -28,12 +28,10 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 
-// give a friend a lift: they ride on your back while you fly. Crouch-click a player with an empty hand, stand up, and you're on.
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Lifts {
     private static final int COST = TickCost.id("travel.lifts", () -> Lifts.PENDING.size() + Lifts.CROUCHING.size());
     private static final Map<UUID, Pending> PENDING = new HashMap<>();
-    // carriers crouching on the ground, and for how long
     private static final Map<UUID, Integer> CROUCHING = new HashMap<>();
 
     private Lifts() {
@@ -71,7 +69,6 @@ public final class Lifts {
         return waitingOn(target, clicker) ? agree(clicker, target) : ask(clicker, target);
     }
 
-    /** The crouch-click: "ok" when you'll climb on once you stand up, "asked" when the carrier has to agree first, or why not. */
     public static String ask(ServerPlayer clicker, ServerPlayer carrier) {
         LiftMath.Consent consent = consent(clicker, carrier);
         String why = reason(clicker, carrier, consent);
@@ -138,7 +135,6 @@ public final class Lifts {
         step(server.getTickCount(), id -> server.getPlayerList().getPlayer(id), server.getPlayerList().getPlayers());
     }
 
-    /** One tick: agreed climbers who stood up get on, carriers crouching on the ground set theirs down. */
     public static void step(long now, java.util.function.Function<UUID, ServerPlayer> lookup, Iterable<ServerPlayer> carriers) {
         if (!PENDING.isEmpty()) {
             Iterator<Map.Entry<UUID, Pending>> it = PENDING.entrySet().iterator();
@@ -155,7 +151,6 @@ public final class Lifts {
                 climbOn(clicker, carrier);
             }
         }
-        // a carrier crouching on the ground for a moment sets their passenger down; one knocked down or asleep, or either in an arena, drops them
         for (ServerPlayer carrier : carriers) {
             if (!(carrier.getFirstPassenger() instanceof ServerPlayer rider)) {
                 CROUCHING.remove(carrier.getUUID());
@@ -173,7 +168,6 @@ public final class Lifts {
         }
     }
 
-    /** Re-checks everything, then puts the clicker on the carrier's back. */
     public static boolean climbOn(ServerPlayer clicker, ServerPlayer carrier) {
         String why = reason(clicker, carrier, consent(clicker, carrier));
         if (!"ok".equals(why) || clicker.level() != carrier.level()) return false;
@@ -192,7 +186,6 @@ public final class Lifts {
         CROUCHING.remove(carrier.getUUID());
     }
 
-    // let go in the air, you float down instead of falling
     @SubscribeEvent
     public static void onDismount(EntityMountEvent event) {
         if (!event.isDismounting() || event.getLevel().isClientSide()) return;
@@ -207,7 +200,6 @@ public final class Lifts {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        // vanilla removes whatever a leaving player rides from the world, and here that's the carrier
         if (event.getEntity().getVehicle() instanceof ServerPlayer) event.getEntity().stopRiding();
         PENDING.remove(event.getEntity().getUUID());
         CROUCHING.remove(event.getEntity().getUUID());

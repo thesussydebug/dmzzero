@@ -28,8 +28,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.HashSet;
 import java.util.Set;
 
-// after buu the namekians replanted their new planet with ajissa trees. a sapling of dmz's ajissa a namekian plants grows
-// through the sapling's own growing, within an in-game day; one with no room tries again every in-game hour for 3 days
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class AjissaGrowth {
     private static final ResourceLocation SAPLING = new ResourceLocation("dragonminez", "namek_ajissa_sapling");
@@ -68,7 +66,6 @@ public final class AjissaGrowth {
         TickCost.add(COST, start);
     }
 
-    /** Once a second: due saplings in loaded chunks grow. One that's gone is forgotten. */
     public static int grow(ServerLevel level) {
         AjissaSave save = AjissaSave.get(level);
         if (save.size() == 0) {
@@ -83,12 +80,10 @@ public final class AjissaGrowth {
             if (!level.isLoaded(pos)) continue;
             BlockState state = level.getBlockState(pos);
             if (!state.is(sapling) || !(state.getBlock() instanceof SaplingBlock block)) {
-                // a sapling blasted by ki keeps its place while the world heals it back, as senzu bushes do
                 if (!HealSave.get(level).queue().pending(s.pos())) save.forget(s.pos());
                 continue;
             }
             if (now < s.due()) continue;
-            // a sapling grows in two steps, the second one growing the tree
             for (int i = 0; i < 2 && level.getBlockState(pos).is(sapling); i++) block.advanceTree(level, pos, level.getBlockState(pos), level.getRandom());
             if (!level.getBlockState(pos).is(sapling)) {
                 save.forget(s.pos());

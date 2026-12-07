@@ -35,7 +35,6 @@ import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// a strong enough ki attack fired at the moon destroys it: no oozaru by the moon in that dimension until it comes back
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Moon {
     private static final int COST = TickCost.id("world.moon");
@@ -46,7 +45,6 @@ public final class Moon {
     private Moon() {
     }
 
-    // dmz posts this on the server once a charged ki attack has really gone off; it aims where the shooter looks
     @SubscribeEvent
     public static void onKiFire(DMZEvent.KiAttackFireEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer p) || !ZeroConfig.SERVER.moonDestroyable.get()) return;
@@ -55,10 +53,8 @@ public final class Moon {
         tryHit(p, p.getLookAngle());
     }
 
-    /** Destroys the moon when that shot hits it through open sky. Returns whether it did. */
     public static boolean tryHit(ServerPlayer p, Vec3 aim) {
         ServerLevel level = p.serverLevel();
-        // on a new moon there's nothing up there to hit
         if (!MoonState.hasMoon(level) || MoonSave.get(level).gone() || !MoonMath.shows(level.getMoonPhase())) return false;
         if (!MoonMath.hit(new V(aim.x, aim.y, aim.z), level.getTimeOfDay(1f))) return false;
         if (!openSky(level, p.getEyePosition(), aim.normalize())) return false;
@@ -66,7 +62,6 @@ public final class Moon {
         return true;
     }
 
-    // walks the shot up to the top of the world; anything solid in the way stops it. past the loaded world it's open sky
     static boolean openSky(ServerLevel level, Vec3 from, Vec3 dir) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 1; i <= SKY_STEPS; i++) {
@@ -110,7 +105,6 @@ public final class Moon {
         MoonWish.update();
     }
 
-    // with the moon gone, an oozaru by the moon shrinks back, as gohan did; one kept up by a fake moon nearby stays
     public static boolean shrink(ServerPlayer pl) {
         if (!MoonState.gone(pl.serverLevel())) return false;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, pl).orElse(null);
@@ -123,7 +117,6 @@ public final class Moon {
         return true;
     }
 
-    // dmz's moon forms: oozaru and golden oozaru
     static boolean oozaru(FormConfig.FormData form) {
         if (form == null || form.getName() == null) return false;
         String name = form.getName();
@@ -135,7 +128,6 @@ public final class Moon {
                 e -> e.getKiRenderType() == KiBlastEntity.RENDER_FAKE_MOON && !e.isRemoved()).isEmpty();
     }
 
-    // once a second per dimension with a moon: has it come back yet
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         long start = TickCost.start();
@@ -156,7 +148,6 @@ public final class Moon {
         return true;
     }
 
-    // every client hears the state of the level it's in: on joining, changing dimension and respawning
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer p) sync(p);

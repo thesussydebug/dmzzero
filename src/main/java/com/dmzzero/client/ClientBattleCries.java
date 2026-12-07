@@ -17,10 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// your own battle cries as the server keeps them, and the changes on their way to it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class ClientBattleCries {
-    // twice the server's wait between two saves, so lag can't push them together
     private static final int SEND_EVERY = 40;
     private static final Map<String, String> CRIES = new HashMap<>();
     private static final Deque<List<BattleCryMath.Change>> UNSENT = new ArrayDeque<>();
@@ -30,7 +28,6 @@ public final class ClientBattleCries {
     private ClientBattleCries() {
     }
 
-    /** BattleCriesS2C: what the server keeps. Changes it hasn't been sent yet stay on top. */
     public static void receive(Map<String, String> cries) {
         CRIES.clear();
         CRIES.putAll(cries);
@@ -38,12 +35,10 @@ public final class ClientBattleCries {
         known = true;
     }
 
-    /** Whether the server has sent them since you joined. */
     static boolean known() {
         return known;
     }
 
-    /** Your cry for a technique, or "" when it shouts its name. */
     static String cry(String techniqueId) {
         return CRIES.getOrDefault(techniqueId, "");
     }
@@ -61,7 +56,6 @@ public final class ClientBattleCries {
         }
     }
 
-    /** Whether the server has DMZ Zero. */
     static boolean reachable() {
         Minecraft mc = Minecraft.getInstance();
         return mc.getConnection() != null && ZeroNetwork.CHANNEL.isRemotePresent(mc.getConnection().getConnection());

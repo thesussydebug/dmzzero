@@ -31,14 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// a hand on the shoulder: party members crouching right next to someone using dmz's instant transmission go along.
-// a friend riding on their back already comes along within a dimension; across one, vanilla throws them off, so they're seated again.
-// the mixins on dmz's two travel packets call depart just before dmz's departure effect and arrive just before its arrival one
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Shoulders {
-    // who holds on to each traveller, from departure to arrival inside one packet handler
     private static final Map<UUID, Trip> PENDING = new HashMap<>();
-    // self-test only: fake players aren't level entities, so they're handed in here
     private static List<ServerPlayer> testNear;
     private static int brought;
     private static float lastCharged;
@@ -46,15 +41,12 @@ public final class Shoulders {
     private Shoulders() {
     }
 
-    // riders: whoever rides on this one, seated again after a change of dimension
     private record Hold(ServerPlayer who, double dx, double dy, double dz, List<ServerPlayer> riders) {
     }
 
-    // each: the ki paid for every one of them, given back for anyone who can't arrive. riders: on the traveller's own back
     private record Trip(List<Hold> holds, float each, List<ServerPlayer> riders) {
     }
 
-    /** The traveller is about to leave: picks who holds on and charges the traveller for them. */
     public static void depart(ServerPlayer traveller) {
         PENDING.remove(traveller.getUUID());
         lastCharged = 0;
@@ -99,7 +91,6 @@ public final class Shoulders {
         PENDING.put(traveller.getUUID(), new Trip(holds, traveller.isCreative() ? 0 : each, riders));
     }
 
-    /** The traveller has arrived: brings those holding on to land beside them. */
     public static void arrive(ServerPlayer traveller) {
         Trip trip = PENDING.remove(traveller.getUUID());
         if (trip == null) return;
@@ -110,7 +101,6 @@ public final class Shoulders {
         for (Hold h : trip.holds()) {
             ServerPlayer p = h.who();
             if (p.isRemoved() || !p.isAlive()) continue;
-            // dmz would only send them back to its Otherworld
             if (keptInOtherworld(p, to)) {
                 refund(traveller, trip.each());
                 tell(p, "kept", "The dead can't leave the Otherworld that way.", false);
@@ -151,7 +141,6 @@ public final class Shoulders {
         tell(carrier, "rider_left", "%s can't come along and got off your back.", false, rider.getDisplayName());
     }
 
-    // a change of dimension throws riders off, so they follow their carrier and get back on
     private static void reseat(List<ServerPlayer> riders, ServerPlayer carrier, ServerLevel to) {
         for (ServerPlayer r : riders) {
             if (r.isRemoved() || !r.isAlive() || r.getVehicle() == carrier) continue;
@@ -183,7 +172,6 @@ public final class Shoulders {
 
     private static void move(ServerPlayer p, ServerLevel to, Vec3 at, float yaw) {
         if (p.isPassenger()) p.stopRiding();
-        // a fake player's connection ignores teleports
         if (p instanceof FakePlayer) p.moveTo(at.x, at.y, at.z, yaw, p.getXRot());
         else p.teleportTo(to, at.x, at.y, at.z, yaw, p.getXRot());
         p.fallDistance = 0;
@@ -196,7 +184,6 @@ public final class Shoulders {
         CarrierView.tell(carrier);
     }
 
-    // who may hold on: alive, standing on their own, and in no duel, battle or Null Realm
     private static boolean canGo(ServerPlayer traveller, ServerPlayer p) {
         return !p.isPassenger() && p.level() == traveller.level() && mayGo(p);
     }
@@ -228,7 +215,6 @@ public final class Shoulders {
         testNear = null;
     }
 
-    /** Self-test only: fake players to count as standing near a traveller, or null. */
     public static void setTestNear(List<ServerPlayer> near) {
         testNear = near;
     }
@@ -237,7 +223,6 @@ public final class Shoulders {
         return brought;
     }
 
-    /** Ki the last departure charged the traveller for those holding on. */
     public static float lastCharged() {
         return lastCharged;
     }

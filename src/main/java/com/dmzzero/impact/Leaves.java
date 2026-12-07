@@ -22,8 +22,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-// shockwaves, sonic booms and smashes near trees tear leaves loose, and charging ki shakes a few loose. the particles are
-// vanilla's, so everyone sees them; only a strong form's shockwave strips the leaf blocks, and those heal like any other ki damage
 public final class Leaves {
     private static final int MAX_SPOTS = 24;
     private static final int PER_SPOT = 3;
@@ -74,7 +72,7 @@ public final class Leaves {
     public static int strip(ServerLevel level, ServerPlayer player, Vec3 at, double radius, int tier) {
         if (!ZeroConfig.SERVER.leafStrip.get() || !LeafMath.strips(tier, ZeroConfig.SERVER.leafStripTier.get())) return 0;
         int n = 0;
-        for (BlockPos pos : find(level, at, radius)) {
+        for (BlockPos pos : loadedLeavesClosestFirst(level, at, radius)) {
             if (n >= MAX_STRIPPED) break;
             BlockState state = level.getBlockState(pos);
             if (!MainGameRules.canKiGrief(level, pos, player)) continue;
@@ -83,8 +81,7 @@ public final class Leaves {
         return n;
     }
 
-    // closest first; never looks into unloaded chunks
-    static List<BlockPos> find(ServerLevel level, Vec3 at, double radius) {
+    static List<BlockPos> loadedLeavesClosestFirst(ServerLevel level, Vec3 at, double radius) {
         int r = LeafMath.reach(radius);
         List<BlockPos> found = new ArrayList<>();
         if (r == 0) return found;

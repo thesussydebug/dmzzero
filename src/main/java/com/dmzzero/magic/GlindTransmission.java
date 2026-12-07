@@ -13,8 +13,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.LogicalSide;
 import net.minecraftforge.fml.common.Mod;
 
-// glinds know dmz's instant transmission at its top level. checked every few seconds, so a new character, a skill
-// reset or a race change picks it up; levels already granted stay if the setting is turned off later
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class GlindTransmission {
     public static final String SKILL = "instant_transmission";
@@ -34,14 +32,12 @@ public final class GlindTransmission {
         if (event.getEntity() instanceof ServerPlayer player) grant(player);
     }
 
-    /** Raises a Glind's Instant Transmission to DMZ's top level. True when it changed anything. */
     public static boolean grant(ServerPlayer player) {
         if (!ZeroConfig.SERVER.glindTransmission.get()) return false;
         StatsData data = SpellKit.stats(player);
         if (data == null || !data.getStatus().isHasCreatedCharacter()) return false;
         if (RacialRegistry.forPlayer(data).filter(a -> a instanceof GlindDivinity).isEmpty()) return false;
         Skills skills = data.getSkills();
-        // dmz only works out a skill's top level once the player has an entry for it
         boolean had = skills.hasSkill(SKILL);
         if (!had) skills.setSkillLevel(SKILL, 0);
         int max = skills.getMaxSkillLevel(SKILL);

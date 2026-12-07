@@ -2,6 +2,7 @@ package com.dmzzero.mixin;
 
 import com.dmzzero.impact.ClashHooked;
 import com.dmzzero.impact.ClashImpacts;
+import com.dmzzero.scouter.ScouterReadings;
 import com.dragonminez.common.combat.clash.BeamClash;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
-// overhaul tunes these same clashes, so one hook covers both
 @Mixin(value = BeamClash.class, remap = false)
 public abstract class BeamClashMixin implements ClashHooked {
 
@@ -22,6 +22,7 @@ public abstract class BeamClashMixin implements ClashHooked {
         if (self.level() instanceof ServerLevel level) {
             ClashImpacts.tick(this, level, self.clashPoint(), () -> List.of(self.a().owner(), self.b().owner()),
                     () -> new int[]{self.a().beam().getColor() & 0xFFFFFF, self.b().beam().getColor() & 0xFFFFFF});
+            ScouterReadings.clash(self, level);
         }
     }
 

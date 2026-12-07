@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
-// a player receiving ki wears a little of each donor's color in their aura
 @Mixin(value = AuraRenderer.class, remap = false)
 public abstract class AuraLayerTintMixin {
     @Inject(method = "getAuraLayers", at = @At("RETURN"), require = 0)

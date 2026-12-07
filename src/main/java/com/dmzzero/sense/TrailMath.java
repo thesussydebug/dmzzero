@@ -3,12 +3,10 @@ package com.dmzzero.sense;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-// ki trails: with ki sense up you see where a fighter flew in the last five seconds
 public final class TrailMath {
     public static final int LIFE_TICKS = 100;
     public static final int MAX_POINTS = 60;
     private static final double MIN_STEP_SQ = 1.0;
-    // blocks per tick, squared: about 18 blocks a second
     private static final double MIN_SPEED_SQ = 0.81;
 
     private TrailMath() {
@@ -20,7 +18,6 @@ public final class TrailMath {
     public static final class Trail {
         private final Deque<Point> points = new ArrayDeque<>();
 
-        /** Adds a point unless it's too close to the last one. Returns whether it was added. */
         public boolean add(long tick, double x, double y, double z) {
             if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return false;
             Point last = points.peekLast();

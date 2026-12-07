@@ -26,14 +26,11 @@ public final class DMZZero {
     public DMZZero() {
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::setup);
         ZeroRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
-        // every toml file lives in config/dmzzero/; the server one is common so it isn't kept per world
         ServerSettings.prepare(FMLPaths.CONFIGDIR.get());
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ZeroConfig.SERVER_SPEC, ConfigFiles.SERVER);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ZeroConfig.CLIENT_SPEC, ConfigFiles.CLIENT);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ServerSettings::onReload);
-        // the diets tell appleskin their food numbers; the class is only loaded when appleskin is there
         if (FMLEnvironment.dist == Dist.CLIENT && ModList.get().isLoaded("appleskin")) com.dmzzero.client.AppleSkinCompat.register();
-        // the config button in the mods menu; the screen class is only loaded on the client
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.SettingsScreen.register();
     }
 
@@ -42,7 +39,6 @@ public final class DMZZero {
         event.enqueueWork(KiBlastChannel::register);
         event.enqueueWork(Compost::register);
         event.enqueueWork(SettingCondition::register);
-        // after dmz's own racial abilities, which dmz registers before this runs
         event.enqueueWork(() -> {
             if (com.dmzzero.magic.GlindMagic.install()) LOG.info("DMZ Zero: Glinds can cast spells");
         });

@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import java.util.Locale;
 import java.util.Set;
 
-// once per character, the first master who draws out your hidden power raises your potential by one
 public final class Awakening {
     public static final Set<String> MASTERS = Set.of("guru", "oldkai", "babidi");
     private static final String ROOT = "dmzzero";
@@ -59,7 +58,6 @@ public final class Awakening {
         return ZeroConfig.read(ZeroConfig.SERVER.awakening, true);
     }
 
-    // called once dmz has finished the master's service
     public static boolean awaken(ServerPlayer player, String master) {
         if (player == null || PotentialChoice.usesUltras() || !MASTERS.contains(master)) return false;
         PotentialService.ensureRolled(player);

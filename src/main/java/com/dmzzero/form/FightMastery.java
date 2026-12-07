@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
-// winning DMZ Zero's own fights while in a form pays some of that form's mastery
 public final class FightMastery {
     private static final String ROOT = "dmzzero";
     private static final String KEY = "fightMastery";
@@ -36,7 +35,6 @@ public final class FightMastery {
         };
     }
 
-    /** The winner gets their form's (and stacked form's) mastery, once a cooldown. Returns what was paid, or null. */
     public static Paid award(ServerPlayer winner, Win win) {
         if (!ZeroConfig.SERVER.fightMastery.get() || winner == null || !winner.isAlive()) return null;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, winner).orElse(null);
@@ -50,7 +48,6 @@ public final class FightMastery {
         double pct = percent(win);
         String formName = null, stackName = null;
         double formGain = 0, stackGain = 0;
-        // the form's own data, looked up the way dmz's mastery gain does (a character's cached form data can be missing)
         if (c.hasActiveForm()) {
             String group = c.getActiveFormGroup(), name = c.getActiveForm();
             FormConfig.FormData form = ConfigManager.getForm(c.getRaceName(), group, name);
@@ -81,7 +78,6 @@ public final class FightMastery {
         return new Paid(formName, formGain, stackName, stackGain);
     }
 
-    // for the self-test
     public static void forget(ServerPlayer player) {
         CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         CompoundTag root = persisted.getCompound(ROOT);

@@ -37,7 +37,6 @@ public final class ImpactClient {
     private static final int DARK_TINT = 0x140818;
     private static final Map<Integer, Watch> WATCHED = new HashMap<>();
 
-    // set by FormFlickerMixin right before dmz blends a player's colors
     public static StatsData colorStats;
 
     private static final double STORM_RANGE = 96.0;
@@ -52,7 +51,6 @@ public final class ImpactClient {
     private static int glowColor = 0xFFFFFF;
     private static int bursts;
     private static int pulses;
-    // storm over the sky, only on this screen
     private static float storm;
     private static float stormTarget;
     private static float thunder;
@@ -108,7 +106,6 @@ public final class ImpactClient {
         thunder = ImpactMath.thunder(storm, stormTier);
     }
 
-    // a storm only gathers over forms that are wild, a mastered one keeps the sky clear
     private static float gather(ImpactProfile p, float factor, double dist) {
         if (!p.destructive()) return 0f;
         float reach = dist <= STORM_RANGE * 0.5 ? 1f : (float) Math.max(0, 2 - 2 * dist / STORM_RANGE);
@@ -194,7 +191,6 @@ public final class ImpactClient {
         }
     }
 
-    // the form's aura color washed toward white
     private static int lightColor(FormConfig.FormData form) {
         float[] rgb = form != null ? form.getRgbAuraColor() : null;
         if (rgb == null || rgb.length < 3) return 0xFFFFFF;
@@ -204,7 +200,6 @@ public final class ImpactClient {
         return (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b);
     }
 
-    // a jolt the server felt somewhere nearby: a clash, or a first transformation
     public static void pulse(ImpactPulseS2C msg) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -219,14 +214,12 @@ public final class ImpactClient {
         }
     }
 
-    // a quick zoom in that eases back out
     @SubscribeEvent
     public static void onFov(ViewportEvent.ComputeFov event) {
         if (fovKick < 0.005f || !ZeroConfig.CLIENT.shake.get()) return;
         event.setFOV(event.getFOV() * (1.0 - Math.min(0.3f, fovKick)));
     }
 
-    // read by the weather mixin; the world's real weather is never touched
     public static float storm() {
         return storm;
     }
@@ -290,7 +283,6 @@ public final class ImpactClient {
         if (p == null || !p.has(FLICKER)) return factor;
         Minecraft mc = Minecraft.getInstance();
         double time = mc.level != null ? mc.level.getGameTime() + mc.getFrameTime() : 0;
-        // offset per player so two people powering up don't flash in step
         if (stats.getPlayer() != null) time += stats.getPlayer().getId() * 7.3;
         return ImpactMath.flicker(factor, time);
     }

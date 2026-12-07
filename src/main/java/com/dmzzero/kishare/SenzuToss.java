@@ -3,6 +3,8 @@ package com.dmzzero.kishare;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.duel.Countdown;
+import com.dmzzero.duel.Duels;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.init.MainEffects;
 import com.dragonminez.common.init.item.consumables.SenzuBeanItem;
@@ -30,14 +32,15 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-// goku tossed cell a senzu. the ki toss chord with a senzu in hand lobs the bean: a real item entity, so players without
-// dmz zero see it fly, steered by the server and caught by the player it was thrown to
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class SenzuToss {
-    private static final double RANGE_SLACK = 2.0;
-    // refreshed every tick in flight, so nobody grabs it on the way and a bean we stop steering is free again soon after
-    private static final int HOLD_TICKS = 10;
+    private static final int PICKUP_HELD_OFF_TICKS = 10;
     private static final int LATE_TICKS = 20;
+    private static final double HAND_REACH = 0.6;
+    private static final double HAND_DROP = 0.35;
+    private static final double ITEM_GRAVITY = 0.04;
+    private static final double DROPPED_SPEED_SHARE = 0.3;
+    private static final long TICKS_PER_SECOND = 20L;
     private static final List<Flight> FLIGHTS = new ArrayList<>();
     private static final TossMath.Cooldowns COOLDOWNS = new TossMath.Cooldowns();
     private static final int COST = TickCost.id("ki.senzuToss", FLIGHTS::size);
@@ -72,12 +75,10 @@ public final class SenzuToss {
         return !stack.isEmpty() && stack.getItem() instanceof SenzuBeanItem;
     }
 
-    // what KiToss.request asks before throwing ki
     public static boolean wantsToss(ServerPlayer thrower) {
         return ZeroConfig.SERVER.senzuToss.get() && isBean(thrower.getMainHandItem());
     }
 
-    /** Throws the bean in the main hand. Returns "ok" or why not: disabled, no_bean, no_target, cannot, too_far, cooldown. */
     public static String toss(ServerPlayer thrower, ServerPlayer target) {
         if (!ZeroConfig.SERVER.senzuToss.get()) return "disabled";
         ItemStack hand = thrower.getMainHandItem();
@@ -88,39 +89,38 @@ public final class SenzuToss {
             tell(thrower, "cannot", "You can't throw right now.");
             return "cannot";
         }
-        if (thrower.level() != target.level() || thrower.distanceTo(target) > ZeroConfig.SERVER.tossRange.get() + RANGE_SLACK
-                || !thrower.hasLineOfSight(target)) {
-            thrower.displayClientMessage(Component.translatableWithFallback("message.dmzzero.toss.too_far", "%s is too far to catch it.",
-                    target.getGameProfile().getName()).withStyle(ChatFormatting.GRAY), true);
-            return "too_far";
-        }
+        if (KiToss.tellIfKeptApart(thrower, target)) return "kept_apart";
+        if (KiToss.tellIfTooFar(thrower, target)) return "too_far";
         long now = thrower.server.getTickCount();
         long wait = COOLDOWNS.remaining(thrower.getUUID(), now);
         if (wait > 0) {
-            tell(thrower, "cooldown", "Senzu toss ready in %ss.", (wait + 19) / 20);
+            tell(thrower, "cooldown", "Senzu toss ready in %ss.", Countdown.secondsLeft(wait));
             return "cooldown";
         }
-        COOLDOWNS.start(thrower.getUUID(), now, ZeroConfig.SERVER.senzuTossCooldown.get() * 20L);
+        COOLDOWNS.start(thrower.getUUID(), now, ZeroConfig.SERVER.senzuTossCooldown.get() * TICKS_PER_SECOND);
+        lob(thrower, target, hand);
+        return "ok";
+    }
 
+    private static void lob(ServerPlayer thrower, ServerPlayer target, ItemStack hand) {
         ItemStack one = hand.copyWithCount(1);
         if (!thrower.getAbilities().instabuild) hand.shrink(1);
         ServerLevel level = thrower.serverLevel();
         Vec3 look = thrower.getViewVector(1f);
-        Vec3 from = thrower.getEyePosition().add(look.scale(0.6)).add(0, -0.35, 0);
+        Vec3 from = thrower.getEyePosition().add(look.scale(HAND_REACH)).add(0, -HAND_DROP, 0);
         ItemEntity bean = new ItemEntity(level, from.x, from.y, from.z, one, 0, 0, 0);
-        bean.setPickUpDelay(HOLD_TICKS);
+        bean.setPickUpDelay(PICKUP_HELD_OFF_TICKS);
         level.addFreshEntity(bean);
-        double distance = from.distanceTo(aim(target));
+        double distance = from.distanceTo(KiToss.catchPoint(target));
         FLIGHTS.add(new Flight(level, thrower, target, bean, v(from), BeanTossMath.flightTicks(distance), BeanTossMath.lift(distance)));
         thrower.swing(InteractionHand.MAIN_HAND, true);
         level.playSound(null, from.x, from.y, from.z, SoundEvents.SNOWBALL_THROW, SoundSource.PLAYERS, 0.5f, 0.7f);
-        return "ok";
     }
 
-    // set before the beans tick, so each moves itself along the arc and its motion reaches every client
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START || FLIGHTS.isEmpty()) return;
+        boolean beforeBeansMove = event.phase == TickEvent.Phase.START;
+        if (!beforeBeansMove || FLIGHTS.isEmpty()) return;
         long start = TickCost.start();
         step();
         TickCost.add(COST, start);
@@ -128,42 +128,42 @@ public final class SenzuToss {
 
     public static void step() {
         for (Iterator<Flight> it = FLIGHTS.iterator(); it.hasNext(); ) {
-            Flight f = it.next();
-            f.age++;
-            // a hopper or a merge with another dropped senzu took it; the bean isn't lost
-            if (f.bean.isRemoved()) {
-                it.remove();
-                continue;
-            }
-            if (f.target.isRemoved() || !f.target.isAlive() || f.target.isSpectator() || f.target.level() != f.level) {
-                drop(f);
-                it.remove();
-                continue;
-            }
-            Vec3 aim = aim(f.target);
-            if (f.bean.position().distanceTo(aim) <= BeanTossMath.CATCH) {
-                land(f);
-                it.remove();
-                continue;
-            }
-            if (f.age > f.ticks + LATE_TICKS) {
-                drop(f);
-                it.remove();
-                continue;
-            }
-            V next = BeanTossMath.at(f.from, v(aim), (double) f.age / f.ticks, f.lift);
-            Vec3 move = new Vec3(next.x(), next.y(), next.z()).subtract(f.bean.position());
-            if (!f.level.noCollision(f.bean, f.bean.getBoundingBox().move(move))) {
-                drop(f);
-                it.remove();
-                continue;
-            }
-            // item entities fall 0.04 before they move. vanilla sends an item's position only every 20 ticks, and clients
-            // drift off the arc in between; an impulse sends position and motion this tick
-            f.bean.setDeltaMovement(move.x, move.y + 0.04, move.z);
-            f.bean.hasImpulse = true;
-            f.bean.setPickUpDelay(HOLD_TICKS);
+            if (caughtOrDropped(it.next())) it.remove();
         }
+    }
+
+    private static boolean caughtOrDropped(Flight f) {
+        f.age++;
+        boolean takenElsewhere = f.bean.isRemoved();
+        if (takenElsewhere) return true;
+        if (f.target.isRemoved() || !f.target.isAlive() || f.target.isSpectator() || f.target.level() != f.level
+                || Duels.keptApart(f.thrower, f.target)) {
+            drop(f);
+            return true;
+        }
+        Vec3 aim = KiToss.catchPoint(f.target);
+        if (f.bean.position().distanceTo(aim) <= BeanTossMath.CATCH) {
+            land(f);
+            return true;
+        }
+        if (f.age > f.ticks + LATE_TICKS) {
+            drop(f);
+            return true;
+        }
+        V next = BeanTossMath.at(f.from, v(aim), (double) f.age / f.ticks, f.lift);
+        Vec3 move = new Vec3(next.x(), next.y(), next.z()).subtract(f.bean.position());
+        if (!f.level.noCollision(f.bean, f.bean.getBoundingBox().move(move))) {
+            drop(f);
+            return true;
+        }
+        steer(f.bean, move);
+        return false;
+    }
+
+    private static void steer(ItemEntity bean, Vec3 move) {
+        bean.setDeltaMovement(move.x, move.y + ITEM_GRAVITY, move.z);
+        bean.hasImpulse = true;
+        bean.setPickUpDelay(PICKUP_HELD_OFF_TICKS);
     }
 
     private static void land(Flight f) {
@@ -172,10 +172,7 @@ public final class SenzuToss {
         f.bean.discard();
         String from = f.thrower.getGameProfile().getName();
         if (ZeroConfig.SERVER.senzuEatOnCatch.get() && needs(target, bean)) {
-            // said first, so the senzu's own "won't be hungry" line is the one left showing
-            target.displayClientMessage(Component.translatableWithFallback("message.dmzzero.senzu_toss.ate",
-                    "%s tossed you a senzu bean.", from).withStyle(ChatFormatting.GREEN), true);
-            eat(target, bean);
+            tellThenEat(target, bean, from);
             lastCatch = "ate";
         } else {
             ItemHandlerHelper.giveItemToPlayer(target, bean);
@@ -188,10 +185,15 @@ public final class SenzuToss {
         caught++;
     }
 
-    // dmz won't start a senzu that's cooling down or let a stunned player eat; then it's kept for later
+    private static void tellThenEat(ServerPlayer target, ItemStack bean, String from) {
+        target.displayClientMessage(Component.translatableWithFallback("message.dmzzero.senzu_toss.ate",
+                "%s tossed you a senzu bean.", from).withStyle(ChatFormatting.GREEN), true);
+        eatSenzu(target, bean);
+    }
+
     static boolean needs(ServerPlayer p, ItemStack bean) {
         if (!(bean.getItem() instanceof SenzuBeanItem item)) return false;
-        if (p.getCooldowns().isOnCooldown(item) || p.hasEffect(MainEffects.STUN.get())) return false;
+        if (!canEat(p, item)) return false;
         StatsData d = stats(p);
         SenzuBeanItem.SenzuType type = item.getSenzuType();
         float ki = d == null ? 0 : d.getResources().getCurrentEnergy(), kiMax = d == null ? 0 : d.getMaxEnergy();
@@ -200,20 +202,19 @@ public final class SenzuToss {
                 ki, kiMax, st, stMax);
     }
 
-    // eaten the way a held senzu is: vanilla's food, then forge's finish event, where dmz restores health, ki and stamina
-    private static void eat(ServerPlayer p, ItemStack bean) {
+    private static boolean canEat(ServerPlayer p, SenzuBeanItem item) {
+        return !p.getCooldowns().isOnCooldown(item) && !p.hasEffect(MainEffects.STUN.get());
+    }
+
+    private static void eatSenzu(ServerPlayer p, ItemStack bean) {
         ItemStack copy = bean.copy();
         ForgeEventFactory.onItemUseFinish(p, copy, 0, bean.finishUsingItem(p.level(), p));
     }
 
     private static void drop(Flight f) {
-        f.bean.setPickUpDelay(HOLD_TICKS);
-        f.bean.setDeltaMovement(f.bean.getDeltaMovement().scale(0.3));
+        f.bean.setPickUpDelay(PICKUP_HELD_OFF_TICKS);
+        f.bean.setDeltaMovement(f.bean.getDeltaMovement().scale(DROPPED_SPEED_SHARE));
         f.bean.hasImpulse = true;
-    }
-
-    private static Vec3 aim(ServerPlayer target) {
-        return target.position().add(0, target.getBbHeight() * 0.6, 0);
     }
 
     private static V v(Vec3 p) {
@@ -239,7 +240,6 @@ public final class SenzuToss {
         COOLDOWNS.start(player.getUUID(), 0, 0);
     }
 
-    /** The beans in the air, for the self-test to tick. */
     public static List<ItemEntity> inFlight() {
         List<ItemEntity> beans = new ArrayList<>();
         for (Flight f : FLIGHTS) beans.add(f.bean);

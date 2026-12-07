@@ -1,13 +1,21 @@
 package com.dmzzero.duel;
 
-// three, two, one, fight: shared by duels and null realm battles
+import net.minecraft.SharedConstants;
+
 public final class Countdown {
     public static final int TICKS = 60;
+    public static final int FIGHT = 0;
+    public static final int NOTHING_NEW = -1;
+    private static final int FIRST_CALL = TICKS / SharedConstants.TICKS_PER_SECOND;
     private final long start;
-    private int announced = 4;
+    private int lastCalled = FIRST_CALL + 1;
 
     public Countdown(long start) {
         this.start = start;
+    }
+
+    public static long secondsLeft(long ticks) {
+        return (ticks + SharedConstants.TICKS_PER_SECOND - 1) / SharedConstants.TICKS_PER_SECOND;
     }
 
     public boolean running(long now) {
@@ -15,23 +23,22 @@ public final class Countdown {
     }
 
     public int count(long now) {
-        return (int) (3 - (now - start) / 20);
+        return (int) (FIRST_CALL - (now - start) / SharedConstants.TICKS_PER_SECOND);
     }
 
     public long end() {
         return start + TICKS;
     }
 
-    // 3, 2, 1 once each, then 0 for "Fight!"; -1 when there's nothing new to say
     public int announce(long now) {
         if (!running(now)) {
-            if (announced == 0) return -1;
-            announced = 0;
-            return 0;
+            if (lastCalled == FIGHT) return NOTHING_NEW;
+            lastCalled = FIGHT;
+            return FIGHT;
         }
-        int c = count(now);
-        if (c >= announced) return -1;
-        announced = c;
-        return c;
+        int call = count(now);
+        if (call >= lastCalled) return NOTHING_NEW;
+        lastCalled = call;
+        return call;
     }
 }

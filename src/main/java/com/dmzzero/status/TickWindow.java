@@ -5,12 +5,10 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-// time each part of dmz zero spent over a run of server ticks; a report shows the last finished run, or the one in progress
 public final class TickWindow {
     public record Part(String name, double ms) {
     }
 
-    /** ms are per tick, averaged over the window's ticks. */
     public record Report(int ticks, double totalMs, List<Part> parts) {
     }
 
@@ -20,7 +18,6 @@ public final class TickWindow {
     private int ticks;
     private int finishedTicks;
 
-    // parts register when their class first loads, which can be on the client thread in singleplayer
     public synchronized int id(String name) {
         int at = names.indexOf(name);
         if (at >= 0) return at;
@@ -29,7 +26,6 @@ public final class TickWindow {
         return names.size() - 1;
     }
 
-    /** Every part registered so far, in id order. */
     public synchronized List<String> names() {
         return List.copyOf(names);
     }
@@ -39,7 +35,6 @@ public final class TickWindow {
         if (id >= 0 && id < now.length) now[id] += nanos;
     }
 
-    /** Ends one server tick; once the window holds windowTicks ticks it becomes the finished one. */
     public synchronized void endTick(int windowTicks) {
         ticks++;
         if (ticks < windowTicks) return;

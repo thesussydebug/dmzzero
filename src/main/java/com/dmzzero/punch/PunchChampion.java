@@ -13,11 +13,8 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// the hardest single hit anyone has landed on a Punch Machine on this server, with the technique that did it
-// (/dmzzero pmchampion). it works with or without the personal records, which have their own switch
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PunchChampion {
-    // the damage source of the hit DMZ is scoring right now; the server thread sets it around PunchMachineEntity.hurt
     private static DamageSource pending;
     private static boolean testOff;
 
@@ -28,14 +25,12 @@ public final class PunchChampion {
         pending = source;
     }
 
-    /** The PunchMachineEntity.processHit mixin. */
     public static void onHit(PunchMachineEntity machine, Player p, float damage) {
         if (!(p instanceof ServerPlayer player) || !enabled()) return;
         DamageSource source = pending != null && pending.getEntity() == player ? pending : null;
         take(player, damage, PunchTechniques.of(source, player));
     }
 
-    /** Takes the title if the hit is harder than the champion's. Returns whether it did. */
     static boolean take(ServerPlayer player, double damage, PunchTechniques.Hit hit) {
         PunchChampionSave save = PunchChampionSave.get(player.server);
         if (!PunchChampionMath.beats(save.champion(), damage)) return false;
@@ -43,7 +38,6 @@ public final class PunchChampion {
         return true;
     }
 
-    /** A player who set a personal best before there was a champion takes the title with it, and a renamed champion keeps it. */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !enabled()) return;
@@ -57,7 +51,6 @@ public final class PunchChampion {
         return !testOff && ZeroConfig.SERVER.punchChampion.get();
     }
 
-    /** The self-test cannot write the config file, so it turns the champion off in memory. */
     public static void setTestOff(boolean off) {
         testOff = off;
     }

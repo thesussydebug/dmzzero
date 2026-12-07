@@ -15,7 +15,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 
-// /dmzzero garden: where your senzu bushes, saibaman seeds and trees of might are and how long they have to go
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class GardenCommand {
     private static final String K = "command.dmzzero.garden.";
@@ -44,18 +43,15 @@ public final class GardenCommand {
         return 1;
     }
 
-    /** One line for each thing this player has growing, in every dimension. */
     public static List<Component> growing(ServerPlayer player) {
         return Growth.of(player).stream().map(GardenCommand::describe).toList();
     }
 
-    /** "12 64 -30", as a position reads in chat. */
     static String at(long pos) {
         BlockPos p = BlockPos.of(pos);
         return p.getX() + " " + p.getY() + " " + p.getZ();
     }
 
-    // a seed climbs out, and a tree grows and bears fruit, only while someone is there, so each can be overdue
     private static Component describe(Growth g) {
         String at = at(g.pos()), world = Scouters.worldName(g.level());
         long left = g.ticksLeft(), hours = SenzuMath.hours(left);

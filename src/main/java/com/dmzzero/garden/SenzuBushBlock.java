@@ -28,8 +28,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 
-// korin's senzu bush. only SenzuGarden's clock grows it, so it has no random ticks and takes no bone meal. it's shaped
-// like a sweet berry bush and slows whoever walks through it the same way, without the thorns
 public final class SenzuBushBlock extends BushBlock {
     public static final IntegerProperty AGE = BlockStateProperties.AGE_3;
     private static final VoxelShape YOUNG = Block.box(3, 0, 3, 13, 8, 13);
@@ -45,7 +43,6 @@ public final class SenzuBushBlock extends BushBlock {
         builder.add(AGE);
     }
 
-    // its stage, for a comparator next to it. SenzuGarden tells those when the stage changes
     @Override
     public boolean hasAnalogOutputSignal(BlockState state) {
         return true;
@@ -72,7 +69,6 @@ public final class SenzuBushBlock extends BushBlock {
         return "not_bush".equals(SenzuGarden.harvest(picker, server, pos)) ? InteractionResult.PASS : InteractionResult.SUCCESS;
     }
 
-    // only a survival dig that went through gets here: a claim mod's cancel comes first, and creative skips it
     @Override
     public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state, @Nullable BlockEntity entity, ItemStack tool) {
         super.playerDestroy(level, player, pos, state, entity, tool);

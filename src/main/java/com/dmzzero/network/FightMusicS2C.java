@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// your duel or null realm battle began ("Fight!") or is over. the client decides whether it plays music and which
 public record FightMusicS2C(boolean fighting) {
     public static void encode(FightMusicS2C msg, FriendlyByteBuf buf) {
         buf.writeBoolean(msg.fighting);

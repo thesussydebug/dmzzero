@@ -9,7 +9,6 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.ArrayList;
 import java.util.List;
 
-// per dimension: ajissa saplings namekians planted, when each grows, and when to stop trying (data/dmzzero_ajissa.dat)
 public final class AjissaSave extends SavedData {
     private static final String NAME = "dmzzero_ajissa";
     public static final int MAX = 256;

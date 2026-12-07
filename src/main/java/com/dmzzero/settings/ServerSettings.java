@@ -28,14 +28,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-// config/dmzzero/server.toml: carried over from a world's old file while it's untouched, and sent to every player who joins
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ServerSettings {
 
     private ServerSettings() {
     }
 
-    /** Runs in the mod constructor, before forge reads any config file. */
     public static void prepare(Path configDir) {
         try {
             if (ConfigFiles.moveOldClientFile(configDir)) DMZZero.LOG.info("Moved dmzzero-client.toml to config/{}", ConfigFiles.CLIENT);
@@ -81,12 +79,10 @@ public final class ServerSettings {
         if (event.getEntity() instanceof ServerPlayer player) ZeroNetwork.send(player, ServerSettingsS2C.of(ZeroConfig.SERVER_SPEC));
     }
 
-    /** Mod bus. Forge reloads the file when it changes on disk, on its own watcher thread. */
     public static void onReload(ModConfigEvent.Reloading event) {
         if (event.getConfig().getSpec() == ZeroConfig.SERVER_SPEC) sendToAll();
     }
 
-    /** Sends everyone on this server its settings as they are now. Does nothing without a server. */
     public static void sendToAll() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server != null) server.execute(() -> sendToAll(server));

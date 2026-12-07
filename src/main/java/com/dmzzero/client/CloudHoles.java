@@ -33,14 +33,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-// a beam through the cloud layer punches a hole in it. the clouds aren't touched: just before they're drawn, a ragged column round
-// each hole is drawn into the stencil buffer only, and the clouds skip those pixels. that works the same for vanilla's clouds,
-// embeddium's and dmz's own (they're all drawn from LevelRenderer.renderClouds), see LevelRendererCloudsMixin
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class CloudHoles {
     private static final int MAX_HOLES = 6;
     private static final int SEGMENTS = 40;
-    // the column reaches a bit past the cloud slab (fancy clouds are 4 blocks thick)
     private static final double BELOW = 2, ABOVE = 6;
     private static final List<AbstractKiProjectile> BEAMS = new ArrayList<>();
     private static final Map<Integer, Hole> HOLES = new HashMap<>();
@@ -104,7 +100,6 @@ public final class CloudHoles {
         }
         if (mc.isPaused()) return;
         float cloudY = mc.level.effects().getCloudHeight();
-        // the middle of the slab
         double layer = cloudY + 2;
         Iterator<AbstractKiProjectile> it = BEAMS.iterator();
         while (it.hasNext()) {
@@ -137,18 +132,15 @@ public final class CloudHoles {
         }
     }
 
-    // the main framebuffer has no stencil until something asks for one
     private static boolean stencil(Minecraft mc) {
         if (!mc.getMainRenderTarget().isStencilEnabled()) mc.getMainRenderTarget().enableStencil();
         return mc.getMainRenderTarget().isStencilEnabled();
     }
 
-    /** Called just before the clouds draw: masks every hole out of them. */
     public static void beforeClouds(PoseStack pose, Vec3 cam) {
         masked = false;
         Minecraft mc = Minecraft.getInstance();
         if (HOLES.isEmpty() || mc.level == null || !enabled()) return;
-        // fabulous draws the clouds into a framebuffer of their own, without a stencil
         if (Minecraft.useShaderTransparency() || !mc.getMainRenderTarget().isStencilEnabled()) return;
         float cloudY = mc.level.effects().getCloudHeight();
         if (!Float.isFinite(cloudY)) return;
@@ -164,7 +156,6 @@ public final class CloudHoles {
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.setShader(GameRenderer::getPositionShader);
-        // the vertices carry the camera's rotation themselves
         PoseStack view = RenderSystem.getModelViewStack();
         view.pushPose();
         view.setIdentity();
@@ -183,14 +174,12 @@ public final class CloudHoles {
                 double r0 = r * CloudHoleMath.edge(a0, hole.seed), r1 = r * CloudHoleMath.edge(a1, hole.seed);
                 float x0 = cx + (float) (Math.cos(a0) * r0), z0 = cz + (float) (Math.sin(a0) * r0);
                 float x1 = cx + (float) (Math.cos(a1) * r1), z1 = cz + (float) (Math.sin(a1) * r1);
-                // side
                 buf.vertex(m, x0, y0, z0).endVertex();
                 buf.vertex(m, x1, y0, z1).endVertex();
                 buf.vertex(m, x1, y1, z1).endVertex();
                 buf.vertex(m, x0, y0, z0).endVertex();
                 buf.vertex(m, x1, y1, z1).endVertex();
                 buf.vertex(m, x0, y1, z0).endVertex();
-                // bottom and top
                 buf.vertex(m, cx, y0, cz).endVertex();
                 buf.vertex(m, x0, y0, z0).endVertex();
                 buf.vertex(m, x1, y0, z1).endVertex();
@@ -213,7 +202,6 @@ public final class CloudHoles {
         masks++;
     }
 
-    /** Called right after the clouds: nothing else is masked. */
     public static void afterClouds() {
         if (!masked) return;
         masked = false;
@@ -235,7 +223,6 @@ public final class CloudHoles {
         return HOLES.size();
     }
 
-    /** The biggest open hole's centre and radius, or null. */
     public static double[] biggest() {
         Hole best = null;
         for (Hole h : HOLES.values()) if (best == null || h.radius() > best.radius()) best = h;

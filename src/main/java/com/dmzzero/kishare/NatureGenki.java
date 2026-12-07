@@ -6,6 +6,7 @@ import com.dmzzero.status.TickCost;
 import com.dragonminez.common.init.entities.ki.KiBlastEntity;
 import com.dragonminez.server.events.players.KiShareService;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -34,12 +35,20 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-// the animals, villagers and plants around a charging spirit bomb lend it a little energy, once in a while
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class NatureGenki {
     private static final int COST = TickCost.id("ki.nature", () -> NatureGenki.CHARGES.size());
+    private static final long TICKS_PER_MINUTE = 1200L;
     private static final int PLANT_SAMPLES = 160;
     private static final int STREAMS = 10;
+    private static final int SAMPLE_FROM_ABOVE = 12;
+    private static final int SAMPLE_DEPTH = 28;
+    private static final double LIFE_STREAM_HEIGHT_SHARE = 0.6;
+    private static final double PLANT_STREAM_LIFT = 0.6;
+    private static final int FEWEST_THREAD_POINTS = 3;
+    private static final int MOST_THREAD_POINTS = 14;
+    private static final int BLOCKS_PER_THREAD_POINT = 2;
+    private static final double THREAD_ARC_SHARE = 0.5;
     private static final Map<UUID, Charge> CHARGES = new HashMap<>();
     private static int gifts;
     private static int resting;
@@ -69,7 +78,7 @@ public final class NatureGenki {
     }
 
     private static void serverTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.getServer().getTickCount() % 20 != 0) return;
+        if (event.phase != TickEvent.Phase.END || event.getServer().getTickCount() % SharedConstants.TICKS_PER_SECOND != 0) return;
         if (!ZeroConfig.SERVER.nature.get()) {
             CHARGES.clear();
             return;
@@ -84,29 +93,18 @@ public final class NatureGenki {
         CHARGES.keySet().retainAll(live);
     }
 
-    // one second of nature giving; null when the area is resting or has nothing more to give
     public static Gift feed(ServerPlayer caster, KiBlastEntity bomb, long now) {
         ServerLevel level = caster.serverLevel();
         BlockPos at = caster.blockPosition();
         NatureCooldowns store = NatureCooldowns.get(level);
         Charge c = CHARGES.get(bomb.getUUID());
-        if (c == null) {
-            long rest = store.remaining(at, now, ZeroConfig.SERVER.natureArea.get());
-            c = rest > 0 ? new Charge(false, 0) : new Charge(true, ZeroConfig.SERVER.natureBars.get());
-            CHARGES.put(bomb.getUUID(), c);
-            if (rest > 0) {
-                resting++;
-                caster.displayClientMessage(Component.translatableWithFallback("message.dmzzero.genki.resting",
-                        "The land here is still recovering. (%s)", NatureMath.timeLeft(rest)).withStyle(ChatFormatting.GRAY), true);
-            }
-        }
+        if (c == null) c = startCharge(caster, bomb, store, at, now);
         if (!c.allowed || c.left <= 0) return null;
 
         int range = ZeroConfig.SERVER.natureRange.get();
-        AABB box = caster.getBoundingBox().inflate(range);
         List<LivingEntity> life = new ArrayList<>();
         int animals = 0, villagers = 0;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && e.distanceToSqr(caster) <= range * range)) {
+        for (LivingEntity e : livingAround(level, caster, range)) {
             if (e instanceof Animal) animals++;
             else if (e instanceof AbstractVillager) villagers++;
             else continue;
@@ -117,32 +115,51 @@ public final class NatureGenki {
         int plantCount = Math.round(NatureMath.MAX_PLANTS * hits / (float) PLANT_SAMPLES);
         double bars = NatureMath.give(c.left, NatureMath.perSecond(animals, villagers, plantCount));
         if (bars <= 0) return null;
-        if (!bomb.absorbGenkiDonation((float) bars)) {
-            // dmz's own cap on how big donations can make it
+        boolean donationCapped = !bomb.absorbGenkiDonation((float) bars);
+        if (donationCapped) {
             c.left = 0;
             return null;
         }
-        if (!c.started) {
-            c.started = true;
-            gifts++;
-            store.mark(at, now, ZeroConfig.SERVER.natureCooldown.get() * 1200L);
-            caster.displayClientMessage(Component.translatableWithFallback("message.dmzzero.genki.nature",
-                    "The world lends you its energy.").withStyle(ChatFormatting.AQUA), true);
-            level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0f, 0.8f);
-        }
+        if (!c.started) firstGift(caster, level, store, at, now, c);
         c.left -= bars;
-        streams(level, life, plants, bomb.position().add(0, bomb.getBbHeight() / 2.0, 0));
+        threadsTowardTheBomb(level, life, plants, bomb.position().add(0, bomb.getBbHeight() / 2.0, 0));
         return new Gift(animals, villagers, plantCount, bars);
+    }
+
+    private static Charge startCharge(ServerPlayer caster, KiBlastEntity bomb, NatureCooldowns store, BlockPos at, long now) {
+        long rest = store.remaining(at, now, ZeroConfig.SERVER.natureArea.get());
+        Charge c = rest > 0 ? new Charge(false, 0) : new Charge(true, ZeroConfig.SERVER.natureBars.get());
+        CHARGES.put(bomb.getUUID(), c);
+        if (rest > 0) {
+            resting++;
+            caster.displayClientMessage(Component.translatableWithFallback("message.dmzzero.genki.resting",
+                    "The land here is still recovering. (%s)", NatureMath.timeLeft(rest)).withStyle(ChatFormatting.GRAY), true);
+        }
+        return c;
+    }
+
+    private static List<LivingEntity> livingAround(ServerLevel level, ServerPlayer caster, int range) {
+        AABB box = caster.getBoundingBox().inflate(range);
+        return level.getEntitiesOfClass(LivingEntity.class, box, e -> e.isAlive() && e.distanceToSqr(caster) <= range * range);
+    }
+
+    private static void firstGift(ServerPlayer caster, ServerLevel level, NatureCooldowns store, BlockPos at, long now, Charge c) {
+        c.started = true;
+        gifts++;
+        store.mark(at, now, ZeroConfig.SERVER.natureCooldown.get() * TICKS_PER_MINUTE);
+        caster.displayClientMessage(Component.translatableWithFallback("message.dmzzero.genki.nature",
+                "The world lends you its energy.").withStyle(ChatFormatting.AQUA), true);
+        level.playSound(null, caster.getX(), caster.getY(), caster.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0f, 0.8f);
     }
 
     private static int samplePlants(ServerLevel level, ServerPlayer caster, int range, List<BlockPos> found) {
         int hits = 0;
-        int top = (int) caster.getY() + 12;
+        int top = (int) caster.getY() + SAMPLE_FROM_ABOVE;
         for (int i = 0; i < PLANT_SAMPLES; i++) {
             double a = level.random.nextDouble() * Math.PI * 2;
             double r = Math.sqrt(level.random.nextDouble()) * range;
             int x = (int) Math.floor(caster.getX() + Math.cos(a) * r), z = (int) Math.floor(caster.getZ() + Math.sin(a) * r);
-            BlockPos pos = topPlant(level, x, top, z);
+            BlockPos pos = topBlockIfAlive(level, x, top, z);
             if (pos == null) continue;
             hits++;
             if (found.size() < STREAMS) found.add(pos);
@@ -150,10 +167,9 @@ public final class NatureGenki {
         return hits;
     }
 
-    // the first non-air block from above, if it's alive
-    private static BlockPos topPlant(ServerLevel level, int x, int top, int z) {
+    private static BlockPos topBlockIfAlive(ServerLevel level, int x, int top, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, top, z);
-        for (int i = 0; i < 28; i++, pos.move(0, -1, 0)) {
+        for (int i = 0; i < SAMPLE_DEPTH; i++, pos.move(0, -1, 0)) {
             if (!level.isLoaded(pos)) return null;
             BlockState state = level.getBlockState(pos);
             if (state.isAir()) continue;
@@ -168,23 +184,22 @@ public final class NatureGenki {
                 || s.is(Blocks.LARGE_FERN) || s.is(Blocks.MOSS_BLOCK) || s.is(Blocks.VINE) || s.is(Blocks.LILY_PAD);
     }
 
-    // thin threads of light rising from what gave toward the bomb
-    private static void streams(ServerLevel level, List<LivingEntity> life, List<BlockPos> plants, Vec3 bomb) {
+    private static void threadsTowardTheBomb(ServerLevel level, List<LivingEntity> life, List<BlockPos> plants, Vec3 bomb) {
         int n = 0;
         for (LivingEntity e : life) {
             if (n++ >= STREAMS) break;
-            thread(level, e.position().add(0, e.getBbHeight() * 0.6, 0), bomb);
+            thread(level, e.position().add(0, e.getBbHeight() * LIFE_STREAM_HEIGHT_SHARE, 0), bomb);
         }
         for (BlockPos p : plants) {
             if (n++ >= STREAMS * 2) break;
-            thread(level, Vec3.atCenterOf(p).add(0, 0.6, 0), bomb);
+            thread(level, Vec3.atCenterOf(p).add(0, PLANT_STREAM_LIFT, 0), bomb);
         }
     }
 
     private static void thread(ServerLevel level, Vec3 from, Vec3 to) {
         double length = from.distanceTo(to);
-        int points = (int) Math.min(14, Math.max(3, length / 2));
-        double arc = StreamMath.arc(length) * 0.5;
+        int points = (int) Math.min(MOST_THREAD_POINTS, Math.max(FEWEST_THREAD_POINTS, length / BLOCKS_PER_THREAD_POINT));
+        double arc = StreamMath.arc(length) * THREAD_ARC_SHARE;
         for (int i = 0; i < points; i++) {
             double t = (i + level.random.nextDouble()) / points;
             double[] p = StreamMath.point(from.x, from.y, from.z, to.x, to.y, to.z, t, arc);

@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// per dimension: planted trees of might (data/dmzzero_might_trees.dat): where, whose, when planted, the stage shown, when
-// it last bore fruit, and the grass it drained, so that grass can come back when it's cut down
 public final class MightTreeSave extends SavedData {
     private static final String NAME = "dmzzero_might_trees";
     public static final int MAX = 32;
@@ -81,7 +79,6 @@ public final class MightTreeSave extends SavedData {
         return true;
     }
 
-    /** Replaces the tree at the same base. */
     public void put(Tree t) {
         for (int i = 0; i < trees.size(); i++) {
             if (trees.get(i).base() != t.base()) continue;
@@ -95,7 +92,6 @@ public final class MightTreeSave extends SavedData {
         if (trees.removeIf(t -> t.base() == base)) setDirty();
     }
 
-    /** Self-test only: move a tree's clocks. */
     public void setPlanted(long base, long planted) {
         Tree t = find(base);
         if (t != null) put(new Tree(base, t.owner(), planted, t.stage(), t.lastFruit(), t.drained()));

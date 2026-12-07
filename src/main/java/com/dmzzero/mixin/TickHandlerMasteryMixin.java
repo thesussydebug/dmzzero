@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-// regenerateEnergy runs this only on dmz's passive form mastery, once for the form and once for the stack form
 @Mixin(value = TickHandler.class, remap = false)
 public abstract class TickHandlerMasteryMixin {
     @Redirect(method = "regenerateEnergy", require = 0, at = @At(value = "INVOKE",

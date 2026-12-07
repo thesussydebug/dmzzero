@@ -2,7 +2,6 @@ package com.dmzzero.light;
 
 import net.minecraft.util.Mth;
 
-// how bright an aura shines and how far; sources are packed x, y, z, level so the chunk builder threads can read a snapshot
 public final class AuraLight {
     public static final int STRIDE = 4;
     private static final int BASE = 10;
@@ -40,7 +39,6 @@ public final class AuraLight {
         return best;
     }
 
-    // packed the way LightTexture does: block light in bits 4-7, sky light from bit 20
     public static int pack(int block, int sky) {
         return block << 4 | sky << 20;
     }
@@ -59,7 +57,6 @@ public final class AuraLight {
         return Mth.floor((center + level) / 16.0);
     }
 
-    // the same blocks lit the same way, so the chunks don't need rebuilding
     public static boolean same(float[] a, float[] b) {
         if (a == b) return true;
         if (a == null || b == null || a.length != b.length) return false;

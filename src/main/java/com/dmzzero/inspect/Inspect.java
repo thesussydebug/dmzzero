@@ -50,7 +50,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.List;
 
-// /dmzzero inspect <player> (op): everything DMZ Zero keeps on a player, online or from their saved file
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Inspect {
 
@@ -94,7 +93,6 @@ public final class Inspect {
         return Component.translatableWithFallback(line.key(), line.fallback(), line.args().toArray());
     }
 
-    /** The report for that player, or null when they're offline and have never played here. */
     public static List<InspectReport.Line> report(MinecraftServer server, GameProfile profile) {
         ServerPlayer online = profile.getId() == null ? null : server.getPlayerList().getPlayer(profile.getId());
         if (online != null) return report(online);
@@ -103,7 +101,6 @@ public final class Inspect {
         return InspectReport.lines(saved(InspectReport.Facts.builder(profile.getName()), persisted).build());
     }
 
-    /** The report for a player who is in the world (the self-test's fake players aren't in the player list). */
     public static List<InspectReport.Line> report(ServerPlayer online) {
         CompoundTag persisted = online.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         InspectReport.Facts.Builder facts = saved(InspectReport.Facts.builder(online.getGameProfile().getName()), persisted);
@@ -145,7 +142,6 @@ public final class Inspect {
         if (RivalShadows.active(p)) f.now(InspectReport.nowShadow());
     }
 
-    // forge keeps PlayerPersisted under ForgeData in the player's file
     private static CompoundTag savedPersisted(MinecraftServer server, GameProfile profile) {
         if (profile.getId() == null) return null;
         File file = server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(profile.getId() + ".dat").toFile();

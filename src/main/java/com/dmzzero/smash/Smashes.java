@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// knocked flying into the scenery: whoever dmz's heavy knockback sends flying is watched for a moment, and where they hit, the scenery shows it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Smashes {
     private static final int COST = TickCost.id("fighting.smash", () -> Smashes.WATCHED.size() + Smashes.FADING.size());
@@ -72,11 +71,9 @@ public final class Smashes {
     record Crack(ServerLevel level, int id, BlockPos pos, long expire) {
     }
 
-    /** What the last smash did, for the tests. */
     public record Impact(BlockPos pos, Direction face, int power, int cracks, int broken, boolean degraded, String griefer) {
     }
 
-    /** Runs knockback that isn't a hit (the beam recoil) without sending anyone flying into the scenery. */
     public static void quietly(Runnable knockback) {
         boolean was = quiet;
         quiet = true;
@@ -87,7 +84,6 @@ public final class Smashes {
         }
     }
 
-    // from KnockbackHelperMixin: dmz has just knocked target back with this motion
     public static void launched(LivingEntity target, Vec3 knock) {
         if (quiet || target == null || knock == null || !(target.level() instanceof ServerLevel level)) return;
         if (!ZeroConfig.SERVER.smash.get() || target.isSpectator() || target.isRemoved()) return;
@@ -99,7 +95,6 @@ public final class Smashes {
         if (f == null || f.entity != target) {
             WATCHED.put(target.getUUID(), new Flight(level, target, speed));
         } else {
-            // knocked again mid-flight: watch the new flight from here
             f.age = 0;
             f.watch = new SmashMath.Watch(speed);
             f.prev = target.position();
@@ -118,7 +113,6 @@ public final class Smashes {
         step(event.getServer().getTickCount());
     }
 
-    /** One tick of watching. The self-test steps it by hand. */
     public static void step(long now) {
         if (!WATCHED.isEmpty()) {
             double min = ZeroConfig.SERVER.smashSpeed.get();
@@ -134,7 +128,6 @@ public final class Smashes {
                 Vec3 move = pos.subtract(f.prev);
                 int hit = f.watch.tick(move.length(), e.horizontalCollision, e.verticalCollision, min);
                 if (hit != SmashMath.Watch.NONE) {
-                    // the way it was going before it stopped
                     Vec3 dir = f.lastMove.lengthSqr() > 1e-6 ? f.lastMove : move.lengthSqr() > 1e-6 ? move : e.getDeltaMovement();
                     smash(f, dir, hit == SmashMath.Watch.WALL, f.watch.speed(), min, now);
                     it.remove();
@@ -194,7 +187,6 @@ public final class Smashes {
         last = new Impact(hit, face, power, cracked.size(), broken, degraded, griefer == null ? null : griefer.getGameProfile().getName());
     }
 
-    // the solid block on the side that hit: level with the middle of the body, else at the feet or head
     static BlockPos contact(ServerLevel level, LivingEntity e, Direction face) {
         AABB box = e.getBoundingBox();
         Vec3 c = box.getCenter();
@@ -217,7 +209,6 @@ public final class Smashes {
         return null;
     }
 
-    // a ring of cracks across the face that was hit, deepest in the middle
     private static List<BlockPos> crack(ServerLevel level, BlockPos hit, Direction face, int power, long now) {
         List<BlockPos> found = new ArrayList<>();
         if (!ZeroConfig.SERVER.cracks.get()) return found;
@@ -282,7 +273,6 @@ public final class Smashes {
         return FADING.size();
     }
 
-    // the self-test cleans up after itself
     public static void clearAll() {
         for (Crack c : FADING) c.level.destroyBlockProgress(c.id, c.pos, -1);
         FADING.clear();

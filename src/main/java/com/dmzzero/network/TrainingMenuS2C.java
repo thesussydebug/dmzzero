@@ -10,30 +10,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// the time chamber training menu: what a player can refight, as ids, lang keys and numbers. the client builds the words
 public record TrainingMenuS2C(int out, int max, List<Section> sections) {
     public static final int SAGA = 0;
     public static final int SIDE = 1;
     public static final int MOBS = 2;
     private static final int MAX_SECTIONS = 64;
-    // a finished story has about 356 saga and side-quest bosses, then up to 48 beaten mobs
     public static final int MAX_FOES = 512;
     private static final int TEXT = 256;
-    // minecraft refuses a mod packet over 1 MiB
-    private static final int BUDGET = 900_000;
+    private static final int BYTES_UNDER_PACKET_LIMIT = 900_000;
 
-    /** {@code name}: the saga's name (a lang key or plain text) for {@link #SAGA}, empty otherwise. */
     public record Section(int kind, String name, List<Foe> foes) {
     }
 
-    /** {@code entity}: the entity type's lang key. {@code quest}: the quest title for a boss, empty for a beaten mob. */
     public record Foe(String id, String entity, int count, String quest, long health, int times) {
     }
 
     public static void encode(TrainingMenuS2C msg, FriendlyByteBuf buf) {
         buf.writeVarInt(msg.out);
         buf.writeVarInt(msg.max);
-        int budget = BUDGET, foes = 0;
+        int budget = BYTES_UNDER_PACKET_LIMIT, foes = 0;
         List<Section> sent = new ArrayList<>();
         for (Section s : msg.sections) {
             if (sent.size() >= MAX_SECTIONS) break;

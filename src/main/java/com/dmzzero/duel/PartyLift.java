@@ -13,9 +13,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// dmz keeps a party's lifted friendly fire as one flag in a set, not a count. duels and null realm battles each lift it
-// for party members fighting each other, so it's counted here: it drops only when the last of those fights ends, and
-// never while one of the party is in a dmz tournament, which lifts the same flag
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PartyLift {
     private static final Map<UUID, Integer> HELD = new HashMap<>();
@@ -25,7 +22,8 @@ public final class PartyLift {
 
     public static void lift(MinecraftServer server, UUID party) {
         if (party == null) return;
-        if (HELD.merge(party, 1, Integer::sum) == 1) PartyManager.setTournamentFriendlyFire(server, party, true);
+        boolean firstFight = HELD.merge(party, 1, Integer::sum) == 1;
+        if (firstFight) PartyManager.setTournamentFriendlyFire(server, party, true);
     }
 
     public static void drop(MinecraftServer server, UUID party) {
@@ -40,7 +38,6 @@ public final class PartyLift {
         if (!inTournament(server, party)) PartyManager.setTournamentFriendlyFire(server, party, false);
     }
 
-    /** How many fights hold the party's friendly fire lifted, for the self-test. */
     public static int held(UUID party) {
         return HELD.getOrDefault(party, 0);
     }

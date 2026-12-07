@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-// a far stronger power rising somewhere: a heartbeat and a marker at the edge of the screen pointing to it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class SenseClient {
     private static final int LIFE = 110;
@@ -95,7 +94,6 @@ public final class SenseClient {
         }
     }
 
-    // a chevron pointing outward, away from the middle of the screen; scouter marks use it too
     static void arrow(GuiGraphics g, float cx, float cy, float angle, int size, int argb) {
         int dark = (argb & 0xFF000000) | 0x101010;
         g.pose().pushPose();
@@ -117,7 +115,6 @@ public final class SenseClient {
         SENSES.clear();
     }
 
-    // a marker points at coordinates in the dimension it was felt in
     @SubscribeEvent
     public static void onUnload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) SENSES.clear();
@@ -131,7 +128,6 @@ public final class SenseClient {
         return SENSES.size();
     }
 
-    // where the newest marker sits, in degrees from the crosshair
     public static float newestAngle() {
         Minecraft mc = Minecraft.getInstance();
         if (SENSES.isEmpty() || mc.player == null) return Float.NaN;

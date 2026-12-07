@@ -4,7 +4,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-// per dimension: whether its moon is gone, until when, and who did it (data/dmzzero_moon.dat)
 public final class MoonSave extends SavedData {
     private static final String NAME = "dmzzero_moon";
     private boolean gone;
@@ -49,7 +48,6 @@ public final class MoonSave extends SavedData {
         setDirty();
     }
 
-    // the self-test puts back whatever was there before it
     public void set(boolean gone, long returnsAt, String by) {
         this.gone = gone;
         this.returnsAt = returnsAt;

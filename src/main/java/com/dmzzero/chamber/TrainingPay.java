@@ -25,13 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// what a fight with a training copy pays. dmz gives tp and form mastery for a hit and a kill inside the hurt and death
-// events, so each one with a copy in it is watched from its first listener to its last: tp posted meanwhile is cut, and
-// the forms' mastery is compared before and after and cut to the same share of the rise
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TrainingPay {
-    // the server tick the open fights belong to, so a close that never came can't spill into a later tick
-    private static int openTick = -1;
+    private static int fightsOpenInTick = -1;
     private static int open;
     private static final Map<UUID, Before> BEFORE = new HashMap<>();
     private static long tpCut;
@@ -46,8 +42,7 @@ public final class TrainingPay {
         return Training.isCopy(target) || Training.trainer(source) != null;
     }
 
-    // who hit a copy, and who a copy hit
-    private static List<ServerPlayer> players(LivingEntity target, DamageSource source) {
+    private static List<ServerPlayer> fightersOf(LivingEntity target, DamageSource source) {
         List<ServerPlayer> out = new ArrayList<>(2);
         if (Training.isCopy(target) && source.getEntity() instanceof ServerPlayer attacker) out.add(attacker);
         if (target instanceof ServerPlayer victim && Training.trainer(source) != null) out.add(victim);
@@ -57,14 +52,14 @@ public final class TrainingPay {
     private static void open(LivingEntity target, DamageSource source) {
         if (target.level().isClientSide() || target.getServer() == null || !involves(target, source)) return;
         int now = target.getServer().getTickCount();
-        if (openTick != now) {
+        if (fightsOpenInTick != now) {
             open = 0;
             BEFORE.clear();
-            openTick = now;
+            fightsOpenInTick = now;
         }
         open++;
         if (ZeroConfig.SERVER.trainingMasteryPercent.get() >= 100) return;
-        for (ServerPlayer player : players(target, source)) {
+        for (ServerPlayer player : fightersOf(target, source)) {
             StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
             if (data == null || data.getCharacter() == null) continue;
             BEFORE.put(player.getUUID(), new Before(data.getCharacter().getFormMasteries().entries(),
@@ -76,7 +71,7 @@ public final class TrainingPay {
         if (target.level().isClientSide() || !involves(target, source)) return;
         if (open > 0) open--;
         int percent = ZeroConfig.SERVER.trainingMasteryPercent.get();
-        for (ServerPlayer player : players(target, source)) {
+        for (ServerPlayer player : fightersOf(target, source)) {
             Before before = BEFORE.remove(player.getUUID());
             StatsData data = before == null ? null : StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
             if (data == null || data.getCharacter() == null) continue;
@@ -112,11 +107,10 @@ public final class TrainingPay {
         close(event.getEntity(), event.getSource());
     }
 
-    // with Potential and the chamber's depth (both LOW) and ahead of the diary (LOWEST), so the diary counts the cut amount
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTp(DMZEvent.TPGainEvent event) {
         if (open <= 0 || event.getTpGain() <= 0 || !(event.getPlayer() instanceof ServerPlayer player)
-                || player.getServer() == null || player.getServer().getTickCount() != openTick) return;
+                || player.getServer() == null || player.getServer().getTickCount() != fightsOpenInTick) return;
         int percent = ZeroConfig.SERVER.trainingTpPercent.get();
         if (percent >= 100) return;
         int was = event.getTpGain();
@@ -135,11 +129,10 @@ public final class TrainingPay {
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         open = 0;
-        openTick = -1;
+        fightsOpenInTick = -1;
         BEFORE.clear();
     }
 
-    /** For the self-test: TP held back from training fights since the server started. */
     public static long tpCut() {
         return tpCut;
     }

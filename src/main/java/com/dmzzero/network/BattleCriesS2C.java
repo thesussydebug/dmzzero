@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-// a player's own battle cries by technique id, on login and after they change some
 public record BattleCriesS2C(Map<String, String> cries) {
 
     public static void encode(BattleCriesS2C msg, FriendlyByteBuf buf) {

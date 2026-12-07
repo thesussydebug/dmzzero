@@ -16,13 +16,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// dmz adds its time chamber bonus into one sum with class, gravity, weights and the rest. this leaves it out of the sum
-// and multiplies the sum by it instead: in getTpSourceMultiplier (what every real tp gain uses) and in getTpTotalMultiplier
-// (the menus, and overhaul's growth xp). getTpAdditiveMultiplier is only called by getTpTotalMultiplier, so its sum
-// leaving the chamber out is put right there.
-// the multiplying happens on dmz's own last step, max(0, sum), not at the return: overhaul sets the return value of both
-// methods for its prestige bonus, and once one injector sets it, no other injector at that return runs.
-// only inside the chamber: sparking 1.5.1 returns its whis' staff bonus through the same getTpHTCMultiplier, meant to be added
 @Mixin(value = StatsData.class, remap = false)
 public abstract class StatsDataHtcTpMixin {
     @Unique
@@ -64,8 +57,6 @@ public abstract class StatsDataHtcTpMixin {
         return 1.0;
     }
 
-    // the menus' total also counts potential and the chamber's depth, on the client copy only: on the server overhaul's
-    // growth xp reads this total, and the real tp gains get both through the TPGainEvent
     @Redirect(method = "getTpTotalMultiplier", require = 0, at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(DD)D"))
     private double dmzzero$totalOnTop(double floor, double sum) {
         double value = Math.max(floor, sum);

@@ -13,8 +13,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// a client without dmz zero follows a planting click with eating what was planted (a senzu, a might tree fruit); the
-// server ignores that eat for a couple of ticks after a planting
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PlantGuard {
     private static final Map<UUID, Long> PLANTED = new HashMap<>();

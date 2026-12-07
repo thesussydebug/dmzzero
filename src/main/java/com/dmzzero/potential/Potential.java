@@ -93,7 +93,6 @@ public final class Potential {
         return potential >= MIN && potential <= MAX;
     }
 
-    // the server's [growth.potential] values, or the defaults before a world config is loaded
     public static double tpMultiplier(int potential) {
         return tpMultiplier(potential, ZeroConfig.read(ZeroConfig.SERVER.potentialTp, TP_PER_LEVEL));
     }
@@ -110,7 +109,6 @@ public final class Potential {
         return isValid(potential) && Double.isFinite(perLevel) ? 1.0 + perLevel * (potential - 1) : 1.0;
     }
 
-    // each level above 1 adds perLevel times the zenkai boost, so at 1.0 Potential N makes it N times stronger
     public static double zenkaiMultiplier(int potential, double perLevel) {
         return isValid(potential) ? 1.0 + perLevel * (potential - 1) : 1.0;
     }

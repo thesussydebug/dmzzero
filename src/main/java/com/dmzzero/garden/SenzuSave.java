@@ -10,8 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// per dimension: the senzu bushes growing there (data/dmzzero_senzu.dat). since is when it was planted or last picked;
-// korin is whether korin was near when it was planted (0.17.2, missing in older saves)
 public final class SenzuSave extends SavedData {
     private static final String NAME = "dmzzero_senzu";
     public static final int MAX = 64;
@@ -77,7 +75,6 @@ public final class SenzuSave extends SavedData {
         return true;
     }
 
-    /** Picked: the clock starts again from now. */
     public void picked(long pos, long now) {
         Bush b = find(pos);
         if (b == null) return;
@@ -89,7 +86,6 @@ public final class SenzuSave extends SavedData {
         if (bushes.removeIf(b -> b.pos() == pos)) setDirty();
     }
 
-    /** Self-test only: move a bush's clock. */
     public void setSince(long pos, long since) {
         Bush b = find(pos);
         if (b == null) return;

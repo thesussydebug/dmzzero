@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-// every setting in a config spec, in the order the config file lists them, with what the screen needs to edit it
 public final class SettingsTree {
     public record Item(String section, String key, String path, Class<?> type, Object min, Object max, String comment,
                        ForgeConfigSpec.ConfigValue<?> value) {
@@ -40,7 +39,6 @@ public final class SettingsTree {
         }
     }
 
-    // the config file's comment without the range line forge adds; the screen shows the range itself
     static String comment(String raw) {
         if (raw == null) return "";
         StringBuilder out = new StringBuilder();

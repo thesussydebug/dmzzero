@@ -18,10 +18,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// per dimension: the damaged blocks waiting to heal (data/dmzzero_healing.dat). block states are saved once each in a palette
 public final class HealSave extends SavedData {
     private static final String NAME = "dmzzero_healing";
-    // the list's limit is WorldHealing's to decide (HealMath.room), read live from the config
+    private static final String PALETTE = "palette";
+    private static final String POS = "pos";
+    private static final String ORIGINAL = "original";
+    private static final String LEFT = "left";
+    private static final String DUE = "due";
+    private static final String OWNERS = "owners";
+    private static final String WHO = "who";
+    private static final String BLOCK_NAME = "Name";
+    private static final int MISSING_BLOCK = -1;
+    private static final int UUID_INTS = 4;
     private final HealQueue queue = new HealQueue();
     private final SupportWaits waits = new SupportWaits();
 
@@ -37,38 +45,48 @@ public final class HealSave extends SavedData {
         return waits;
     }
 
-    /** Reads a saved file's contents; the self-test reads back what it saved. */
     public static HealSave load(CompoundTag tag) {
         HealSave s = new HealSave();
-        ListTag palette = tag.getList("palette", Tag.TAG_COMPOUND);
-        int[] ids = new int[palette.size()];
-        for (int i = 0; i < ids.length; i++) {
-            CompoundTag state = palette.getCompound(i);
-            // a block from a mod that's gone isn't put back
-            ResourceLocation name = ResourceLocation.tryParse(state.getString("Name"));
-            ids[i] = name != null && BuiltInRegistries.BLOCK.containsKey(name)
-                    ? Block.getId(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state)) : -1;
-        }
-        long[] pos = tag.getLongArray("pos");
-        int[] original = tag.getIntArray("original");
-        int[] left = tag.getIntArray("left");
-        long[] due = tag.getLongArray("due");
-        
-        ListTag ownerTags = tag.getList("owners", Tag.TAG_INT_ARRAY);
-        UUID[] owners = new UUID[ownerTags.size()];
-        for (int i = 0; i < owners.length; i++) {
-            int[] id = ownerTags.getIntArray(i);
-            owners[i] = id.length == 4 ? UUIDUtil.uuidFromIntArray(id) : null;
-        }
-        int[] who = tag.getIntArray("who");
+        int[] ids = paletteStateIds(tag.getList(PALETTE, Tag.TAG_COMPOUND));
+        long[] pos = tag.getLongArray(POS);
+        int[] original = tag.getIntArray(ORIGINAL);
+        int[] left = tag.getIntArray(LEFT);
+        long[] due = tag.getLongArray(DUE);
+        UUID[] owners = owners(tag.getList(OWNERS, Tag.TAG_INT_ARRAY));
+        int[] who = tag.getIntArray(WHO);
         int n = Math.min(Math.min(pos.length, due.length), Math.min(original.length, left.length));
         for (int i = 0; i < n; i++) {
             int o = original[i], l = left[i];
-            if (o < 0 || o >= ids.length || l < 0 || l >= ids.length || ids[o] < 0 || ids[l] < 0) continue;
+            if (!knownState(ids, o) || !knownState(ids, l)) continue;
             int by = i < who.length ? who[i] : 0;
             s.queue.record(pos[i], ids[o], ids[l], due[i], by > 0 && by <= owners.length ? owners[by - 1] : null);
         }
         return s;
+    }
+
+    private static int[] paletteStateIds(ListTag palette) {
+        int[] ids = new int[palette.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = stateId(palette.getCompound(i));
+        return ids;
+    }
+
+    private static int stateId(CompoundTag state) {
+        ResourceLocation name = ResourceLocation.tryParse(state.getString(BLOCK_NAME));
+        if (name == null || !BuiltInRegistries.BLOCK.containsKey(name)) return MISSING_BLOCK;
+        return Block.getId(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), state));
+    }
+
+    private static boolean knownState(int[] ids, int paletteIndex) {
+        return paletteIndex >= 0 && paletteIndex < ids.length && ids[paletteIndex] >= 0;
+    }
+
+    private static UUID[] owners(ListTag ownerTags) {
+        UUID[] owners = new UUID[ownerTags.size()];
+        for (int i = 0; i < owners.length; i++) {
+            int[] id = ownerTags.getIntArray(i);
+            owners[i] = id.length == UUID_INTS ? UUIDUtil.uuidFromIntArray(id) : null;
+        }
+        return owners;
     }
 
     @Override
@@ -76,8 +94,6 @@ public final class HealSave extends SavedData {
         return write(queue.all(), tag);
     }
 
-    // an autosave copies the list here, on the server thread, and HealWriter sorts it, turns it into the file and writes it
-    // on a thread of its own: a full 50,000-block list took 0.1 s of a server tick written the vanilla way, 1,000,000 took 2 s
     @Override
     public void save(File file) {
         if (!isDirty()) return;
@@ -85,7 +101,6 @@ public final class HealSave extends SavedData {
         setDirty(false);
         HealWriter.write(file, () -> write(copy.sorted(), new CompoundTag()));
     }
-
 
     static CompoundTag write(List<HealQueue.Entry> all, CompoundTag tag) {
         ListTag palette = new ListTag();
@@ -110,13 +125,13 @@ public final class HealSave extends SavedData {
                 });
             }
         }
-        tag.put("palette", palette);
-        tag.putLongArray("pos", pos);
-        tag.putIntArray("original", original);
-        tag.putIntArray("left", left);
-        tag.putLongArray("due", due);
-        tag.put("owners", ownerTags);
-        tag.putIntArray("who", who);
+        tag.put(PALETTE, palette);
+        tag.putLongArray(POS, pos);
+        tag.putIntArray(ORIGINAL, original);
+        tag.putIntArray(LEFT, left);
+        tag.putLongArray(DUE, due);
+        tag.put(OWNERS, ownerTags);
+        tag.putIntArray(WHO, who);
         return tag;
     }
 

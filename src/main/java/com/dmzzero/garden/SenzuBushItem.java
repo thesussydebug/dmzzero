@@ -8,8 +8,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 
-// planting goes through SenzuGarden's click handler, as a bean does, so the bush is tracked and counts toward the
-// planter's limit. a click that handler leaves alone places nothing, or an untracked bush would stand there
 public final class SenzuBushItem extends BlockItem {
     public SenzuBushItem(Block block, Properties properties) {
         super(block, properties);

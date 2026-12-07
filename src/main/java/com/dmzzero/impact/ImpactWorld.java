@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,13 +40,12 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class ImpactWorld {
-    // how many water columns have sprayed, read by the dev tests
+    private static final int LIGHTNING_SPOT_TRIES = 4;
     private static int waterHits;
 
     private ImpactWorld() {
     }
 
-    // top of the ground in this column, searched from topY down
     public static BlockPos groundAt(ServerLevel level, int x, int topY, int z, int depth) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, topY, z);
         for (int i = 0; i <= depth; i++, pos.move(Direction.DOWN)) {
@@ -84,10 +84,9 @@ public final class ImpactWorld {
         return strikeLightning(level, player.position(), tier);
     }
 
-    // visual only: no fire, no damage, and never on copper or rods since even a visual bolt changes those
     public static boolean strikeLightning(ServerLevel level, Vec3 center, int tier) {
         RandomSource random = level.random;
-        for (int attempt = 0; attempt < 4; attempt++) {
+        for (int attempt = 0; attempt < LIGHTNING_SPOT_TRIES; attempt++) {
             double angle = random.nextDouble() * Math.PI * 2;
             double dist = 3 + tier + random.nextDouble() * 4;
             int x = Mth.floor(center.x + Math.cos(angle) * dist);
@@ -95,7 +94,7 @@ public final class ImpactWorld {
             BlockPos ground = groundAt(level, x, Mth.floor(center.y) + 3, z, 9);
             if (ground == null) continue;
             BlockState state = level.getBlockState(ground);
-            if (state.is(Blocks.LIGHTNING_ROD) || state.getBlock() instanceof WeatheringCopper) continue;
+            if (visualBoltChanges(state)) continue;
             LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
             if (bolt == null) return false;
             bolt.setVisualOnly(true);
@@ -104,6 +103,10 @@ public final class ImpactWorld {
             return true;
         }
         return false;
+    }
+
+    private static boolean visualBoltChanges(BlockState state) {
+        return state.is(Blocks.LIGHTNING_ROD) || state.getBlock() instanceof WeatheringCopper;
     }
 
     public static boolean fragile(BlockState state) {
@@ -129,7 +132,6 @@ public final class ImpactWorld {
         return scatter(level, player, player.position().add(0, 1.0, 0), radius, samples, maxBreaks);
     }
 
-    // random spots so things give way a few at a time; the player is who the grief rules are checked for
     public static int scatter(ServerLevel level, ServerPlayer player, Vec3 center, double radius, int samples, int maxBreaks) {
         if (radius < 1.0) return 0;
         RandomSource random = level.random;
@@ -149,9 +151,16 @@ public final class ImpactWorld {
         return shatterAll(level, player, player.position().add(0, 1.0, 0), radius, cap);
     }
 
-    // everything fragile in range, closest first
     public static int shatterAll(ServerLevel level, ServerPlayer player, Vec3 at, double radius, int cap) {
-        BlockPos center = BlockPos.containing(at);
+        int broken = 0;
+        for (BlockPos p : loadedFragileClosestFirst(level, BlockPos.containing(at), radius)) {
+            if (broken >= cap) break;
+            if (breakFragile(level, player, p)) broken++;
+        }
+        return broken;
+    }
+
+    private static List<BlockPos> loadedFragileClosestFirst(ServerLevel level, BlockPos center, double radius) {
         int r = Mth.ceil(radius);
         double r2 = radius * radius;
         List<BlockPos> found = new ArrayList<>();
@@ -166,16 +175,10 @@ public final class ImpactWorld {
             }
         }
         found.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
-        int broken = 0;
-        for (BlockPos p : found) {
-            if (broken >= cap) break;
-            if (breakFragile(level, player, p)) broken++;
-        }
-        return broken;
+        return found;
     }
 
     public static boolean degrade(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        // a crack can outlast the player's stay nearby; reading an unloaded spot would load or generate its chunk
         if (!level.isLoaded(pos)) return false;
         BlockState state = level.getBlockState(pos);
         String next = Degrade.next(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
@@ -183,7 +186,7 @@ public final class ImpactWorld {
         ResourceLocation id = ResourceLocation.tryParse(next);
         Block block = id != null ? BuiltInRegistries.BLOCK.get(id) : Blocks.AIR;
         if (block == Blocks.AIR || !MainGameRules.canKiGrief(level, pos, player)) return false;
-        level.levelEvent(2001, pos, Block.getId(state));
+        level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
         BlockState after = block.defaultBlockState();
         boolean changed = AttachedBlocks.during(level, pos, state, false, player.getUUID(), () -> level.setBlock(pos, after, Block.UPDATE_ALL));
         if (changed) WorldHealing.record(level, pos, state, after, false, player.getUUID());
@@ -228,7 +231,6 @@ public final class ImpactWorld {
         if (big) level.sendParticles(ParticleTypes.SQUID_INK, x, y, z, 20 + 6 * tier, 0.4, 0.6, 0.4, 0.25);
     }
 
-    // the top water block of a column with open air above it
     public static BlockPos waterSurface(ServerLevel level, int x, int topY, int z, int depth) {
         return surface(level, x, topY, z, depth, FluidTags.WATER);
     }
@@ -245,7 +247,6 @@ public final class ImpactWorld {
         return null;
     }
 
-    // charging over water: spray kicked up from the surface around the player, stronger closer to full power
     public static int spray(ServerLevel level, Vec3 center, double radius, int samples, float strength) {
         RandomSource random = level.random;
         int hits = 0;
@@ -268,7 +269,6 @@ public final class ImpactWorld {
         return hits;
     }
 
-    // reaching a form over water: a ring of spray racing out across the surface
     public static boolean splashRing(ServerLevel level, Vec3 center, int tier) {
         BlockPos surface = null;
         for (int i = 0; i < 6 && surface == null; i++) {
@@ -291,7 +291,6 @@ public final class ImpactWorld {
         return true;
     }
 
-    // charging under water: the water boils with bubbles
     public static void boil(ServerLevel level, ServerPlayer player, float strength) {
         level.sendParticles(ParticleTypes.BUBBLE, player.getX(), player.getY() + 1.0, player.getZ(), 3 + (int) (8 * strength),
                 0.8, 1.0, 0.8, 0.1 + 0.2 * strength);

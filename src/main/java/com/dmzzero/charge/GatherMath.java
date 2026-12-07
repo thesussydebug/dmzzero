@@ -2,9 +2,7 @@ package com.dmzzero.charge;
 
 import com.dmzzero.beam.BeamMath.V;
 
-// overcharging a technique pulls ki specks and dust in toward your hands
 public final class GatherMath {
-    /** DMZ holds a technique's charge up to 175%. */
     public static final float FULL_AT = 175f;
 
     private GatherMath() {
@@ -16,7 +14,6 @@ public final class GatherMath {
         return Math.min(1f, (chargePercent - startAt) / span);
     }
 
-    /** Specks spawned a tick. */
     public static int specks(float strength) {
         if (!(strength > 0)) return 0;
         return 1 + Math.round(3 * Math.min(1f, strength));
@@ -28,7 +25,6 @@ public final class GatherMath {
         return hands.add(unit.scale(radius));
     }
 
-    /** The starting speed that carries a particle to a point in this many ticks, when it keeps {@code drag} of its speed each tick. */
     public static V velocity(V from, V to, int ticks, double drag) {
         if (ticks <= 0) return new V(0, 0, 0);
         double reach = drag >= 1 ? ticks : (1 - Math.pow(drag, ticks)) / (1 - drag);

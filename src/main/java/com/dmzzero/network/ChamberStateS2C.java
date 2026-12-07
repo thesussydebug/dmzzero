@@ -6,7 +6,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// how deep in the time chamber you are, once a second; zone -1 means you've left
 public record ChamberStateS2C(int zone, float temperature, float tp, boolean winded) {
 
     public static ChamberStateS2C left() {

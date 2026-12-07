@@ -14,26 +14,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// who did this: the player behind each block of ki damage waiting to heal, and what /dmzzero heal who says about them
 public final class HealBlame {
     public static final int DEFAULT_RADIUS = 16;
     public static final int MAX_RADIUS = 64;
-    // players named one by one; the rest are added up
-    private static final int LISTED = 8;
+    private static final int NAMED_ONE_BY_ONE = 8;
 
     private HealBlame() {
     }
 
-    /**
-     * The player behind damage from this source, or null: a ki attack counts as its shooter's, and a mob, a boss or a shooter who
-     * has logged off isn't someone to look up.
-     */
     public static UUID playerBehind(Entity source) {
         Entity doer = source instanceof Projectile shot ? shot.getOwner() : source;
         return doer instanceof ServerPlayer player ? player.getUUID() : null;
     }
 
-    /** The lines of the answer: how many blocks, the players with the most of them, and the blocks no player is known for. */
     static List<Component> lines(MinecraftServer server, HealQueue.Tally tally, int radius) {
         List<Component> out = new ArrayList<>();
         if (tally.total() == 0) {
@@ -43,9 +36,9 @@ public final class HealBlame {
         out.add(Component.translatableWithFallback("dmzzero.heal.who.header", "%s damaged blocks within %s blocks of here are waiting to heal:",
                 tally.total(), radius));
         List<Map.Entry<UUID, Integer>> ranked = HealMath.ranked(tally.byPlayer());
-        int shown = Math.min(LISTED, ranked.size());
+        int shown = Math.min(NAMED_ONE_BY_ONE, ranked.size());
         for (Map.Entry<UUID, Integer> e : ranked.subList(0, shown)) {
-            out.add(Component.translatableWithFallback("dmzzero.heal.who.player", "%s: %s blocks", name(server, e.getKey()), e.getValue()));
+            out.add(Component.translatableWithFallback("dmzzero.heal.who.player", "%s: %s blocks", knownNameOrId(server, e.getKey()), e.getValue()));
         }
         if (ranked.size() > shown) {
             int rest = ranked.subList(shown, ranked.size()).stream().mapToInt(Map.Entry::getValue).sum();
@@ -58,8 +51,7 @@ public final class HealBlame {
         return out;
     }
 
-    // the name the server knows, or the id when it has forgotten it (the profile cache keeps the last 1000 players)
-    private static String name(MinecraftServer server, UUID id) {
+    private static String knownNameOrId(MinecraftServer server, UUID id) {
         ServerPlayer online = server.getPlayerList().getPlayer(id);
         if (online != null) return online.getGameProfile().getName();
         GameProfileCache cache = server.getProfileCache();

@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// the battle cries a player changed on their screen, all in one message. BattleCries.request checks every one
 public record BattleCryC2S(List<BattleCryMath.Change> changes) {
 
     public static void encode(BattleCryC2S msg, FriendlyByteBuf buf) {

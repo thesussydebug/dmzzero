@@ -7,8 +7,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import squeek.appleskin.api.event.FoodValuesEvent;
 import squeek.appleskin.api.food.FoodValues;
 
-// appleskin's tooltips and hunger-bar preview show what the player's diet really gives.
-// Only registered when appleskin is loaded, so nothing here is touched without it.
 public final class AppleSkinCompat {
 
     private AppleSkinCompat() {

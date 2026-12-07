@@ -16,13 +16,10 @@ import net.minecraft.world.entity.Entity;
 
 import java.util.Locale;
 
-// which technique landed a hit on the Punch Machine, from the damage source DMZ hit it with. a plain "(Strike)" or "(Ki)"
-// is what's left when the technique itself can't be told (another mod's strike, an explosion with no projectile)
 final class PunchTechniques {
     private static final String STRIKE_MESSAGE = "strike_attack.";
     private static final String GENERIC = "generic";
 
-    /** technique is a lang key or typed name, "" when unknown; type is "wave", "strike", "ki", ..., "" when unknown. */
     record Hit(String technique, String type) {
         static final Hit UNKNOWN = new Hit("", "");
     }
@@ -43,7 +40,6 @@ final class PunchTechniques {
         return new Hit(technique, type(strike || data instanceof StrikeAttackData, projectile, data));
     }
 
-    // "strike_attack.wolf_fang" is that strike. "generic" is a strike DMZ has no name for
     private static String strikeId(String message) {
         if (!message.startsWith(STRIKE_MESSAGE)) return null;
         String id = message.substring(STRIKE_MESSAGE.length());
@@ -57,9 +53,7 @@ final class PunchTechniques {
         return "ki";
     }
 
-    // the owner's own copy first, since a player-made technique has its typed name there. DMZ's own are known to every player
     private static TechniqueData lookup(ServerPlayer owner, String id) {
-        // not LazyOptional.map, which throws when what it maps to is null
         StatsData stats = StatsProvider.get(StatsCapability.INSTANCE, owner).orElse(null);
         TechniqueData known = stats == null ? null : stats.getTechniques().getUnlockedTechniques().get(id);
         if (known != null) return known;

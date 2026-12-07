@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// per dimension: saibaman seeds in the ground, waiting to climb out (data/dmzzero_saibamen.dat)
 public final class SproutSave extends SavedData {
     private static final String NAME = "dmzzero_saibamen";
     public static final int MAX = 64;

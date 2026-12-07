@@ -21,12 +21,9 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// red ribbon's bullets just bounced off goku: arrows and tridents glance off a fighter far stronger than whoever shot them.
-// cancelling the attack makes vanilla's arrow turn back off the target at a tenth of its speed
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ArrowBounce {
     private static int bounced;
-    // the self-test's minimum, so it never writes the config (lessons.md)
     private static Integer testMinPower;
 
     private ArrowBounce() {
@@ -52,12 +49,10 @@ public final class ArrowBounce {
         return ArrowMath.bounces(PowerSense.fullPower(d), theirs, theirs > 0, ZeroConfig.SERVER.arrowRatio.get(), min);
     }
 
-    /** Null goes back to the config's value. */
     public static void setTestMinPower(Integer min) {
         testMinPower = min;
     }
 
-    // a player is as strong as their full power, whatever they've released right now
     static double power(LivingEntity e) {
         if (e instanceof Player p) {
             StatsData d = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);

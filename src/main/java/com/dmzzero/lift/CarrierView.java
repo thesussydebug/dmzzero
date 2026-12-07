@@ -5,7 +5,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 
-// vanilla tells everyone watching the carrier, but not the carrier themself
 public final class CarrierView {
     private CarrierView() {
     }

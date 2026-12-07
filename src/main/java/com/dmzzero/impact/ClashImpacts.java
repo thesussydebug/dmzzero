@@ -32,23 +32,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-// beam and strike clashes, from dmz and overhaul alike, tear up the ground under the clash point
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ClashImpacts {
     private static final int COST = TickCost.id("fighting.impacts", () -> ClashImpacts.ACTIVE.size() + ClashImpacts.FADING.size());
-    // the clash point can hang this far above the ground and still crack it
-    private static final int GROUND_REACH = 8;
+    private static final int MAX_CRACK_HEIGHT = 8;
     private static final int STALE_TICKS = 5;
     private static final double PULSE_RANGE = 40;
+    private static final double END_PULSE_EXTRA_RANGE = 16;
+    private static final int STANDOFF_BREAK_AGE = 80;
+    private static final double STANDOFF_PULSE_RANGE = 24;
+    private static final int CLASH_FULL_PUSH_AGE = 60;
+    private static final int CLASH_BREAKER_ID_BASE = 1_930_000_000;
+    private static final int CLASH_BREAKER_ID_SPAN = 200_000_000;
+    private static final int WHITE = 0xFFFFFF;
     private static final Map<Object, Clash> ACTIVE = new IdentityHashMap<>();
     private static final List<Clash> FADING = new ArrayList<>();
     private static int nextId;
     private static int ended;
     private static int colored;
     private static int standoffsEnded;
-    // a standoff only starts breaking things once it has dragged on this long
-    private static final int STANDOFF_BREAK_AGE = 80;
-    private static final double STANDOFF_PULSE_RANGE = 24;
 
     private ClashImpacts() {
     }
@@ -57,10 +59,8 @@ public final class ClashImpacts {
         final ServerLevel level;
         final int tier;
         final ServerPlayer griefer;
-        // two auras facing off before anyone swings: gentler, slower, and it fades instead of blowing up
         final boolean standoff;
         final List<ImpactServer.Crack> cracks = new ArrayList<>();
-        // the two sides and their colors: each beam's, or each fighter's aura
         List<LivingEntity> fighters = List.of();
         int[] colors = new int[0];
         Vec3 point;
@@ -93,57 +93,64 @@ public final class ClashImpacts {
         tick(key, level, point, sides, null, now, standoff);
     }
 
-    /** A beam clash: colors are the two beams' own, in the order of the sides. */
-    public static void tick(Object key, ServerLevel level, Vec3 point, Supplier<List<LivingEntity>> sides, Supplier<int[]> colors) {
-        tick(key, level, point, sides, colors, level.getServer().getTickCount(), false);
+    public static void tick(Object key, ServerLevel level, Vec3 point, Supplier<List<LivingEntity>> sides, Supplier<int[]> beamColors) {
+        tick(key, level, point, sides, beamColors, level.getServer().getTickCount(), false);
     }
 
-    static void tick(Object key, ServerLevel level, Vec3 point, Supplier<List<LivingEntity>> sides, Supplier<int[]> colors, long now, boolean standoff) {
+    static void tick(Object key, ServerLevel level, Vec3 point, Supplier<List<LivingEntity>> sides, Supplier<int[]> beamColors, long now, boolean standoff) {
         if (point == null || !(standoff ? ZeroConfig.SERVER.standoffs.get() : ZeroConfig.SERVER.clashes.get())) return;
-        Clash c = ACTIVE.get(key);
-        if (c == null || c.level != level) {
-            // the same clash carried on in another world: the old one's cracks fade as if it had ended
-            if (c != null && !c.cracks.isEmpty()) {
-                c.crackExpire = now + ImpactServer.LINGER_TICKS;
-                FADING.add(c);
-            }
-            List<LivingEntity> fighters = sides.get();
-            c = new Clash(level, tier(fighters), griefer(fighters), standoff);
-            c.fighters = fighters;
-            c.colors = colors != null ? colors.get() : auraColors(fighters);
-            ACTIVE.put(key, c);
-        }
+        Clash c = clashIn(key, level, sides, beamColors, now, standoff);
         c.point = point;
         c.age++;
         c.lastTick = now;
-        c.ground = ImpactWorld.groundAt(level, Mth.floor(point.x), Mth.floor(point.y), Mth.floor(point.z), GROUND_REACH);
-        float push = c.standoff ? StandoffMath.push(c.age) : Math.min(1f, c.age / 60f);
+        c.ground = ImpactWorld.groundAt(level, Mth.floor(point.x), Mth.floor(point.y), Mth.floor(point.z), MAX_CRACK_HEIGHT);
+        float push = c.standoff ? StandoffMath.push(c.age) : Math.min(1f, c.age / (float) CLASH_FULL_PUSH_AGE);
 
         if (c.ground != null && ZeroConfig.SERVER.cracks.get()) grow(c, now, push);
-        if (c.age % 4 == 0) {
-            if (c.standoff) {
-                int n = 1 + Math.round((2 + c.tier) * push);
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z, n, 0.25, 0.4, 0.25, 0.25);
-                level.sendParticles(ParticleTypes.FIREWORK, point.x, point.y, point.z, Math.max(1, n / 2), 0.15, 0.25, 0.15, 0.03);
-            } else {
-                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z, 4 + c.tier, 0.3, 0.3, 0.3, 0.4);
-            }
-            colorSparks(c, c.standoff ? 1 + Math.round((1 + c.tier) * push) : 3 + c.tier);
-            if (c.ground != null) {
-                double r = ImpactMath.clashRadius(c.tier, c.age) * 0.4;
-                int dust = c.standoff ? 1 + Math.round((2 + c.tier) * push) : 3 + c.tier;
-                level.sendParticles(MainParticles.DUST.get(), point.x, c.ground.getY() + 1.1, point.z, dust, r, 0.1, r, 0.08);
-            }
+        if (c.age % 4 == 0) sparksAndDust(c, level, point, push);
+        if (c.age % 10 == 0) shakeNearby(c, level, point, push);
+        reactWithTheWorld(c, level, point, push);
+    }
+
+    private static Clash clashIn(Object key, ServerLevel level, Supplier<List<LivingEntity>> sides, Supplier<int[]> beamColors, long now, boolean standoff) {
+        Clash c = ACTIVE.get(key);
+        if (c != null && c.level == level) return c;
+        if (c != null) fadeCracksOut(c, now);
+        List<LivingEntity> fighters = sides.get();
+        Clash started = new Clash(level, tier(fighters), firstBreaker(fighters), standoff);
+        started.fighters = fighters;
+        started.colors = beamColors != null ? beamColors.get() : auraColors(fighters);
+        ACTIVE.put(key, started);
+        return started;
+    }
+
+    private static void sparksAndDust(Clash c, ServerLevel level, Vec3 point, float push) {
+        if (c.standoff) {
+            int n = 1 + Math.round((2 + c.tier) * push);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z, n, 0.25, 0.4, 0.25, 0.25);
+            level.sendParticles(ParticleTypes.FIREWORK, point.x, point.y, point.z, Math.max(1, n / 2), 0.15, 0.25, 0.15, 0.03);
+        } else {
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z, 4 + c.tier, 0.3, 0.3, 0.3, 0.4);
         }
-        if (c.age % 10 == 0) {
-            if (c.standoff) {
-                ZeroNetwork.sendAround(level, point, STANDOFF_PULSE_RANGE, new ImpactPulseS2C(point.x, point.y, point.z,
-                        (0.15f + 0.08f * c.tier) * push, (float) STANDOFF_PULSE_RANGE, 0, 0f, 0f));
-            } else {
-                ZeroNetwork.sendAround(level, point, PULSE_RANGE, new ImpactPulseS2C(point.x, point.y, point.z,
-                        (0.3f + 0.15f * c.tier) * (0.5f + 0.5f * push), (float) PULSE_RANGE, 0, 0f, 0f));
-            }
+        colorSparks(c, c.standoff ? 1 + Math.round((1 + c.tier) * push) : 3 + c.tier);
+        if (c.ground != null) {
+            double r = ImpactMath.clashRadius(c.tier, c.age) * 0.4;
+            int dust = c.standoff ? 1 + Math.round((2 + c.tier) * push) : 3 + c.tier;
+            level.sendParticles(MainParticles.DUST.get(), point.x, c.ground.getY() + 1.1, point.z, dust, r, 0.1, r, 0.08);
         }
+    }
+
+    private static void shakeNearby(Clash c, ServerLevel level, Vec3 point, float push) {
+        if (c.standoff) {
+            ZeroNetwork.sendAround(level, point, STANDOFF_PULSE_RANGE, new ImpactPulseS2C(point.x, point.y, point.z,
+                    (0.15f + 0.08f * c.tier) * push, (float) STANDOFF_PULSE_RANGE, 0, 0f, 0f));
+        } else {
+            ZeroNetwork.sendAround(level, point, PULSE_RANGE, new ImpactPulseS2C(point.x, point.y, point.z,
+                    (0.3f + 0.15f * c.tier) * (0.5f + 0.5f * push), (float) PULSE_RANGE, 0, 0f, 0f));
+        }
+    }
+
+    private static void reactWithTheWorld(Clash c, ServerLevel level, Vec3 point, float push) {
         boolean breaks = !c.standoff || c.age >= STANDOFF_BREAK_AGE;
         if (breaks && c.griefer != null && c.age % 8 == 0 && ImpactWorld.destructionAllowed(c.griefer)) {
             ImpactWorld.scatter(level, c.griefer, point, ImpactMath.clashRadius(c.tier, c.age), 10 + 4 * c.tier, c.standoff ? 1 : 2);
@@ -168,57 +175,56 @@ public final class ClashImpacts {
         return standoffsEnded;
     }
 
-    // the standoff broke up: no blast, the cracks stay a while and fade
-    private static void settle(Clash c, long now) {
+    private static void endWithoutBlast(Clash c, long now) {
         standoffsEnded++;
         if (c.ground != null) {
             c.level.sendParticles(MainParticles.DUST.get(), c.point.x, c.ground.getY() + 1.1, c.point.z, 6 + 2 * c.tier, 0.8, 0.1, 0.8, 0.05);
         }
-        if (!c.cracks.isEmpty()) {
-            c.crackExpire = now + ImpactServer.LINGER_TICKS;
-            FADING.add(c);
-        }
+        fadeCracksOut(c, now);
     }
 
-    // decisive: someone won, otherwise the beams just fizzled out
-    public static void end(Object key, boolean decisive) {
+    private static void fadeCracksOut(Clash c, long now) {
+        if (c.cracks.isEmpty()) return;
+        c.crackExpire = now + ImpactServer.LINGER_TICKS;
+        FADING.add(c);
+    }
+
+    public static void end(Object key, boolean someoneWon) {
         Clash c = ACTIVE.get(key);
-        if (c != null) end(key, decisive, c.level.getServer().getTickCount());
+        if (c != null) end(key, someoneWon, c.level.getServer().getTickCount());
     }
 
-    public static void end(Object key, boolean decisive, long now) {
+    public static void end(Object key, boolean someoneWon, long now) {
         Clash c = ACTIVE.remove(key);
         if (c == null || c.point == null) return;
         if (c.standoff) {
-            settle(c, now);
+            endWithoutBlast(c, now);
             return;
         }
         ServerLevel level = c.level;
         Vec3 at = c.point;
-        int tier = decisive ? c.tier : Math.max(1, c.tier - 1);
+        int tier = someoneWon ? c.tier : Math.max(1, c.tier - 1);
         ended++;
         ImpactWorld.shockwave(level, c.ground != null ? Vec3.atCenterOf(c.ground).add(0, 0.65, 0) : at,
                 new ImpactProfile(tier, ImpactProfile.SHOCKWAVE));
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, decisive ? 1 : 0, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, someoneWon ? 1 : 0, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.FLASH, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-        colorBurst(c, 10 + 4 * tier);
-        ZeroNetwork.sendAround(level, at, PULSE_RANGE + 16, new ImpactPulseS2C(at.x, at.y, at.z,
-                1.0f + 0.4f * tier, (float) PULSE_RANGE + 16, 0xFFFFFF, decisive ? 0.35f : 0.15f, decisive ? 0.08f : 0f));
-        if (c.griefer != null && ImpactWorld.destructionAllowed(c.griefer)) {
-            ImpactWorld.shatterAll(level, c.griefer, at, ImpactMath.shockwaveRadius(tier), 32 + 12 * tier);
-            Ceilings.loosen(level, c.griefer, at, tier);
-            if (tier >= 3) {
-                for (ImpactServer.Crack crack : c.cracks) {
-                    if (level.random.nextFloat() < 0.5f) ImpactWorld.degrade(level, c.griefer, crack.pos);
-                }
-            }
-        }
+        bothColorsRise(c, 10 + 4 * tier);
+        ZeroNetwork.sendAround(level, at, PULSE_RANGE + END_PULSE_EXTRA_RANGE, new ImpactPulseS2C(at.x, at.y, at.z,
+                1.0f + 0.4f * tier, (float) PULSE_RANGE + (float) END_PULSE_EXTRA_RANGE, WHITE, someoneWon ? 0.35f : 0.15f, someoneWon ? 0.08f : 0f));
+        if (c.griefer != null && ImpactWorld.destructionAllowed(c.griefer)) blowUp(c, level, at, tier);
         if (ZeroConfig.SERVER.water.get()) ImpactWorld.splashRing(level, at, tier);
         if (ZeroConfig.SERVER.lava.get()) LavaReactions.erupt(level, at, tier);
-        for (ImpactServer.Crack crack : c.cracks) stage(level, crack, 9);
-        if (!c.cracks.isEmpty()) {
-            c.crackExpire = now + ImpactServer.LINGER_TICKS;
-            FADING.add(c);
+        for (ImpactServer.Crack crack : c.cracks) crack.setStage(level, ImpactMath.FULL_CRACK_STAGE);
+        fadeCracksOut(c, now);
+    }
+
+    private static void blowUp(Clash c, ServerLevel level, Vec3 at, int tier) {
+        ImpactWorld.shatterAll(level, c.griefer, at, ImpactMath.shockwaveRadius(tier), 32 + 12 * tier);
+        Ceilings.loosen(level, c.griefer, at, tier);
+        if (tier < 3) return;
+        for (ImpactServer.Crack crack : c.cracks) {
+            if (level.random.nextFloat() < 0.5f) ImpactWorld.degrade(level, c.griefer, crack.pos);
         }
     }
 
@@ -227,36 +233,26 @@ public final class ClashImpacts {
         int want = Math.min(max, Math.round(max * (0.2f + 0.8f * push)));
         if (c.cracks.size() < want && now % 3 == 0) {
             BlockPos pos = ImpactWorld.groundNear(c.level, Vec3.atCenterOf(c.ground).add(0, 0.5, 0), 0.0, ImpactMath.clashRadius(c.tier, c.age), 3);
-            boolean taken = pos == null;
-            for (ImpactServer.Crack existing : c.cracks) if (existing.pos.equals(pos)) taken = true;
-            if (!taken) {
-                ImpactServer.Crack crack = new ImpactServer.Crack(pos, c.cracks.size(), id(), now);
+            if (pos != null && !ImpactServer.Crack.anyAt(c.cracks, pos)) {
+                ImpactServer.Crack crack = new ImpactServer.Crack(pos, c.cracks.size(), nextBreakerId(), now);
                 c.cracks.add(crack);
-                c.level.destroyBlockProgress(crack.id, pos, 0);
+                crack.show(c.level);
             }
         }
         int cap = ImpactMath.crackStageCap(push);
-        for (ImpactServer.Crack crack : c.cracks) {
-            if (crack.stage < cap && (now - crack.born) % 4 == 0) stage(c.level, crack, crack.stage + 1);
-        }
+        for (ImpactServer.Crack crack : c.cracks) crack.growToward(c.level, cap, now);
     }
 
-    private static void stage(ServerLevel level, ImpactServer.Crack crack, int stage) {
-        crack.stage = Math.min(9, stage);
-        level.destroyBlockProgress(crack.id, crack.pos, crack.stage);
-    }
-
-    // breaker ids clear of the ones player cracks use
-    private static int id() {
-        nextId = (nextId + 1) % 200_000_000;
-        return -(1_930_000_000 + nextId);
+    private static int nextBreakerId() {
+        nextId = (nextId + 1) % CLASH_BREAKER_ID_SPAN;
+        return ImpactMath.fakeBreakerId(CLASH_BREAKER_ID_BASE + nextId);
     }
 
     static int tier(List<LivingEntity> fighters) {
         int[] tiers = new int[fighters.size()];
         for (int i = 0; i < fighters.size(); i++) {
             StatsData data = fighters.get(i) instanceof ServerPlayer p ? StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null) : null;
-            tiers[i] = data != null ? ImpactLookup.current(data).tier() : 3;
+            tiers[i] = data != null ? ImpactLookup.current(data).tier() : ImpactMath.NPC_CLASH_TIER;
         }
         return ImpactMath.clashTier(tiers);
     }
@@ -265,12 +261,11 @@ public final class ClashImpacts {
         int[] out = new int[fighters.size()];
         for (int i = 0; i < out.length; i++) {
             StatsData data = StatsProvider.get(StatsCapability.INSTANCE, fighters.get(i)).orElse(null);
-            out[i] = data == null ? 0xFFFFFF : StreamMath.hex(data.getCharacter().getActiveAuraColor(), 0xFFFFFF);
+            out[i] = data == null ? WHITE : StreamMath.hex(data.getCharacter().getActiveAuraColor(), WHITE);
         }
         return out;
     }
 
-    // each side's sparks on its own side of the clash point, both colors blending in the middle
     private static void colorSparks(Clash c, int perSide) {
         if (!ZeroConfig.SERVER.clashColors.get() || c.colors.length < 2 || c.fighters.size() < 2 || perSide <= 0) return;
         float size = ClashColors.dustSize(c.tier);
@@ -286,8 +281,7 @@ public final class ClashImpacts {
         colored++;
     }
 
-    // when it ends, both colors go up together
-    private static void colorBurst(Clash c, int perSide) {
+    private static void bothColorsRise(Clash c, int perSide) {
         if (!ZeroConfig.SERVER.clashColors.get() || c.colors.length < 2 || c.point == null) return;
         float size = ClashColors.dustSize(c.tier) + 0.5f;
         for (int i = 0; i < 2; i++) {
@@ -309,14 +303,12 @@ public final class ClashImpacts {
         return colored;
     }
 
-    /** The colors a clash going on shows, or null. */
     public static int[] colorsOf(Object key) {
         Clash c = ACTIVE.get(key);
         return c == null ? null : c.colors.clone();
     }
 
-    // the grief rules are checked for the first player in the clash who lets things break
-    static ServerPlayer griefer(List<LivingEntity> fighters) {
+    static ServerPlayer firstBreaker(List<LivingEntity> fighters) {
         for (LivingEntity e : fighters) {
             if (e instanceof ServerPlayer p && ImpactWorld.destructionAllowed(p)) return p;
         }
@@ -333,18 +325,24 @@ public final class ClashImpacts {
     private static void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         long now = event.getServer().getTickCount();
-        if (!ACTIVE.isEmpty()) {
-            List<Object> stale = new ArrayList<>();
-            for (Map.Entry<Object, Clash> e : ACTIVE.entrySet()) if (now - e.getValue().lastTick > STALE_TICKS) stale.add(e.getKey());
-            for (Object key : stale) end(key, false);
-        }
+        if (!ACTIVE.isEmpty()) endStaleClashes(now);
         Iterator<Clash> it = FADING.iterator();
         while (it.hasNext()) {
             Clash c = it.next();
             if (now < c.crackExpire) continue;
-            for (ImpactServer.Crack crack : c.cracks) c.level.destroyBlockProgress(crack.id, crack.pos, -1);
+            eraseCracks(c);
             it.remove();
         }
+    }
+
+    private static void endStaleClashes(long now) {
+        List<Object> stale = new ArrayList<>();
+        for (Map.Entry<Object, Clash> e : ACTIVE.entrySet()) if (now - e.getValue().lastTick > STALE_TICKS) stale.add(e.getKey());
+        for (Object key : stale) end(key, false);
+    }
+
+    private static void eraseCracks(Clash c) {
+        for (ImpactServer.Crack crack : c.cracks) crack.erase(c.level);
     }
 
     @SubscribeEvent
@@ -368,11 +366,8 @@ public final class ClashImpacts {
         return n;
     }
 
-    // the self-test cleans up after its pretend clash
     public static void clearFading() {
-        for (Clash c : FADING) {
-            for (ImpactServer.Crack crack : c.cracks) c.level.destroyBlockProgress(crack.id, crack.pos, -1);
-        }
+        for (Clash c : FADING) eraseCracks(c);
         FADING.clear();
     }
 }

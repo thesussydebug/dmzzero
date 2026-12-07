@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// overhaul replaces dmz's zenkai with its own stacks; its only caller of this is the award itself
 @Pseudo
 @Mixin(targets = "com.dmzrevamp.racial.impl.SaiyanRpgZenkaiEvents", remap = false)
 public abstract class OverhaulZenkaiMixin {

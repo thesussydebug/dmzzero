@@ -40,11 +40,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
-// carry an animal or a villager over your head: crouch-click it with an empty hand, crouch on the ground to set it down
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Carries {
     private static final int COST = TickCost.id("travel.lifts", () -> Carries.CARRIED.size());
-    // carrier -> what they carry
     private static final Map<UUID, UUID> CARRIED = new HashMap<>();
     private static final Map<UUID, Integer> CROUCHING = new HashMap<>();
     private static int setDown;
@@ -80,7 +78,6 @@ public final class Carries {
     public static CarryMath.Kind kindOf(Entity e) {
         if (e instanceof Player || !(e instanceof LivingEntity) || e instanceof Enemy) return CarryMath.Kind.NONE;
         if (e instanceof AbstractVillager) return CarryMath.Kind.VILLAGER;
-        // horses, donkeys, llamas and camels open their inventory on a crouch-click, so they stay vanilla's
         if (e instanceof Animal && !(e instanceof AbstractHorse)) return CarryMath.Kind.ANIMAL;
         return CarryMath.Kind.NONE;
     }
@@ -91,7 +88,6 @@ public final class Carries {
         return owner != null && !owner.equals(carrier.getUUID());
     }
 
-    /** The crouch-click: "ok" once it's on your head, or why not. */
     public static String pickUp(ServerPlayer carrier, Entity target) {
         if (!target.isAlive()) return "kind";
         String why = CarryMath.reason(new CarryMath.Ask(ZeroConfig.SERVER.carryAnimals.get(), ZeroConfig.SERVER.carryVillagers.get(),
@@ -109,7 +105,6 @@ public final class Carries {
         return why;
     }
 
-    /** Where a carried animal or villager sits on a player, or null to leave vanilla's spot. */
     public static Double overhead(Entity vehicle) {
         if (!(vehicle instanceof Player p)) return null;
         Entity first = p.getFirstPassenger();
@@ -126,7 +121,6 @@ public final class Carries {
         TickCost.add(COST, start);
     }
 
-    /** One tick: a carrier crouching on the ground for a moment sets it down; one knocked down or asleep drops it. */
     public static void step(Function<UUID, ServerPlayer> lookup) {
         Iterator<Map.Entry<UUID, UUID>> it = CARRIED.entrySet().iterator();
         while (it.hasNext()) {
@@ -161,7 +155,6 @@ public final class Carries {
         CarrierView.tell(carrier);
     }
 
-    // vanilla leaves it on top of the carrier's head; it goes in front of them, at their feet, where there's room
     private static void setDown(ServerPlayer carrier, Entity carried) {
         double[] d = CarryMath.inFront(carrier.getYRot(), carrier.getBbWidth(), carried.getBbWidth());
         Vec3 spot = new Vec3(carrier.getX() + d[0], carrier.getY(), carrier.getZ() + d[1]);
@@ -170,12 +163,10 @@ public final class Carries {
         carried.teleportTo(spot.x, spot.y, spot.z);
     }
 
-    /** Puts down whatever the player carries, wherever they are. */
     public static void release(ServerPlayer carrier) {
         if (CARRIED.remove(carrier.getUUID()) != null) drop(carrier);
     }
 
-    // dropped in the air, it floats down instead of falling
     @SubscribeEvent
     public static void onDismount(EntityMountEvent event) {
         if (!event.isDismounting() || event.getLevel().isClientSide()) return;
@@ -188,7 +179,6 @@ public final class Carries {
         }
     }
 
-    // held over a head, a villager's eyes are often inside the block above a doorway
     @SubscribeEvent
     public static void onAttack(LivingAttackEvent event) {
         if (!event.getSource().is(DamageTypes.IN_WALL)) return;
@@ -227,10 +217,6 @@ public final class Carries {
         return CARRIED.containsKey(carrier.getUUID());
     }
 
-    /**
-     * Whether a player is carrying this mob right now. Vanilla saves no entity that rides another, and a player's save
-     * keeps no passengers, so EntityCarriedSaveMixin saves it with the world like any mob: a crash can't lose it.
-     */
     public static boolean heldByPlayer(Entity e) {
         return !CARRIED.isEmpty() && e.getVehicle() instanceof ServerPlayer carrier && e.getUUID().equals(CARRIED.get(carrier.getUUID()));
     }

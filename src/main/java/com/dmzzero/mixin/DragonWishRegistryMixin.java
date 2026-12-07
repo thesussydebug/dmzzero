@@ -11,8 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
 
-// once dmz has loaded its packs' wishes (server start, /reload), dmz zero's join Shenron's and Porunga's lists. the world's
-// own wish files are WishManagerMixin's
 @Mixin(value = DragonWishRegistry.class, remap = false)
 public abstract class DragonWishRegistryMixin {
     @Inject(method = "apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V",

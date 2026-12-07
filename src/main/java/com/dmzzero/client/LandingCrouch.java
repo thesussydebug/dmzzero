@@ -16,8 +16,6 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// a hard landing drops you into a crouch for a moment. holding sneak sends it to the server, so everyone sees it.
-// worked out on your own client, which knows exactly when your feet hit the ground
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class LandingCrouch {
     private static TouchdownMath.Feet feet = new TouchdownMath.Feet();
@@ -60,7 +58,6 @@ public final class LandingCrouch {
         }
     }
 
-    // before dmz's own handler, which clears the input while charging or posing and should win then
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInput(MovementInputUpdateEvent event) {
         if (crouch > 0 && event.getEntity() == Minecraft.getInstance().player) event.getInput().shiftKeyDown = true;

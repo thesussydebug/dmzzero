@@ -17,10 +17,8 @@ import net.minecraft.sounds.SoundSource;
 
 import java.util.Locale;
 
-// the first time a character reaches a form: its name on screen, a bigger jolt, and word to everyone nearby
 public final class FirstMoment {
-    // the burst's visual reach; the chat line uses [server.messages] newsRange
-    static final double PULSE_RANGE = 64;
+    static final double BURST_VISUAL_RANGE = 64;
 
     private FirstMoment() {
     }
@@ -41,8 +39,8 @@ public final class FirstMoment {
         for (ServerPlayer other : level.players()) {
             if (other != player && other.distanceTo(player) <= newsRange) other.displayClientMessage(news, true);
         }
-        ZeroNetwork.sendAround(level, player.position(), PULSE_RANGE, new ImpactPulseS2C(player.getX(), player.getY() + 1, player.getZ(),
-                1.2f + 0.4f * p.tier(), 48f, washed(color), 0.45f, 0.12f));
+        ZeroNetwork.sendAround(level, player.position(), BURST_VISUAL_RANGE, new ImpactPulseS2C(player.getX(), player.getY() + 1, player.getZ(),
+                1.2f + 0.4f * p.tier(), 48f, washedTowardWhite(color), 0.45f, 0.12f));
     }
 
     public static MutableComponent formName(String race, String group, String form, boolean stack) {
@@ -61,8 +59,7 @@ public final class FirstMoment {
         }
     }
 
-    // the aura color washed toward white, for flashes
-    static int washed(int color) {
+    static int washedTowardWhite(int color) {
         int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
         r = (int) (0.4 * r + 0.6 * 255);
         g = (int) (0.4 * g + 0.6 * 255);

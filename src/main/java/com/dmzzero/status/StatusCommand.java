@@ -1,5 +1,6 @@
 package com.dmzzero.status;
 
+import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.network.ZeroNetwork;
@@ -9,9 +10,7 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,8 +27,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-// /dmzzero status, for server owners: a six-line summary, then players, settings and ticks list everything in full.
-// who may run any of them is [server.status] permission in server.toml
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class StatusCommand {
     private static volatile Integer testPermission;
@@ -48,13 +45,11 @@ public final class StatusCommand {
                         .then(Commands.literal("ticks").executes(ctx -> send(ctx, src -> ticks(src.getServer()))))));
     }
 
-    /** [server.status] permission, unless the self-test has set it in memory. */
     public static int permission() {
         Integer test = testPermission;
         return test != null ? test : ZeroConfig.SERVER.statusPermission.get();
     }
 
-    /** Self-test only: a permission level without writing server.toml. Null clears it. */
     public static void setTestPermission(Integer level) {
         testPermission = level;
     }
@@ -70,7 +65,6 @@ public final class StatusCommand {
         return 1;
     }
 
-    /** The summary. In chat each line ends in a link to its full page; in the console, in the command to type. */
     public static List<Component> summary(MinecraftServer server, boolean chat) {
         List<Component> out = new ArrayList<>();
         out.add(t("title", "DMZ Zero %s, network protocol %s", version(DMZZero.MOD_ID), ZeroNetwork.protocol()).withStyle(ChatFormatting.GOLD));
@@ -86,7 +80,6 @@ public final class StatusCommand {
         return out;
     }
 
-    /** Who is online, split by whether they have DMZ Zero installed. */
     public static List<Component> players(MinecraftServer server) {
         List<ServerPlayer> all = server.getPlayerList().getPlayers();
         if (all.isEmpty()) return List.of(t("noPlayers", "No players online"));
@@ -96,7 +89,6 @@ public final class StatusCommand {
                 t("without", "Without DMZ Zero (%s): %s", without.size(), names(without)));
     }
 
-    /** Every switch that is off, then every setting that differs from its default, by its path in server.toml. */
     public static List<Component> settings() {
         SettingsSummary s = settingsSummary();
         List<Component> out = new ArrayList<>();
@@ -112,10 +104,6 @@ public final class StatusCommand {
         return out;
     }
 
-    /**
-     * The tick time, then every feature that took any, slowest first, with what it keeps in memory. Features that
-     * keep something in memory but took no time in this window come last.
-     */
     public static List<Component> ticks(MinecraftServer server) {
         List<Component> out = new ArrayList<>();
         out.add(tickTime(server));
@@ -154,9 +142,7 @@ public final class StatusCommand {
     private static Component page(String name, boolean chat) {
         String command = "/dmzzero status " + name;
         if (!chat) return Component.literal(" (" + command + ")");
-        return Component.literal(" [" + name + "]").withStyle(style -> style.withColor(ChatFormatting.AQUA)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command))));
+        return ChatButtons.plain(" [" + name + "]", ChatFormatting.AQUA, command, Component.literal(command));
     }
 
     private static SettingsSummary settingsSummary() {

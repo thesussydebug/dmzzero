@@ -6,8 +6,6 @@ import net.minecraftforge.fml.ModList;
 
 import java.lang.reflect.Method;
 
-// overhaul caps how many advanced and ultimate ki attacks can be equipped, in a mixin on dmz's equip packet. a saved set
-// goes into the slots without that packet, so it asks overhaul's rule itself
 final class OverhaulEquipRules {
     private static Method rule;
     private static boolean looked;
@@ -15,7 +13,6 @@ final class OverhaulEquipRules {
     private OverhaulEquipRules() {
     }
 
-    /** True when Overhaul wouldn't let this technique into this slot, next to what's equipped now. */
     static boolean blocks(Techniques techniques, int slot, String id) {
         Method m = rule();
         if (m == null) return false;

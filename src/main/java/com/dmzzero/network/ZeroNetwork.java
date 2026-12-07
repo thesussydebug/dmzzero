@@ -12,12 +12,8 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ZeroNetwork {
-    // 13: fight music (FightMusicS2C), battle cries (BattleCryC2S, BattleCriesS2C), the time chamber clock (ChamberClockS2C) and
-    // jade's senzu bush readout (SenzuBushInfoC2S, SenzuBushInfoS2C), and the clothing pattern menu (PatternMenuS2C, PatternPickC2S)
-    private static final String PROTOCOL = "14";
+    private static final String PROTOCOL = "15";
 
-    // either side may lack the channel, so a client with dmz zero can join a server without it. the other way round, forge's
-    // registry check turns away a client without dmz zero (ZeroRegistry)
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(DMZZero.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -178,9 +174,18 @@ public final class ZeroNetwork {
                 .decoder(PartyPotentialS2C::decode)
                 .consumerMainThread(PartyPotentialS2C::handle)
                 .add();
+        CHANNEL.messageBuilder(BallReadingS2C.class, 30, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(BallReadingS2C::encode)
+                .decoder(BallReadingS2C::decode)
+                .consumerMainThread(BallReadingS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(ClashReadingS2C.class, 31, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ClashReadingS2C::encode)
+                .decoder(ClashReadingS2C::decode)
+                .consumerMainThread(ClashReadingS2C::handle)
+                .add();
     }
 
-    /** The channel version: a client and server connect only when theirs match, or one of them has no DMZ Zero. */
     public static String protocol() {
         return PROTOCOL;
     }

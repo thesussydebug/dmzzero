@@ -11,8 +11,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 
-// dmz's gravity device burns star energy for as long as it's on, in an empty room too, so it's switched off once no
-// player has been in its room for a while, and the players in it are warned before the energy runs out (mixin/GravityDeviceMixin)
 public final class GravityRooms {
     private static final int COST = TickCost.id("world.gravityRoom");
     private static int warnings;
@@ -20,7 +18,6 @@ public final class GravityRooms {
     private GravityRooms() {
     }
 
-    /** Called once a second for a switched-on device. Returns the seconds its room has now been empty. */
     public static int check(GravityDeviceBlockEntity device, ServerLevel level, AABB room, int emptyBefore) {
         if (!ZeroConfig.SERVER.gravityRoomOff.get()) return 0;
         long start = TickCost.start();
@@ -33,11 +30,6 @@ public final class GravityRooms {
         return empty;
     }
 
-    /**
-     * Called once a second for a switched-on device with the energy it had a second ago, the energy it has now and what it
-     * burns a second. Returns whether anyone has been warned that it's nearly out: in an empty room nobody has, so whoever
-     * walks in hears it.
-     */
     public static boolean fuel(ServerLevel level, AABB room, int before, int now, double burns, boolean warned) {
         if (!ZeroConfig.SERVER.gravityFuelWarning.get()) return false;
         long start = TickCost.start();
@@ -66,12 +58,10 @@ public final class GravityRooms {
         return false;
     }
 
-    // by position, the same way dmz decides who feels the room's gravity
     private static boolean inside(ServerPlayer player, AABB room) {
         return player.isAlive() && !player.isSpectator() && room.contains(player.position());
     }
 
-    /** How many times a room with someone in it was warned, for the tests. */
     public static int warnings() {
         return warnings;
     }

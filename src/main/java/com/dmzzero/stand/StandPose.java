@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** The poses a crouch-click puts an armor stand through, in order. In degrees: head, body, left arm, right arm, left leg, right leg. */
 public enum StandPose {
     FIGHTING_STANCE("Fighting stance", Group.FIGHTER, r(0, 0, 0), r(0, 0, 0),
             r(-85, 15, 0), r(-45, -25, 0), r(-25, 0, -4), r(22, 0, 8)),
@@ -68,20 +67,17 @@ public enum StandPose {
         return Component.translatableWithFallback(key(), english);
     }
 
-    /** The pose a stand at these angles is in, or null when it's none of these. */
     public static StandPose matching(StandAngles angles) {
         for (StandPose pose : values()) if (pose.angles.equals(angles)) return pose;
         return null;
     }
 
-    /** The poses a server has turned on, in the order clicking goes through them. */
     public static List<StandPose> cycle(boolean fusion, boolean ginyuForce) {
         return Arrays.stream(values())
                 .filter(p -> p.group == Group.FIGHTER || (p.group == Group.FUSION ? fusion : ginyuForce))
                 .toList();
     }
 
-    /** The place after {@code at}, or with {@code back} the one before, of {@code count}. -1, between last and first, is how the stand stood before. */
     public static int step(int at, int count, boolean back) {
         if (back) return at < 0 ? count - 1 : at - 1;
         return at + 1 < count ? at + 1 : -1;

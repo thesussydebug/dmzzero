@@ -14,7 +14,6 @@ public final class ClientEvents {
     private ClientEvents() {
     }
 
-    // a server in another process sends its own settings; one without dmz zero leaves every fallback in place
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
         if (!event.getConnection().isMemoryConnection()) ZeroConfig.awaitServerValues();

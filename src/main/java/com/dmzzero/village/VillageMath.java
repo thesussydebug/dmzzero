@@ -1,6 +1,5 @@
 package com.dmzzero.village;
 
-// villagers know who the heroes and villains are, from DragonMineZ's alignment
 public final class VillageMath {
     public enum Standing { HERO, VILLAIN, NEITHER }
 
@@ -13,7 +12,6 @@ public final class VillageMath {
         return Standing.NEITHER;
     }
 
-    /** How much a price of baseCount changes, in items: heroes get discountPct off, villains pay markupPct more, at least one either way. */
     public static int priceChange(int baseCount, double discountPct, Standing standing, double markupPct) {
         if (baseCount <= 0) return 0;
         return switch (standing) {

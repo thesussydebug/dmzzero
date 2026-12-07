@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.UUID;
 
-// the charge pose watch notes dmz's last play or stop animation packet about the local player
 @Mixin(value = ClientPacketHandler.class, remap = false)
 public abstract class ClientPacketHandlerAnimationMixin {
 

@@ -1,22 +1,23 @@
 package com.dmzzero.kishare;
 
-// arcs of light between two points, aura colors, and how a crowd of donors shakes the ground
 public final class StreamMath {
     private static final double MAX_ARC = 3.0;
+    private static final double ARC_PER_BLOCK = 0.12;
     private static final float MAX_TINT = 0.6f;
     private static final int GROUP_RAMP = 100;
+    private static final int SMALLEST_CROWD = 3;
+    private static final int STRONGEST_TIER = 4;
 
     private StreamMath() {
     }
 
-    // straight from a to b with a parabola on top, arc blocks high in the middle
     public static double[] point(double ax, double ay, double az, double bx, double by, double bz, double t, double arc) {
         double lift = 4.0 * arc * t * (1.0 - t);
         return new double[]{ax + (bx - ax) * t, ay + (by - ay) * t + lift, az + (bz - az) * t};
     }
 
     public static double arc(double length) {
-        return Math.min(MAX_ARC, Math.max(0.0, length) * 0.12);
+        return Math.min(MAX_ARC, Math.max(0.0, length) * ARC_PER_BLOCK);
     }
 
     public static float[] rgb(int color) {
@@ -42,7 +43,6 @@ public final class StreamMath {
         return Math.max(0, Math.min(255, Math.round(v * 255f)));
     }
 
-    // the receiver keeps their own aura, more donors pull it further toward theirs
     public static float[] tint(float[] base, float[][] donors) {
         if (donors.length == 0) return base.clone();
         float[] avg = new float[3];
@@ -55,13 +55,16 @@ public final class StreamMath {
         return out;
     }
 
-    // how hard the ground reacts to a crowd giving one player ki
     public static int groupTier(int donors) {
-        if (donors < 3) return 0;
-        return Math.min(4, donors - 1);
+        if (donors < SMALLEST_CROWD) return 0;
+        return Math.min(STRONGEST_TIER, donors - 1);
     }
 
     public static float groupProgress(int ticks) {
         return Math.max(0f, Math.min(1f, ticks / (float) GROUP_RAMP));
+    }
+
+    public static float humPulse(int tier, float progress) {
+        return (0.12f + 0.06f * tier) * (0.4f + 0.6f * progress);
     }
 }

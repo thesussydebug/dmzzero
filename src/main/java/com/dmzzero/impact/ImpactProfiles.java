@@ -9,14 +9,21 @@ import static com.dmzzero.impact.ImpactProfile.*;
 
 public final class ImpactProfiles {
     public static final ImpactProfile BASE = new ImpactProfile(1, CRACKS);
+    private static final int MASTERED_LOOK = LIGHT | SHOCKWAVE | LIGHTNING | DARK;
 
     private static final Map<String, ImpactProfile> FORMS = new HashMap<>();
     private static final Map<String, ImpactProfile> STACKS = new HashMap<>();
-    // dmz sparking 1.5.1 turns dmz's majin line around (evil, super, ultra, kid): each place keeps dmz's numbers and
-    // takes the next form's name and look, so these four hit by their place in the line, not by their name
     private static final List<String> MAJIN_LINE = List.of("kid", "evil", "super", "ultra");
 
     static {
+        dmzAndOverhaulForms();
+        sparkingConfigForms();
+        sparking151Forms();
+        dmzStacks();
+        dmzSparkingStacks();
+    }
+
+    private static void dmzAndOverhaulForms() {
         form("saiyan", "supersaiyan", 2, FLICKER | LIGHTNING | SHOCKWAVE);
         form("saiyan", "falsesupersaiyan", 2, FLICKER | LIGHTNING | CRACKS | SHOCKWAVE);
         form("saiyan", "supersaiyanmastered", 2, FLICKER | SHOCKWAVE | CALM);
@@ -87,8 +94,9 @@ public final class ImpactProfiles {
         form("glind", "darkking", 4, DARK | LIGHTNING | CRACKS | QUAKE | SHOCKWAVE);
         form("glind", "timepower_darkking", 5, DARK | LIGHTNING | CRACKS | QUAKE | SHOCKWAVE);
         form("glind", "timepower_realmoflight", 5, FLICKER | LIGHTNING | CRACKS | QUAKE | LIGHT | SHOCKWAVE);
+    }
 
-        // forms dmz sparking writes into dmz's config
+    private static void sparkingConfigForms() {
         form("saiyan", "supersaiyangod", 4, FLICKER | LIGHT | SHOCKWAVE | CALM);
         form("saiyan", "supersaiyanblue", 4, FLICKER | CRACKS | LIGHT | SHOCKWAVE);
         form("saiyan", "supersaiyanblueevolved", 5, FLICKER | LIGHTNING | CRACKS | QUAKE | LIGHT | SHOCKWAVE);
@@ -111,7 +119,9 @@ public final class ImpactProfiles {
         form("bioandroid", "perfectgod", 4, FLICKER | LIGHT | SHOCKWAVE | CALM);
         form("bioandroid", "perfectblue", 5, FLICKER | LIGHTNING | CRACKS | LIGHT | SHOCKWAVE);
         form("bioandroid", "corruptedgiant", 5, DARK | LIGHTNING | CRACKS | QUAKE | SHOCKWAVE);
-        // new in dmz sparking 1.5.1: the divine lines stay calm, the android lines tear things up
+    }
+
+    private static void sparking151Forms() {
         form("glind", "consecrated", 4, LIGHT | SHOCKWAVE | CALM);
         form("glind", "kibitokai", 5, LIGHT | SHOCKWAVE | CALM);
         form("glind", "halo", 5, FLICKER | LIGHTNING | LIGHT | SHOCKWAVE | CALM);
@@ -128,7 +138,9 @@ public final class ImpactProfiles {
         form("majin", "shapeup", 2, CRACKS | SHOCKWAVE);
         form("majin", "kaiawakening", 4, LIGHT | SHOCKWAVE | CALM);
         form("majin", "grandsupremekai", 5, FLICKER | LIGHT | SHOCKWAVE | CALM);
+    }
 
+    private static void dmzStacks() {
         stack("kaioken", "x2", 1, CRACKS | SHOCKWAVE);
         stack("kaioken", "x3", 2, CRACKS | SHOCKWAVE);
         stack("kaioken", "x4", 2, CRACKS | QUAKE | SHOCKWAVE);
@@ -140,7 +152,9 @@ public final class ImpactProfiles {
         stack("ultraego", "sign", 3, DARK | CRACKS | QUAKE | SHOCKWAVE);
         stack("ultraego", "mastered", 4, FLICKER | DARK | LIGHTNING | CRACKS | QUAKE | SHOCKWAVE);
         stack("ultimate", "ultimate", 3, LIGHT | SHOCKWAVE | CALM);
-        // dmz sparking's stacks: the god ki combinations add little power, the giant namekian is a giant
+    }
+
+    private static void dmzSparkingStacks() {
         stack("godkienhancement", "controlled", 1, LIGHT | SHOCKWAVE | CALM);
         stack("godkienhancement", "rage", 2, LIGHTNING | SHOCKWAVE);
         stack("godkienhancement", "primalgod", 2, LIGHTNING | SHOCKWAVE);
@@ -174,10 +188,9 @@ public final class ImpactProfiles {
         return STACKS.containsKey(key(group, form));
     }
 
-    // index is the form's place in its group, used for forms added by configs or other mods
-    public static ImpactProfile lookup(String race, String group, String form, boolean stack, int index, boolean hasLightnings) {
-        ImpactProfile found = stack ? STACKS.get(key(group, form)) : FORMS.get(key(race, majinPlace(race, group, form, index)));
-        return found != null ? found : fallback(index, hasLightnings);
+    public static ImpactProfile lookup(String race, String group, String form, boolean stack, int placeInGroup, boolean hasLightnings) {
+        ImpactProfile found = stack ? STACKS.get(key(group, form)) : FORMS.get(key(race, majinPlace(race, group, form, placeInGroup)));
+        return found != null ? found : fallback(placeInGroup, hasLightnings);
     }
 
     static String majinPlace(String race, String group, String form, int index) {
@@ -186,11 +199,9 @@ public final class ImpactProfiles {
         return inLine && index >= 0 && index < MAJIN_LINE.size() ? MAJIN_LINE.get(index) : form;
     }
 
-    // mastering a form tames it: first it stops flickering, then it stops breaking things.
-    // lightning and darkness are part of the form's look, so a mastered form keeps them
     public static ImpactProfile calm(ImpactProfile p, double mastery, double flickerAt, double calmAt) {
         if (p == null) return null;
-        if (mastery >= calmAt) return new ImpactProfile(p.tier(), (p.flags() & (LIGHT | SHOCKWAVE | LIGHTNING | DARK)) | CALM);
+        if (mastery >= calmAt) return new ImpactProfile(p.tier(), (p.flags() & MASTERED_LOOK) | CALM);
         if (mastery >= flickerAt && p.has(FLICKER)) return new ImpactProfile(p.tier(), p.flags() & ~FLICKER);
         return p;
     }

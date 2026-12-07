@@ -3,6 +3,8 @@ package com.dmzzero.blast;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.CombinedBeams;
+import com.dmzzero.charge.OverchargeSpend;
+import com.dmzzero.scouter.ScouterReadings;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.common.init.MainEffects;
 import com.dragonminez.common.init.MainSounds;
@@ -12,6 +14,7 @@ import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -109,7 +112,7 @@ public final class KiBlastCharge {
     }
 
     private static int maxTicks() {
-        return ZeroConfig.SERVER.kiBlastChargeSeconds.get() * ChargeMath.TICKS_PER_SECOND;
+        return ZeroConfig.SERVER.kiBlastChargeSeconds.get() * SharedConstants.TICKS_PER_SECOND;
     }
 
     @SubscribeEvent
@@ -123,6 +126,7 @@ public final class KiBlastCharge {
         for (Charge c : held) if (present(c) && !c.done) grow(c, now);
         if (ZeroConfig.SERVER.kiBlastChargeJoin.get()) joinTouching(held);
         for (Charge c : held) if (present(c) && c.leads()) keepUp(c);
+        for (Charge c : held) if (present(c) && !c.done) ScouterReadings.ball(c.player, c.share);
     }
 
     private static boolean present(Charge c) {
@@ -240,11 +244,11 @@ public final class KiBlastCharge {
     private static void launch(Charge lead, Charge partner) {
         CHARGES.remove(lead.player.getUUID());
         double damageAtFull = ZeroConfig.SERVER.kiBlastChargeDamage.get();
-        float damage = ChargeMath.grown(lead.damage, lead.share, damageAtFull);
+        float damage = part(lead, damageAtFull);
         Charge thrower = lead;
         if (partner != null) {
             CHARGES.remove(partner.player.getUUID());
-            damage += ChargeMath.grown(partner.damage, partner.share, damageAtFull);
+            damage += part(partner, damageAtFull);
             if (partner.doneAt > lead.doneAt) thrower = partner;
         }
         KiBlastEntity ball = lead.ball;
@@ -261,6 +265,10 @@ public final class KiBlastCharge {
         lastDamage = damage;
         lastKiTaken = lead.kiTaken;
         launched++;
+    }
+
+    private static float part(Charge c, double damageAtFull) {
+        return ChargeMath.grown(c.damage, c.share, damageAtFull) * (1f + OverchargeSpend.spendCharged(c.player));
     }
 
     public static int launched() {

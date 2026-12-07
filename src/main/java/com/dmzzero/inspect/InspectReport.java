@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-// what /dmzzero inspect says about a player, from plain facts; no minecraft state, so it can be unit tested
 public final class InspectReport {
     private static final String K = "command.dmzzero.inspect.";
     static final int MAX_NAMES = 8;
@@ -17,7 +16,6 @@ public final class InspectReport {
     private InspectReport() {
     }
 
-    /** One chat line: a lang key, its English text and the values for its %s slots. */
     public record Line(String key, String fallback, List<Object> args) {
         public Line {
             args = List.copyOf(args);
@@ -141,7 +139,6 @@ public final class InspectReport {
                 return this;
             }
 
-            /** Each as the technique's id and the cry. */
             public Builder battleCries(List<String> cries) {
                 this.battleCries = List.copyOf(cries);
                 return this;
@@ -209,8 +206,6 @@ public final class InspectReport {
         return out;
     }
 
-    // ---- what an online player is in the middle of, and the command's own replies
-
     public static Line nowDuel(String opponent) {
         return line("now_duel", "Right now: in a duel with %s.", opponent);
     }
@@ -243,13 +238,11 @@ public final class InspectReport {
         return line("no_data", "%s has no saved data on this server.", name);
     }
 
-    /** "x1.5", "x2": two decimals at most, trailing zeros dropped. */
     public static String times(double multiplier) {
         BigDecimal d = BigDecimal.valueOf(multiplier).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
         return "x" + d.toPlainString();
     }
 
-    /** "A, B and C", cut to the first {@code max} names with "and N more". */
     static String names(List<String> names, int max) {
         if (names.size() <= max) {
             if (names.size() == 1) return names.get(0);

@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-// the stats dmz builds here are thrown away: see OwnStats
 @Mixin(value = DMZPlayerRenderer.class, remap = false)
 public abstract class ThrowawayStatsPlayerMixin {
     @Redirect(require = 0, at = @At(value = "NEW", target = "Lcom/dragonminez/common/stats/StatsData;"),

@@ -13,7 +13,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
-// the cancel-beam key: asks the server to end your own ki wave. it's registered in ZeroKeys
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class BeamCancelKey {
     public static final KeyMapping CANCEL = new KeyMapping("key.dmzzero.cancel_beam", KeyConflictContext.IN_GAME,
@@ -37,7 +36,6 @@ public final class BeamCancelKey {
         return true;
     }
 
-    // for the dev autotest
     public static int sent() {
         return sent;
     }

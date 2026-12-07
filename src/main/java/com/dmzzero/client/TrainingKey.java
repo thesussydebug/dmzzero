@@ -13,7 +13,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
-// K asks the server for the time chamber training menu; the server decides whether you may train
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class TrainingKey {
     private static final List<KeyMapping> KEYS = DmzUltra.hasChamberTraining() ? List.of()

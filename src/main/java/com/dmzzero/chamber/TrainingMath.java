@@ -3,6 +3,7 @@ package com.dmzzero.chamber;
 import com.dmzzero.WordSearch;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,47 +13,51 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-// the rules of Time Chamber training with no minecraft state: opponent ids, the kill log, where copies stand,
-// what training pays, the story order of DMZ's sagas and the menu's search
 public final class TrainingMath {
     public static final int KEEP = 48;
     public static final String QUEST = "quest";
     public static final String KILL = "kill";
+    private static final String KILL_PREFIX = KILL + "/";
+    private static final String QUEST_PREFIX = QUEST + "/";
+    private static final double SIDE_STEP = 3.0;
+    private static final double SMALLEST_CUT = 1e-12;
+    private static final long AFTER_EVERY_SAGA = Long.MAX_VALUE / 4;
 
     private TrainingMath() {
     }
 
-    /** One kind of mob a player beat: the strongest one seen, and how often. */
     public record Beaten(String id, double health, double melee, double ki, int times) {
     }
 
-    /** "quest/&lt;quest&gt;/&lt;objective&gt;" for a saga boss, "kill/&lt;entity type&gt;" for a beaten mob. */
     public record Id(String kind, String what, int index) {
         public static Id parse(String text) {
             if (text == null) return null;
             String t = text.trim();
-            if (t.startsWith(KILL + "/") && t.length() > 5) return new Id(KILL, t.substring(5), 0);
-            if (!t.startsWith(QUEST + "/")) return null;
+            if (t.startsWith(KILL_PREFIX) && t.length() > KILL_PREFIX.length()) return new Id(KILL, t.substring(KILL_PREFIX.length()), 0);
+            if (!t.startsWith(QUEST_PREFIX)) return null;
             int slash = t.lastIndexOf('/');
-            if (slash <= 6) return null;
+            boolean noQuestName = slash <= QUEST_PREFIX.length();
+            if (noQuestName) return null;
             try {
                 int index = Integer.parseInt(t.substring(slash + 1));
-                return index < 0 ? null : new Id(QUEST, t.substring(6, slash), index);
+                return index < 0 ? null : new Id(QUEST, t.substring(QUEST_PREFIX.length(), slash), index);
             } catch (NumberFormatException e) {
                 return null;
             }
         }
 
         public String text() {
-            return KILL.equals(kind) ? KILL + "/" + what : QUEST + "/" + what + "/" + index;
+            return KILL.equals(kind) ? KILL_PREFIX + what : QUEST_PREFIX + what + "/" + index;
         }
+    }
+
+    public record QuestPlace(int saga, int quest) {
     }
 
     public static List<Beaten> add(List<Beaten> log, Beaten beaten) {
         return add(log, beaten, KEEP);
     }
 
-    /** The log with {@code beaten} first: counted again and kept at its strongest if it was there, at most {@code keep} kinds. */
     public static List<Beaten> add(List<Beaten> log, Beaten beaten, int keep) {
         Beaten merged = beaten;
         for (Beaten e : log) {
@@ -70,13 +75,9 @@ public final class TrainingMath {
         return out;
     }
 
-    /**
-     * Where the {@code index}-th of {@code count} copies stands: {@code distance} blocks in front of a player at x/z facing
-     * {@code yaw}, the others 3 blocks to either side in turn. Returns {x, z}.
-     */
     public static double[] inFront(double x, double z, float yaw, double distance, int index) {
         double rad = Math.toRadians(yaw);
-        double side = index == 0 ? 0.0 : ((index + 1) / 2) * (index % 2 == 1 ? -3.0 : 3.0);
+        double side = index == 0 ? 0.0 : ((index + 1) / 2) * (index % 2 == 1 ? -SIDE_STEP : SIDE_STEP);
         return new double[]{x - Math.sin(rad) * distance + Math.cos(rad) * side, z + Math.cos(rad) * distance + Math.sin(rad) * side};
     }
 
@@ -84,36 +85,33 @@ public final class TrainingMath {
         return Math.max(0, Math.min(100, percent));
     }
 
-    /** {@code gain} cut to {@code percent} of itself, rounded to the nearest. A gain of 0 or less passes as it is. */
     public static int tp(int gain, int percent) {
         if (gain <= 0) return gain;
         return (int) Math.round(gain * clamp(percent) / 100.0);
     }
 
-    /** A form's mastery after a fight took it from {@code before} to {@code after}: only {@code percent} of the rise stays. */
     public static double mastery(double before, double after, int percent) {
         return after <= before ? after : before + (after - before) * clamp(percent) / 100.0;
     }
 
-    /**
-     * What to take off each form's mastery so only {@code percent} of what a fight added stays. DMZ feeds linked forms too,
-     * so every form is compared, not only the active one.
-     */
-    public static Map<String, Double> cuts(Map<String, Double> before, Map<String, Double> after, int percent) {
+    public static Map<String, Double> cuts(Map<String, Double> before, Map<String, Double> afterWithLinkedForms, int percent) {
         Map<String, Double> out = new HashMap<>();
-        for (Map.Entry<String, Double> e : after.entrySet()) {
+        for (Map.Entry<String, Double> e : afterWithLinkedForms.entrySet()) {
             double kept = mastery(before.getOrDefault(e.getKey(), 0.0), e.getValue(), percent);
-            if (e.getValue() - kept > 1e-12) out.put(e.getKey(), e.getValue() - kept);
+            if (e.getValue() - kept > SMALLEST_CUT) out.put(e.getKey(), e.getValue() - kept);
         }
         return out;
     }
 
-    /**
-     * DMZ's sagas in story order. Each saga names the one it follows (null or blank for none, or one that isn't there: it
-     * starts a story of its own). The longest story comes first, the others after it by length then name. Of sagas that
-     * follow the same one, the shortest story comes first, so a side story (Future after the Androids) comes before the
-     * long story that goes on from there.
-     */
+    public static List<String> inStoryOrder(Collection<String> finished, Map<String, QuestPlace> places) {
+        List<String> sorted = new ArrayList<>(finished);
+        Map<String, Integer> finishedAt = new HashMap<>();
+        for (int i = 0; i < sorted.size(); i++) finishedAt.put(sorted.get(i), i);
+        sorted.sort(Comparator.<String>comparingLong(q -> places.containsKey(q) ? places.get(q).saga() : AFTER_EVERY_SAGA)
+                .thenComparingLong(q -> places.containsKey(q) ? places.get(q).quest() : finishedAt.get(q)));
+        return sorted;
+    }
+
     public static List<String> story(Map<String, String> follows) {
         Map<String, List<String>> next = new HashMap<>();
         List<String> starts = new ArrayList<>();
@@ -129,9 +127,12 @@ public final class TrainingMath {
         Set<String> seen = new HashSet<>();
         List<String> out = new ArrayList<>();
         for (String start : starts) walk(start, next, seen, out);
-        // sagas that follow each other in a loop have no start; they still get listed
-        follows.keySet().stream().filter(s -> !seen.contains(s)).sorted().forEach(s -> walk(s, next, seen, out));
+        addLoops(follows, next, seen, out);
         return out;
+    }
+
+    private static void addLoops(Map<String, String> follows, Map<String, List<String>> next, Set<String> seen, List<String> out) {
+        follows.keySet().stream().filter(s -> !seen.contains(s)).sorted().forEach(s -> walk(s, next, seen, out));
     }
 
     private static List<String> walk(String saga, Map<String, List<String>> next, Set<String> seen, List<String> out) {
@@ -142,11 +143,9 @@ public final class TrainingMath {
         return out;
     }
 
-    /** One saga's share of a list, or the rest ({@code saga} null). */
     public record Group<T>(String saga, List<T> items) {
     }
 
-    /** {@code items} grouped by saga in {@code order}, each group in the items' own order; items of no listed saga last. */
     public static <T> List<Group<T>> group(List<T> items, Function<T, String> sagaOf, List<String> order) {
         Map<String, List<T>> by = new LinkedHashMap<>();
         order.forEach(s -> by.put(s, new ArrayList<>()));
@@ -164,14 +163,9 @@ public final class TrainingMath {
         return out;
     }
 
-    /** A section of the menu with the opponents in it that a search left. */
     public record Shown<S, F>(S section, List<F> foes) {
     }
 
-    /**
-     * The menu's search: every word of {@code query} must be in an opponent's text, as the player reads it. A matching
-     * opponent shows under its section, and a section whose own header matches shows whole. A blank search shows everything.
-     */
     public static <S, F> List<Shown<S, F>> filter(List<S> sections, Function<S, List<F>> foesOf, Function<S, String> header,
                                                   Function<F, String> text, String query) {
         WordSearch search = WordSearch.of(query);

@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntSupplier;
 
-// how long each feature's tick handler takes on the server thread, for /dmzzero status. a handler does
-// long start = TickCost.start(); ...; TickCost.add(ID, start);
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TickCost {
     private static final TickWindow WINDOW = new TickWindow();
@@ -27,10 +25,6 @@ public final class TickCost {
     private TickCost() {
     }
 
-    /**
-     * A part, named after the feature's server.toml section so the report can use its name.
-     * Each supplier counts something the feature keeps in memory; classes that share a section add up.
-     */
     public static int id(String section, IntSupplier... held) {
         synchronized (HELD) {
             int id = WINDOW.id(section);
@@ -40,24 +34,20 @@ public final class TickCost {
         }
     }
 
-    /** 0 when called off the server thread (a client's own player tick) or with timing turned off. */
     public static long start() {
         if (Thread.currentThread() != serverThread || !timing()) return 0;
         return System.nanoTime();
     }
 
-    /** [server.status] timing, unless the self-test has set it in memory. */
     public static boolean timing() {
         Boolean test = testTiming;
         return test != null ? test : ZeroConfig.SERVER.statusTiming.get();
     }
 
-    /** Self-test only: timing on or off without writing server.toml, which Forge would save and reload mid-test. Null clears it. */
     public static void setTestTiming(Boolean on) {
         testTiming = on;
     }
 
-    /** Autotest only: a window this many ticks long, starting now, so a scene's totals don't roll over. Null goes back to [server.status]. */
     public static void setTestWindow(Integer ticks) {
         testWindow = ticks;
         WINDOW.clear();
@@ -71,7 +61,6 @@ public final class TickCost {
         return WINDOW.report();
     }
 
-    /** What the section's features keep in memory right now, or -1 when none of them count it. */
     public static int held(String section) {
         synchronized (HELD) {
             int id = WINDOW.id(section);
@@ -79,7 +68,6 @@ public final class TickCost {
         }
     }
 
-    /** Every section that counts what it keeps in memory, with its count right now, in the order they registered. */
     public static Map<String, Integer> held() {
         synchronized (HELD) {
             List<String> names = WINDOW.names();

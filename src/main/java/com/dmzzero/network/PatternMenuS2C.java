@@ -8,8 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// the clothing pattern menu: the picks left, whether to open it, and what became of the last take. the client lists the
-// patterns itself, since both sides have the same items
 public record PatternMenuS2C(int picks, boolean open, Component news) {
 
     public static void encode(PatternMenuS2C msg, FriendlyByteBuf buf) {

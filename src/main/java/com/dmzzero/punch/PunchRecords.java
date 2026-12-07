@@ -22,8 +22,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-// dmz's punch machine shows each hit's damage and forgets it. this keeps each player's best hit and best total over a
-// few seconds (PlayerPersisted.dmzzero.punch), says so when they beat one, and reads them out when they walk up
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PunchRecords {
     private static final String ROOT = "dmzzero";
@@ -41,7 +39,6 @@ public final class PunchRecords {
     private PunchRecords() {
     }
 
-    /** The PunchMachineEntity.processHit mixin: DMZ calls it for a player's strike or ki blast on the machine. */
     public static void onHit(PunchMachineEntity machine, Player p, float damage) {
         if (!(p instanceof ServerPlayer player) || !ZeroConfig.SERVER.punchRecords.get()) return;
         hit(player, machine.getId(), damage, player.server.getTickCount());
@@ -70,7 +67,6 @@ public final class PunchRecords {
                 PunchMath.format(w.sum()), windowSeconds(), PunchMath.format(bestWindow(punch)));
     }
 
-    /** A finished total: kept if it beats the record. */
     static void close(ServerPlayer player, PunchMath.Window w) {
         WINDOWS.remove(player.getUUID());
         CompoundTag punch = punch(player);
@@ -92,7 +88,6 @@ public final class PunchRecords {
         TickCost.add(COST, start);
     }
 
-    /** Once a second: close a total whose time is up, and read out the records to someone who just walked up to a machine. */
     public static void check(ServerPlayer player, long now) {
         PunchMath.Window w = WINDOWS.get(player.getUUID());
         if (PunchMath.closed(w, now, windowTicks())) close(player, w);
@@ -117,7 +112,6 @@ public final class PunchRecords {
         return bestWindow(punch(player));
     }
 
-    // a total kept under another window length isn't comparable
     private static double bestWindow(CompoundTag punch) {
         return punch.getInt(WINDOW_SECONDS) == windowSeconds() ? punch.getDouble(BEST_WINDOW) : 0;
     }
@@ -127,13 +121,11 @@ public final class PunchRecords {
         NEAR.remove(player.getUUID());
     }
 
-    /** The self-test's fake players keep their records between runs; this wipes them. */
     public static void reset(Player player) {
         forget(player);
         save(player, new CompoundTag());
     }
 
-    /** The self-test reads these: a record goes to chat, and the running total or read-out to the action bar right after. */
     public static String lastChat() {
         return lastChat;
     }

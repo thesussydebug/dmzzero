@@ -18,9 +18,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// the single blocks a ki attack breaks or burns away on its own are remembered for healing too.
-// this hooks the start and end of dmz's two methods, not the block call inside them: overhaul redirects that call,
-// and two redirects of one call can't both apply (MixinClashTest)
 @Mixin(value = AbstractKiProjectile.class, remap = false)
 public abstract class KiBlockHealMixin {
     @Unique
@@ -44,7 +41,6 @@ public abstract class KiBlockHealMixin {
         dmzzero$record(pos, cir.getReturnValueZ());
     }
 
-    // a block that will come back drops nothing, so a fight can't be farmed for blocks. with the healing list full it drops as usual
     @ModifyVariable(method = "destroyKiBlock", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private boolean dmzzero$noDrops(boolean drop, BlockPos pos) {
         Level level = ((Entity) (Object) this).level();
@@ -70,7 +66,6 @@ public abstract class KiBlockHealMixin {
                 ? DoubleBlocks.takeOther(server, pos, dmzzero$before, true, HealBlame.playerBehind((Entity) (Object) this)) : null;
     }
 
-    // dmz's own check (canKiDestroyBlock) or overhaul's support-block protection returns false with nothing changed
     @Unique
     private void dmzzero$record(BlockPos pos, boolean changed) {
         AttachedBlocks.end(((Entity) (Object) this).level());

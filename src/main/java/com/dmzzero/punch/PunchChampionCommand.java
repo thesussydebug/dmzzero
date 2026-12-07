@@ -10,7 +10,6 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// /dmzzero pmchampion: one line, for anyone and from the console
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PunchChampionCommand {
     private static final String K = "command.dmzzero.pmchampion.";
@@ -32,7 +31,6 @@ public final class PunchChampionCommand {
         return champion == null ? 0 : 1;
     }
 
-    /** "1,300,000 damage - Dolify - Kamehameha (Wave)", with whatever of the technique is known. */
     public static Component line(Champion c) {
         String damage = PunchMath.format(c.damage());
         return switch (PunchChampionMath.shape(c)) {
@@ -43,7 +41,6 @@ public final class PunchChampionCommand {
         };
     }
 
-    // DMZ names its own techniques by lang key, which each reader sees in their language. a console has no DMZ lang, so it gets the key's last words
     private static Component technique(Champion c) {
         String name = c.technique();
         return CalloutMath.isNameKey(name) ? Component.translatableWithFallback(name, CalloutMath.wordsOf(name)) : Component.literal(name);

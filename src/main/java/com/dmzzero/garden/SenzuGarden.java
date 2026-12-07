@@ -44,8 +44,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-// korin grows the senzu, and yajirobe ate half his harvest. dmz's senzu bean planted in farmland grows a senzu bush
-// (SenzuBushBlock) that gives beans every few in-game days; picking it or digging it up gives senzu
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class SenzuGarden {
     static final ResourceLocation SENZU = new ResourceLocation("dragonminez", "senzu_bean");
@@ -57,7 +55,6 @@ public final class SenzuGarden {
     private SenzuGarden() {
     }
 
-    /** DMZ's senzu bean, or empty when DMZ doesn't have it. */
     public static ItemStack bean(int count) {
         Item item = ForgeRegistries.ITEMS.getValue(SENZU);
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, count);
@@ -67,12 +64,10 @@ public final class SenzuGarden {
         return !stack.isEmpty() && SENZU.equals(ForgeRegistries.ITEMS.getKey(stack.getItem()));
     }
 
-    // farmland only, so eating a senzu while looking at the ground doesn't plant it
     static boolean soil(BlockState state) {
         return state.is(Blocks.FARMLAND);
     }
 
-    // a senzu bean or a Senzu Bush item
     private static boolean plantable(ItemStack stack) {
         return isBean(stack) || stack.is(ZeroRegistry.SENZU_BUSH_ITEM.get());
     }
@@ -82,7 +77,6 @@ public final class SenzuGarden {
         if (!ZeroRegistry.registeredHere()) return;
         BlockPos pos = event.getPos();
         if (!(event.getLevel() instanceof ServerLevel level)) {
-            // the client doesn't go on to eat the bean it's planting
             if (plantable(event.getItemStack()) && event.getFace() == Direction.UP && soil(event.getLevel().getBlockState(pos))
                     && event.getLevel().getBlockState(pos.above()).canBeReplaced() && ZeroConfig.read(ZeroConfig.SERVER.senzuGarden, false)) {
                 event.setCanceled(true);
@@ -97,7 +91,6 @@ public final class SenzuGarden {
         plant(player, level, pos, event.getFace(), event.getItemStack());
     }
 
-    /** Plants a bush from the held bean or Senzu Bush. Returns "planted" or why not: off, face, soil, blocked, too_many, full. */
     public static String plant(ServerPlayer player, ServerLevel level, BlockPos soil, Direction face, ItemStack stack) {
         if (!ZeroConfig.SERVER.senzuGarden.get()) return "off";
         if (face != Direction.UP) return "face";
@@ -117,7 +110,6 @@ public final class SenzuGarden {
         }
         BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, at);
         level.setBlock(at, bush(0), Block.UPDATE_ALL);
-        // claim and protection mods answer the same place event a placed block gets
         if (ForgeEventFactory.onBlockPlace(player, snapshot, Direction.UP)) {
             snapshot.restore(true, false);
             return "blocked";
@@ -135,7 +127,6 @@ public final class SenzuGarden {
         return "planted";
     }
 
-    /** Picks a ripe bush. Returns "picked" or why not: not_bush, not_ripe. */
     public static String harvest(ServerPlayer player, ServerLevel level, BlockPos pos) {
         SenzuSave save = SenzuSave.get(level);
         SenzuSave.Bush b = save.find(pos.asLong());
@@ -161,7 +152,6 @@ public final class SenzuGarden {
         TickCost.add(COST, start);
     }
 
-    /** Once a second: each loaded bush shows its stage. A bush gone for good is forgotten; one healing will bring back waits. */
     public static int grow(ServerLevel level) {
         SenzuSave save = SenzuSave.get(level);
         if (save.size() == 0) {
@@ -174,7 +164,6 @@ public final class SenzuGarden {
             long ripen = ripen(b);
             BlockPos pos = BlockPos.of(b.pos());
             BlockState s = level.isLoaded(pos) ? level.getBlockState(pos) : null;
-            // a bush planted before 0.17.15 is still vanilla's sweet berry bush, and so is one healing puts back
             if (s != null && s.is(Blocks.SWEET_BERRY_BUSH)) {
                 s = bush(s.getValue(SweetBerryBushBlock.AGE));
                 setStage(level, pos, s);
@@ -183,7 +172,6 @@ public final class SenzuGarden {
                 if (!HealSave.get(level).queue().pending(b.pos())) save.forget(b.pos());
                 continue;
             }
-            // ripening is the clock's doing, so the owner hears of it wherever they are
             if (SenzuMath.justRipened(now, b.since(), ripen, CHECK_TICKS)) tellRipe(level, b);
             if (s == null) continue;
             int age = SenzuMath.age(now, b.since(), ripen, b.picked());
@@ -203,7 +191,6 @@ public final class SenzuGarden {
                 GardenCommand.at(b.pos()), Scouters.worldName(level)).withStyle(ChatFormatting.GREEN));
     }
 
-    // a planted bush a player dug up gives its bean back
     static void dugUp(ServerLevel level, BlockPos pos) {
         SenzuSave save = SenzuSave.get(level);
         if (!save.has(pos.asLong())) return;
@@ -211,8 +198,6 @@ public final class SenzuGarden {
         Block.popResource(level, pos, bean(1));
     }
 
-    // a quiet change that still tells the comparators around it. a neighbour update would too, but it could pop the bush
-    // and ripple on; this one only reaches comparators, and only in chunks that are loaded
     static void setStage(ServerLevel level, BlockPos pos, BlockState state) {
         level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         level.updateNeighbourForOutputSignal(pos, state.getBlock());
@@ -236,7 +221,6 @@ public final class SenzuGarden {
         return SenzuMath.days(ripen(b));
     }
 
-    // korin grows the senzu at his tower: dmz's own korin within korinRange when it's planted. one look, at planting
     public static boolean nearKorin(ServerLevel level, BlockPos at) {
         int range = ZeroConfig.SERVER.korinRange.get();
         if (range <= 0) return false;

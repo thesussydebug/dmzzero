@@ -10,8 +10,6 @@ import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// a fighter who can fly steps lightly: their jumps and landings leave farmland as it is. dmz clears fall distance only
-// while someone is flying, so a jump or a drop with flight off would still trample it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class LightFeet {
     private static Boolean testOn;
@@ -19,7 +17,6 @@ public final class LightFeet {
     private LightFeet() {
     }
 
-    /** Self-test only: on or off in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
     public static void setTestOn(Boolean on) {
         testOn = on;
     }

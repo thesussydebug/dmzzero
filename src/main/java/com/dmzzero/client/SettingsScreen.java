@@ -39,16 +39,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-// dmz zero's settings, from the Config button in the Mods list. built from dragonminez's own menu pieces and laid
-// out like its config menu: names on the left, values on the right. server settings are config/dmzzero/server.toml,
-// so they can be changed anywhere except on someone else's server
 public final class SettingsScreen extends Screen {
     private static final ResourceLocation MENU_BIG = new ResourceLocation("dragonminez", "textures/gui/menu/menubig.png");
     private static final ResourceLocation BUTTONS = new ResourceLocation("dragonminez", "textures/gui/buttons/characterbuttons.png");
     private static final int ROW = 20;
     private static final int GAP = 6;
     private static final int TAB_H = 16;
-    // dmz's menu colors: gold titles, cyan sections, its orange accent for anything changed from the default
     private static final int GOLD = 0xFFD700;
     private static final int CYAN = 0x7CFDD6;
     private static final int WHITE = 0xFFFFFF;
@@ -64,10 +60,8 @@ public final class SettingsScreen extends Screen {
     private static final int FOCUS = 0xC0FFD700;
     private static final int TRACK = 0xFF333333;
     private static final int THUMB = 0xFFAAAAAA;
-    // sections opened this session, per tab
     private static final Set<String> OPEN = new HashSet<>();
     private static SettingsScreen open;
-    // the dev autotest points here instead of the real cursor, so it never moves the player's mouse
     private static int[] testMouse;
 
     private final Screen parent;
@@ -90,7 +84,6 @@ public final class SettingsScreen extends Screen {
     private sealed interface Row permits Group, Header, Setting {
     }
 
-    // a top-level part of the config file (fighting, world, ...): a heading only, it doesn't open or close
     private record Group(String group, Component name) implements Row {
     }
 
@@ -105,21 +98,18 @@ public final class SettingsScreen extends Screen {
         this.parent = parent;
     }
 
-    /** Puts the Config button in forge's Mods list. Called once from the mod's constructor, on the client only. */
     public static void register() {
         ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
                 () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new SettingsScreen(parent)));
     }
 
     static boolean worldEditable(Minecraft mc) {
-        // on a server in another process the settings are that server's own
         return (mc.getConnection() == null || mc.isLocalServer()) && ZeroConfig.SERVER_SPEC.isLoaded();
     }
 
     @Override
     protected void init() {
         open = this;
-        // resizing the window runs this again with a number still being typed
         stopTyping(true);
         if (!worldEditable(minecraft)) world = false;
         int total = Math.min(width - 16, 460);
@@ -165,13 +155,11 @@ public final class SettingsScreen extends Screen {
         return out;
     }
 
-    // "fighting.impacts" belongs to "fighting"; a group's own settings ("magic", "menus") sit right under its heading
     static String groupOf(String section) {
         int dot = section.indexOf('.');
         return dot < 0 ? section : section.substring(0, dot);
     }
 
-    // while searching every section with a match is open
     private void rebuild() {
         rows.clear();
         Map<String, List<SettingsTree.Item>> bySection = new LinkedHashMap<>();
@@ -200,7 +188,6 @@ public final class SettingsScreen extends Screen {
         return Component.translatableWithFallback(SettingsText.key(i.path()), SettingsText.label(i.key()));
     }
 
-    // a translation may give its own .tooltip; in english the config comment is the description
     static MutableComponent description(SettingsTree.Item i) {
         return Component.translatableWithFallback(SettingsText.key(i.path()) + ".tooltip", i.comment());
     }
@@ -213,7 +200,6 @@ public final class SettingsScreen extends Screen {
         return i.type() == Integer.class || i.type() == Long.class || i.type() == Double.class;
     }
 
-    // one of a fixed list: the arrows go through them
     private static boolean isChoice(SettingsTree.Item i) {
         return i.type().isEnum();
     }
@@ -258,7 +244,6 @@ public final class SettingsScreen extends Screen {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }
 
-    // layout of one row, shared by drawing and clicking
     private int rowY(int index) {
         return listTop + index * ROW - (int) scroll;
     }
@@ -355,7 +340,6 @@ public final class SettingsScreen extends Screen {
                 : Component.translatableWithFallback("dmzzero.settings.changedCount", "%s changed", changed);
     }
 
-    // gold like the panel titles, with a rule under it across both columns
     private void renderGroup(GuiGraphics g, Group gr, int y) {
         g.drawString(font, fit(gr.name().getString(), optRight() - optLeft() - 4), optLeft() + 2, y + 8, GOLD);
         g.fill(optLeft(), y + ROW - 2, optRight(), y + ROW - 1, RULE);
@@ -365,10 +349,8 @@ public final class SettingsScreen extends Screen {
     private void renderHeader(GuiGraphics g, Header h, int y, boolean hover) {
         g.fill(optLeft(), y + 1, optRight(), y + ROW - 2, hover ? HEADER_HOVER : HEADER);
         g.fill(valLeft(), y + 1, valRight(), y + ROW - 2, hover ? HEADER_HOVER : HEADER);
-        // dmz's section arrow, turned down while the section is open
         arrow(g, optLeft() + 7, y, h.open() ? 90 : 0);
         g.drawString(font, fit(h.name().getString(), optRight() - optLeft() - 18), optLeft() + 14, y + 6, CYAN);
-        // a closed section still says where the changed settings are
         int changed = changedCount(h.items());
         if (changed > 0) {
             g.drawCenteredString(font, fit(changedTitle(changed).getString(), valRight() - valLeft() - 8), (valLeft() + valRight()) / 2, y + 6, CHANGED);
@@ -389,7 +371,6 @@ public final class SettingsScreen extends Screen {
             g.fill(optLeft(), y + 1, optRight(), y + ROW - 2, ROW_HOVER);
             g.fill(valLeft(), y + 1, valRight(), y + ROW - 2, ROW_HOVER);
         }
-        // the edge bar marks a changed setting by shape too, not only by the orange number
         if (changed(item)) g.fill(optLeft(), y + 2, optLeft() + 2, y + ROW - 3, 0xFF000000 | CHANGED);
         g.drawString(font, fit(label(item).getString(), optRight() - optLeft() - 8), optLeft() + 5, y + 6, WHITE);
         Object value = current(item);
@@ -399,8 +380,6 @@ public final class SettingsScreen extends Screen {
         } else if (isNumber(item)) {
             g.blit(BUTTONS, valLeft() + 3, vy, 142, atOrPast(value, item.min(), -1) ? 10 : 0, 10, 10);
             g.blit(BUTTONS, valRight() - 13, vy, 0, atOrPast(value, item.max(), 1) ? 10 : 0, 10, 10);
-            // a box says the number can be typed, so the tooltip doesn't have to. not dmz's field skin until typing:
-            // its orange edge would read as "changed"
             int bx = valLeft() + 15, bw = valRight() - valLeft() - 30;
             if (item == typingItem) PanelSkin.FIELD_EDITING.draw(g, bx, y + 3, bw, 14);
             else {
@@ -446,7 +425,6 @@ public final class SettingsScreen extends Screen {
             footer.add(Component.translatableWithFallback("dmzzero.settings.range", "From %s to %s",
                     SettingsText.show(i.min()), SettingsText.show(i.max())).withStyle(Style.EMPTY.withColor(MUTED)));
         }
-        // the column is narrow, so the whole name is here
         if (isChoice(i)) footer.add(shownInFull(current(i)));
         footer.add(Component.translatableWithFallback("dmzzero.settings.default", "Default: %s", shown(i.value().getDefault()))
                 .withStyle(Style.EMPTY.withColor(MUTED)));
@@ -469,7 +447,6 @@ public final class SettingsScreen extends Screen {
         return shownInFull(value);
     }
 
-    // dmz's own name for the disc, with its show
     private static Component shownInFull(Object value) {
         if (value == FightTrack.RANDOM) return Component.translatableWithFallback("dmzzero.settings.randomTrack", "Random Dragon Ball track");
         if (value instanceof FightTrack track) return Component.literal(FightTrack.withoutLead(Component.translatable(track.discKey()).getString()));
@@ -488,7 +465,6 @@ public final class SettingsScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    // typing a number: an edit box over the value, moved with the row while it scrolls
     private void startTyping(SettingsTree.Item item) {
         stopTyping(true);
         typingItem = item;
@@ -515,7 +491,6 @@ public final class SettingsScreen extends Screen {
         typing.setY(y + 6);
     }
 
-    // keep: a valid number is kept, anything else is dropped
     private void stopTyping(boolean keep) {
         if (typing == null) return;
         if (keep) set(typingItem, SettingsText.parse(typing.getValue(), typingItem.type(), typingItem.min(), typingItem.max()));
@@ -542,7 +517,6 @@ public final class SettingsScreen extends Screen {
         }
     }
 
-    // the next row up or down that can be picked; group headings are skipped
     private void step(int dir) {
         int i = selected + dir;
         while (i >= 0 && i < rows.size() && rows.get(i) instanceof Group) i += dir;
@@ -552,7 +526,6 @@ public final class SettingsScreen extends Screen {
     private void select(int index) {
         if (rows.isEmpty()) return;
         selected = Mth.clamp(index, 0, rows.size() - 1);
-        // the first row under a heading scrolls the heading into view with it
         int top = selected > 0 && rows.get(selected - 1) instanceof Group ? selected - 1 : selected;
         int y = top * ROW, bottom = (selected + 1) * ROW;
         int view = listBottom - listTop;
@@ -707,7 +680,6 @@ public final class SettingsScreen extends Screen {
         else if (isNumber(s.item()) || isChoice(s.item())) nudge(s.item(), dir);
     }
 
-    // typing anywhere searches
     @Override
     public boolean charTyped(char c, int mods) {
         if (typing != null && typing.isFocused()) return typing.charTyped(c, mods);
@@ -751,11 +723,8 @@ public final class SettingsScreen extends Screen {
 
     private void save() {
         mineEdits.save();
-        // forge's reload of the file doesn't come after every write, and players on an opened world need the new values
         if (worldEdits.any() && worldEdits.save()) ServerSettings.sendToAll();
     }
-
-    // for the dev autotest
 
     private static SettingsTree.Item find(String path) {
         if (open == null) return null;
@@ -763,12 +732,10 @@ public final class SettingsScreen extends Screen {
         return null;
     }
 
-    /** How many settings the open screen lists under its sections (open or closed), or 0. */
     static int settingRows() {
         return open == null ? 0 : open.matching().size();
     }
 
-    /** Clicks the on/off toggle of the setting at this path on the open screen. */
     static boolean press(String path) {
         SettingsTree.Item i = find(path);
         if (i == null || !(open.current(i) instanceof Boolean b)) return false;
@@ -776,7 +743,6 @@ public final class SettingsScreen extends Screen {
         return true;
     }
 
-    /** Types a number into the setting at this path, as the edit box would: out of range or not a number is refused. */
     static boolean type(String path, String text) {
         SettingsTree.Item i = find(path);
         if (i == null || !isNumber(i)) return false;
@@ -784,7 +750,6 @@ public final class SettingsScreen extends Screen {
         return true;
     }
 
-    /** One click of the setting's - (dir -1) or + (dir 1) button. */
     static boolean nudgeSetting(String path, int dir) {
         SettingsTree.Item i = find(path);
         if (i == null || !isNumber(i) && !isChoice(i)) return false;
@@ -808,7 +773,6 @@ public final class SettingsScreen extends Screen {
         testMouse = at;
     }
 
-    /** The middle of a tab, in screen coordinates. */
     static int[] tab(boolean worldTab) {
         if (open == null) return null;
         int x = worldTab ? open.width / 2 + GAP / 2 : open.width / 2 - open.tabW - GAP / 2;
@@ -825,7 +789,6 @@ public final class SettingsScreen extends Screen {
         return -1;
     }
 
-    // scrolls the row into view first, as a player would
     private static int reveal(String key) {
         int i = indexOf(key);
         if (i < 0) return -1;
@@ -835,13 +798,11 @@ public final class SettingsScreen extends Screen {
         return i;
     }
 
-    /** The middle of a heading's, section's or setting's name, or null when it isn't listed. */
     static int[] row(String key) {
         int i = reveal(key);
         return i < 0 ? null : new int[]{open.optLeft() + 40, open.rowY(i) + ROW / 2};
     }
 
-    /** A setting's control: -1 the minus button, 0 the value or toggle, 1 the plus button. */
     static int[] control(String path, int which) {
         int i = reveal(path);
         if (i < 0) return null;
@@ -850,7 +811,6 @@ public final class SettingsScreen extends Screen {
         return new int[]{x, y};
     }
 
-    /** How many changed settings a listed section's header counts, or -1 when the section isn't listed. */
     static int changedIn(String section) {
         int i = indexOf(section);
         return i >= 0 && open.rows.get(i) instanceof Header h ? open.changedCount(h.items()) : -1;

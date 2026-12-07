@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-// dmz's own zenkai: both the lethal-blow one and the temporary one from its trigger command
 @Mixin(value = SaiyanZenkai.class, remap = false)
 public abstract class SaiyanZenkaiMixin {
 

@@ -4,11 +4,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// kami's watch: meditating on the lookout, you sense every strong power in the dimension
 public final class WatchMath {
-    /** How long to crouch still before the watch begins. */
     public static final int SETTLE_TICKS = 60;
-    // moved less than this per tick (squared, in blocks) counts as still
     private static final double STILL_SQ = 0.0025;
     private static final String[] COMPASS = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
 
@@ -30,7 +27,6 @@ public final class WatchMath {
         return sorted.subList(0, Math.max(0, Math.min(max, sorted.size())));
     }
 
-    /** Minecraft's north is -z, east is +x. */
     public static String compass(double dx, double dz) {
         if (!Double.isFinite(dx) || !Double.isFinite(dz) || (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6)) return "here";
         double deg = Math.toDegrees(Math.atan2(dx, -dz));

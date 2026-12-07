@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
 
-// dmz's own names for the kinds of technique
 public final class TechniqueKinds {
     private TechniqueKinds() {
     }

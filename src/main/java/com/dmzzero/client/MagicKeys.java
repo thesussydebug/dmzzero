@@ -23,15 +23,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
-// a glind's spells in racial mode: dmz's Action key casts and Second Function with it picks the next spell, sent the
-// moment the key goes down, and a release when the casting key comes back up. dmz's own charge for that key would
-// freeze your movement while it's held
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class MagicKeys {
     private static int sent;
-    // the key that cast, until it goes up; rock lift keeps pulling blocks while it's down
     private static InputConstants.Key casting;
-    // the autotest can't hold a real key down
     static Boolean heldForTest;
 
     private MagicKeys() {
@@ -47,7 +42,6 @@ public final class MagicKeys {
         if (event.getAction() == GLFW.GLFW_PRESS) pressed(InputConstants.Type.MOUSE.getOrCreate(event.getButton()));
     }
 
-    // dmz's client sends its action charge from the key's down state at the end of the tick, so let go of it first
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) return;
@@ -59,7 +53,6 @@ public final class MagicKeys {
         if (KeyBinds.ACTION_KEY.isDown() && active(mc)) KeyBinds.ACTION_KEY.setDown(false);
     }
 
-    // the physical key, since the Action mapping is let go of every tick above
     private static boolean down(Minecraft mc, InputConstants.Key key) {
         if (heldForTest != null) return heldForTest;
         long window = mc.getWindow().getWindow();
@@ -70,7 +63,6 @@ public final class MagicKeys {
         };
     }
 
-    /** A key or mouse button going down. True when it sent a spell packet. */
     static boolean pressed(InputConstants.Key key) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || !active(mc)) return false;
@@ -81,13 +73,11 @@ public final class MagicKeys {
         return true;
     }
 
-    // dmz's Second Function in racial mode is its descend chord, Alt and the Action key by default
     private static boolean chord(InputConstants.Key key) {
         KeyModifier modifier = KeyBinds.DESCEND.getKeyModifier();
         return key.equals(KeyBinds.DESCEND.getKey()) && (modifier == KeyModifier.NONE || KeyBinds.isBarModifierActive(modifier));
     }
 
-    /** A Glind in Racial mode with magic on, on a server with DMZ Zero. */
     static boolean active(Minecraft mc) {
         if (mc.player == null || !connected(mc)) return false;
         if (!Magic.on()) return false;
@@ -105,7 +95,6 @@ public final class MagicKeys {
         sent++;
     }
 
-    // for the dev autotest
     static int sent() {
         return sent;
     }

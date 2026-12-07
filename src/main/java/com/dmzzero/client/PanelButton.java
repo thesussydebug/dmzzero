@@ -6,11 +6,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
-// dmz's button, with a focus outline and text that can be read on its hovered color too
 final class PanelButton extends Button {
     private static final int WHITE = 0xFFFFFF;
     private static final int OFF_TEXT = 0x8C8C8C;
-    // on dmz's light green hovered button, where white can't be read
     private static final int LIT_TEXT = 0x06240A;
     private static final int FOCUS = 0xE0FFD700;
 

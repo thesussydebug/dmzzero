@@ -37,14 +37,11 @@ import static com.dmzzero.magic.SpellKit.glow;
 import static com.dmzzero.magic.SpellKit.pay;
 import static com.dmzzero.magic.SpellKit.stats;
 
-// a glind spell: stand still and spend ki, and every second the armor you're wearing, or a party member's you look at,
-// gets a share of its durability back
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Mend implements Spell {
     public static final Mend SPELL = new Mend();
     private static final int COST = TickCost.id("magic.mend", () -> Mend.MENDING.size());
     private static final double MOVE_ALLOWED = 0.5;
-    // blocks past the friend range a friend can step before the mend stops
     private static final double FRIEND_SLACK = 1.0;
     private static final Map<UUID, Mending> MENDING = new HashMap<>();
     private static String lastEnd = "";
@@ -54,7 +51,6 @@ public final class Mend implements Spell {
 
     static final class Mending {
         final ServerPlayer caster;
-        // whose armor: the caster's own, or a party member's
         final ServerPlayer target;
         final ServerLevel level;
         final Vec3 start;
@@ -94,7 +90,6 @@ public final class Mend implements Spell {
         return start(caster, data, aimedFriend(caster));
     }
 
-    /** Starts mending friend's armor, or the caster's own with friend null. The self-test calls it straight. */
     public static String start(ServerPlayer caster, StatsData data, ServerPlayer friend) {
         MendMath.Target who = MendMath.target(friend != null, friend != null && !damaged(friend).isEmpty(), !damaged(caster).isEmpty());
         switch (who) {
@@ -121,7 +116,6 @@ public final class Mend implements Spell {
         return "friend";
     }
 
-    /** The party member the caster is looking at, within mend's friend range, or null. */
     static ServerPlayer aimedFriend(ServerPlayer caster) {
         if (!ZeroConfig.SERVER.mendFriends.get()) return null;
         double range = ZeroConfig.SERVER.mendFriendRange.get();
@@ -135,7 +129,6 @@ public final class Mend implements Spell {
         return hit != null && hit.getEntity() instanceof ServerPlayer p && mayMend(caster, p) ? p : null;
     }
 
-    /** Whether the caster may mend friend's armor: a party member, unless the server lets anyone. */
     public static boolean mayMend(ServerPlayer caster, ServerPlayer friend) {
         return !ZeroConfig.SERVER.mendFriendsPartyOnly.get() || PartyManager.areInSameParty(caster, friend);
     }
@@ -150,7 +143,6 @@ public final class Mend implements Spell {
         if (MENDING.remove(caster.getUUID()) != null) tell(caster, "stopped", "You stop mending.", false);
     }
 
-    /** The worn armor that has lost durability. */
     public static List<ItemStack> damaged(ServerPlayer player) {
         List<ItemStack> out = new ArrayList<>();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -169,7 +161,6 @@ public final class Mend implements Spell {
         TickCost.add(COST, start);
     }
 
-    /** One tick of every mend. The self-test steps it by hand. */
     public static void step() {
         Iterator<Mending> it = MENDING.values().iterator();
         while (it.hasNext()) {
@@ -197,7 +188,6 @@ public final class Mend implements Spell {
         }
     }
 
-    // null to keep mending, else why it ends
     private static String keep(Mending m) {
         ServerPlayer caster = m.caster;
         StatsData data = stats(caster);
@@ -236,7 +226,6 @@ public final class Mend implements Spell {
         MENDING.clear();
     }
 
-    /** Self-test only: stop every mend. */
     public static void clearAll() {
         MENDING.clear();
     }
@@ -245,7 +234,6 @@ public final class Mend implements Spell {
         return MENDING.containsKey(caster.getUUID());
     }
 
-    /** Whose armor the caster is mending, or null. */
     public static ServerPlayer mendingFor(ServerPlayer caster) {
         Mending m = MENDING.get(caster.getUUID());
         return m == null ? null : m.target;

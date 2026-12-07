@@ -12,6 +12,7 @@ import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.server.world.dimension.HTCDimension;
 import com.dragonminez.server.world.structure.helper.DMZStructures;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -39,20 +40,21 @@ import java.util.UUID;
 
 import static com.dmzzero.chamber.ChamberMath.*;
 
-// the farther from the house, the harsher the chamber and the more it pays
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ChamberDepths {
     private static final int COST = TickCost.id("world.timeChamber", () -> ChamberDepths.STATES.size());
-    // where dmz puts the house (read off a real world), for worlds where its structure can't be looked up
-    private static final Box FALLBACK = new Box(-62, -31, 80, 49);
-    private static final int RETRY_TICKS = 600;
-    private static long retryAt;
-    private static final int RECENT_FIGHT = 60;
+    private static final Box DEFAULT_HOUSE = new Box(-62, -31, 80, 49);
+    private static final int HOUSE_LOOKUP_RETRY_TICKS = 600;
+    private static final int RECENT_FIGHT_TICKS = 60;
+    private static final int WINDED_SLOWNESS_TICKS = 30;
+    private static final int WINDED_SLOWNESS_AMPLIFIER = 1;
+    private static long houseLookupRetryAt;
     private static final Map<UUID, State> STATES = new HashMap<>();
     private static Box house;
     private static boolean houseFound;
     private static int announced;
     private static int lastAnnounced = SILENT;
+    private static long autotestClockOffset;
 
     private ChamberDepths() {
     }
@@ -81,14 +83,11 @@ public final class ChamberDepths {
             leave(p);
             return;
         }
-        step(p, p.serverLevel().getGameTime() + testOffset);
+        step(p, p.serverLevel().getGameTime() + autotestClockOffset);
     }
 
-    // the dev autotest moves the chamber's clock to reach a cold spell without waiting for one
-    private static long testOffset;
-
     public static void setTestOffset(long offset) {
-        testOffset = offset;
+        autotestClockOffset = offset;
     }
 
     private static boolean applies(ServerPlayer p) {
@@ -99,46 +98,59 @@ public final class ChamberDepths {
         return p.level().dimension().equals(HTCDimension.HTC_KEY);
     }
 
-    // one tick of the chamber's weather on a player; public so the self-test can drive players that don't tick
     public static void step(ServerPlayer p, long now) {
         State s = STATES.computeIfAbsent(p.getUUID(), k -> new State(p.getAirSupply()));
         StatsData data = stats(p);
         int zone = zoneOf(p);
-        if (zone != s.zone) {
-            int line = descentLine(s.zone, zone);
-            if (line != SILENT) announce(p, line);
-            s.zone = zone;
-        }
-        double temp = temperature(now, ZeroConfig.SERVER.chamberCycleMinutes.get() * 1200, zone, data != null && aura(data));
+        announceDescent(p, s, zone);
+        double temp = temperature(now, ZeroConfig.SERVER.chamberCycleMinutes.get() * SharedConstants.TICKS_PER_MINUTE, zone, data != null && aura(data));
         s.temperature = temp;
+        feelTemperature(p, temp, now);
+        breathe(p, s, data, zone, now);
+        if (onTheSecond(now)) ZeroNetwork.send(p, new ChamberStateS2C(zone, (float) temp, (float) tpFor(zone), s.winded));
+    }
 
+    private static boolean onTheSecond(long now) {
+        return now % SharedConstants.TICKS_PER_SECOND == 0;
+    }
+
+    private static void announceDescent(ServerPlayer p, State s, int zone) {
+        if (zone == s.zone) return;
+        int line = descentLine(s.zone, zone);
+        if (line != SILENT) announce(p, line);
+        s.zone = zone;
+    }
+
+    private static void feelTemperature(ServerPlayer p, double temp, long now) {
         if (p.canFreeze()) {
             int frozen = p.getTicksFrozen();
             int next = frostStep(frozen, frostTarget(temp));
             if (next != frozen) p.setTicksFrozen(next);
         }
-        if (now % 20 == 0) {
-            float hunger = exhaustion(temp);
-            if (hunger > 0) p.causeFoodExhaustion(hunger);
+        if (onTheSecond(now)) {
+            float extraHungerPerSecond = exhaustion(temp);
+            if (extraHungerPerSecond > 0) p.causeFoodExhaustion(extraHungerPerSecond);
         }
+    }
 
+    private static void breathe(ServerPlayer p, State s, StatsData data, int zone, long now) {
         boolean breathless = data != null && breathless(data.getCharacter().getRace());
         boolean thin = ZeroConfig.SERVER.chamberThinAir.get() && thinAir(zone) && !breathless && !p.isEyeInFluid(FluidTags.WATER);
         if (thin) {
             s.air = airStep(s.air, zone, exerting(p, data), false, now);
-            // vanilla refills air out of water every tick, so the chamber's air is set back after it
-            p.setAirSupply(s.air);
+            restoreAir(p, s.air);
         } else {
             s.air = p.getAirSupply();
         }
-        boolean was = s.winded;
-        s.winded = thin && winded(was, s.air);
+        s.winded = thin && winded(s.winded, s.air);
         if (s.winded) {
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1, true, false, true));
+            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WINDED_SLOWNESS_TICKS, WINDED_SLOWNESS_AMPLIFIER, true, false, true));
             p.setSprinting(false);
         }
+    }
 
-        if (now % 20 == 0) ZeroNetwork.send(p, new ChamberStateS2C(zone, (float) temp, (float) tpFor(zone), s.winded));
+    private static void restoreAir(ServerPlayer p, int air) {
+        p.setAirSupply(air);
     }
 
     private static void announce(ServerPlayer p, int line) {
@@ -162,8 +174,8 @@ public final class ChamberDepths {
 
     private static boolean exerting(ServerPlayer p, StatsData data) {
         if (p.isSprinting()) return true;
-        if (p.tickCount - p.getLastHurtMobTimestamp() < RECENT_FIGHT) return true;
-        if (p.tickCount - p.getLastHurtByMobTimestamp() < RECENT_FIGHT) return true;
+        if (p.tickCount - p.getLastHurtMobTimestamp() < RECENT_FIGHT_TICKS) return true;
+        if (p.tickCount - p.getLastHurtByMobTimestamp() < RECENT_FIGHT_TICKS) return true;
         if (data == null) return false;
         if (data.getStatus().isChargingKi()) return true;
         return data.getSkills().isSkillActive("fly") && !p.onGround();
@@ -184,36 +196,35 @@ public final class ChamberDepths {
         return tp(zone, ZeroConfig.SERVER.chamberOutTp.get(), ZeroConfig.SERVER.chamberDeepTp.get(), ZeroConfig.SERVER.chamberFarTp.get());
     }
 
-    // what the chamber adds to a TP gain right now
     public static double tpMultiplier(Player p) {
         if (!ZeroConfig.SERVER.chamberDepths.get() || !inChamber(p)) return 1.0;
         return tpFor(zoneOf(p));
     }
 
-    // the house is one structure fixed at the origin; its box is read once from the structure start there
     public static Box house(ServerLevel level) {
-        if (house != null && (houseFound || level.getGameTime() < retryAt)) return house;
+        if (house != null && (houseFound || level.getGameTime() < houseLookupRetryAt)) return house;
         boolean first = house == null;
         Box found = null;
         try {
-            Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(DMZStructures.TIMECHAMBER);
-            if (structure != null) {
-                ChunkAccess chunk = level.getChunk(0, 0, ChunkStatus.STRUCTURE_STARTS);
-                StructureStart start = chunk.getStartForStructure(structure);
-                if (start != null && start.isValid()) {
-                    BoundingBox bb = start.getBoundingBox();
-                    found = new Box(bb.minX(), bb.minZ(), bb.maxX() + 1, bb.maxZ() + 1);
-                }
-            }
+            found = houseFromStructure(level);
         } catch (RuntimeException e) {
             DMZZero.LOG.warn("Couldn't look up the Time Chamber house: {}", e.toString());
         }
         houseFound = found != null;
-        house = houseFound ? found : FALLBACK;
-        // not there yet (or structures are off): use dmz's usual spot and look again later
-        if (!houseFound) retryAt = level.getGameTime() + RETRY_TICKS;
+        house = houseFound ? found : DEFAULT_HOUSE;
+        if (!houseFound) houseLookupRetryAt = level.getGameTime() + HOUSE_LOOKUP_RETRY_TICKS;
         if (first || houseFound) DMZZero.LOG.info("Time Chamber house {}: {}", houseFound ? "found" : "not found, assuming", house);
         return house;
+    }
+
+    private static Box houseFromStructure(ServerLevel level) {
+        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(DMZStructures.TIMECHAMBER);
+        if (structure == null) return null;
+        ChunkAccess chunk = level.getChunk(0, 0, ChunkStatus.STRUCTURE_STARTS);
+        StructureStart start = chunk.getStartForStructure(structure);
+        if (start == null || !start.isValid()) return null;
+        BoundingBox bb = start.getBoundingBox();
+        return new Box(bb.minX(), bb.minZ(), bb.maxX() + 1, bb.maxZ() + 1);
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -244,7 +255,7 @@ public final class ChamberDepths {
         STATES.clear();
         house = null;
         houseFound = false;
-        retryAt = 0;
+        houseLookupRetryAt = 0;
     }
 
     public static void forget(ServerPlayer p) {

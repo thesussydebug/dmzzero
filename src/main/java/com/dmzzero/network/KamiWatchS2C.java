@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// kami's watch: the strong powers sensed in the dimension right now. An empty list ends the watch
 public record KamiWatchS2C(List<Entry> entries) {
     public static final int MAX = 32;
     private static final int NAME_MAX = 16;

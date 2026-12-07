@@ -21,14 +21,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// two auras up, face to face and close: the ground between them starts to give before anyone moves
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Standoffs {
     private static final int COST = TickCost.id("fighting.impacts");
     private static final double MAX_ANGLE = 35;
     private static final double MAX_HEIGHT_GAP = 4;
-    // dev tests stand fake players in front of the real one
-    private static final List<ServerPlayer> EXTRA = new ArrayList<>();
+    private static final List<ServerPlayer> DEV_TEST_FIGHTERS = new ArrayList<>();
     private static int started;
 
     private Standoffs() {
@@ -43,27 +41,26 @@ public final class Standoffs {
 
     private static void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !ZeroConfig.SERVER.standoffs.get()) return;
-        // one pass over the players, and nothing more unless two of them have their aura up
-        List<ServerPlayer> up = null;
-        for (ServerPlayer p : event.getServer().getPlayerList().getPlayers()) {
-            if (!auraUp(p)) continue;
-            if (up == null) up = new ArrayList<>();
-            up.add(p);
-        }
-        for (ServerPlayer p : EXTRA) {
-            if (!auraUp(p)) continue;
-            if (up == null) up = new ArrayList<>();
-            up.add(p);
-        }
+        List<ServerPlayer> up = addAuraUp(event.getServer().getPlayerList().getPlayers(), null);
+        up = addAuraUp(DEV_TEST_FIGHTERS, up);
         if (up == null || up.size() < 2) return;
         Map<ServerLevel, List<ServerPlayer>> byLevel = new HashMap<>();
         for (ServerPlayer p : up) byLevel.computeIfAbsent(p.serverLevel(), k -> new ArrayList<>()).add(p);
         for (Map.Entry<ServerLevel, List<ServerPlayer>> e : byLevel.entrySet()) if (e.getValue().size() >= 2) scan(e.getKey(), e.getValue());
     }
 
+    private static List<ServerPlayer> addAuraUp(List<ServerPlayer> players, List<ServerPlayer> up) {
+        for (ServerPlayer p : players) {
+            if (!auraUp(p)) continue;
+            if (up == null) up = new ArrayList<>();
+            up.add(p);
+        }
+        return up;
+    }
+
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
-        EXTRA.clear();
+        DEV_TEST_FIGHTERS.clear();
     }
 
     public static int scan(ServerLevel level, List<ServerPlayer> fighters) {
@@ -101,11 +98,11 @@ public final class Standoffs {
     }
 
     public static void addTestFighter(ServerPlayer player) {
-        if (!EXTRA.contains(player)) EXTRA.add(player);
+        if (!DEV_TEST_FIGHTERS.contains(player)) DEV_TEST_FIGHTERS.add(player);
     }
 
     public static void removeTestFighter(ServerPlayer player) {
-        EXTRA.remove(player);
+        DEV_TEST_FIGHTERS.remove(player);
     }
 
     public static int started() {

@@ -58,7 +58,6 @@ public final class PotentialEvents {
         TP_CARRY.remove(id);
     }
 
-    // after dmz's HIGH listener so party shares aren't boosted twice; the time chamber's depth multiplies in here too
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTpGain(DMZEvent.TPGainEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player)) return;

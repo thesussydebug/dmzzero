@@ -8,7 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// whether the moon of the level you're in is gone; blast when it was destroyed just now, so it blows up on your screen
 public record MoonS2C(boolean gone, boolean blast) {
 
     public static void encode(MoonS2C msg, FriendlyByteBuf buf) {

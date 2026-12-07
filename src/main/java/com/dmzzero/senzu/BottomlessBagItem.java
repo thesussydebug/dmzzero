@@ -28,14 +28,11 @@ import net.minecraftforge.items.wrapper.PlayerMainInvWrapper;
 import javax.annotation.Nullable;
 import java.util.List;
 
-// a senzu bag that holds up to the integer limit, kept as counts by BeanStore. it takes what dmz's bag takes, and
-// clicks, eats and unloads the way dmz's bag does
 public final class BottomlessBagItem extends Item {
     public BottomlessBagItem(Properties properties) {
         super(properties);
     }
 
-    /** The server's setting. Off, the bag does nothing and keeps its beans. */
     public static boolean on() {
         return ZeroConfig.read(ZeroConfig.SERVER.senzuBottomlessBag, false);
     }
@@ -44,7 +41,6 @@ public final class BottomlessBagItem extends Item {
         return BeanStore.total(contents(bag));
     }
 
-    /** Moves as many of the beans as fit into the bag, shrinking the stack. Returns how many moved. */
     public static int insert(ItemStack bag, ItemStack beans) {
         if (!SenzuBagItem.isAllowed(beans)) return 0;
         int moved = BeanStore.add(bag.getOrCreateTag(), beans.copyWithCount(1).save(new CompoundTag()), beans.getCount());
@@ -52,7 +48,6 @@ public final class BottomlessBagItem extends Item {
         return moved;
     }
 
-    // the bag on the cursor, clicked onto a slot. false leaves the click to vanilla
     @Override
     public boolean overrideStackedOnOther(ItemStack bag, Slot slot, ClickAction action, Player player) {
         if (action != ClickAction.SECONDARY) return false;
@@ -71,7 +66,6 @@ public final class BottomlessBagItem extends Item {
         return true;
     }
 
-    // the cursor clicked onto the bag in its slot. false leaves the click to vanilla
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack bag, ItemStack cursor, Slot slot, ClickAction action, Player player,
                                             SlotAccess access) {
@@ -90,7 +84,6 @@ public final class BottomlessBagItem extends Item {
         return true;
     }
 
-    // as dmz's bag: sneak to eat one, otherwise unload a stack. the client only swings; the server does it
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack bag = player.getItemInHand(hand);
@@ -107,7 +100,6 @@ public final class BottomlessBagItem extends Item {
         return InteractionResultHolder.consume(bag);
     }
 
-    // dmz's own tooltip lines, with this bag's amounts and limit
     @Override
     public void appendHoverText(ItemStack bag, @Nullable Level level, List<Component> lines, TooltipFlag flag) {
         if (!on()) lines.add(offLine().withStyle(ChatFormatting.GRAY));
@@ -121,7 +113,6 @@ public final class BottomlessBagItem extends Item {
                 .withStyle(ChatFormatting.GRAY));
     }
 
-    // up to one stack of the newest kind; empty when there is none
     private static ItemStack takeStack(ItemStack bag) {
         CompoundTag contents = contents(bag);
         if (BeanStore.size(contents) == 0) return ItemStack.EMPTY;
@@ -130,7 +121,6 @@ public final class BottomlessBagItem extends Item {
         return kind.copyWithCount(BeanStore.remove(contents, 0, kind.getMaxStackSize()));
     }
 
-    // the same checks and events dmz's bag eats with
     private static boolean eat(ItemStack bag, Level level, Player player) {
         CompoundTag contents = contents(bag);
         for (int i = 0; i < BeanStore.size(contents); i++) {
@@ -151,7 +141,6 @@ public final class BottomlessBagItem extends Item {
         ItemStack out = takeStack(bag);
         if (out.isEmpty()) return false;
         int taken = out.getCount();
-        // not Inventory.add: in creative that throws away whatever doesn't fit
         ItemStack left = ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), out, false);
         int moved = taken - left.getCount();
         insert(bag, left);
@@ -161,7 +150,6 @@ public final class BottomlessBagItem extends Item {
         return moved > 0;
     }
 
-    // for reading and taking out; a bag with no tag keeps none, or looking at it on the client would make it differ from the server's
     private static CompoundTag contents(ItemStack bag) {
         CompoundTag tag = bag.getTag();
         return tag == null ? new CompoundTag() : tag;

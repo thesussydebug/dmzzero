@@ -11,13 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-// the server's config/dmzzero/server.toml, on login and whenever the file reloads, so clients show what the server does
 public record ServerSettingsS2C(Map<String, Object> values) {
     private static final int MAX_VALUES = 512;
     private static final int MAX_PATH = 128;
     private static final byte BOOLEAN = 0, INTEGER = 1, DOUBLE = 2;
 
-    /** Every boolean, whole and decimal setting in the spec, by path. */
     public static ServerSettingsS2C of(ForgeConfigSpec spec) {
         Map<String, Object> values = new LinkedHashMap<>();
         for (SettingsTree.Item item : SettingsTree.of(spec)) {
@@ -62,7 +60,6 @@ public record ServerSettingsS2C(Map<String, Object> values) {
         return new ServerSettingsS2C(values);
     }
 
-    // in singleplayer and when hosting, the client already reads the same file
     public static void handle(ServerSettingsS2C msg, Supplier<NetworkEvent.Context> ctx) {
         boolean sameProcess = ctx.get().getNetworkManager().isMemoryConnection();
         if (!sameProcess) ctx.get().enqueueWork(() -> ZeroConfig.useServerValues(msg.values));

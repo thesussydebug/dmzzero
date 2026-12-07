@@ -18,8 +18,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// korin says one senzu bean keeps you fed for ten days: the hunger bar stays full that long. saturation still runs down,
-// so healing goes back to vanilla's slow pace once it's spent. the time is the overworld's, kept with the player
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Senzu {
     static final String ROOT = "dmzzero";
@@ -52,7 +50,6 @@ public final class Senzu {
                 "One senzu bean, and you won't be hungry for %s days.", days).withStyle(ChatFormatting.GREEN), true);
     }
 
-    /** Read by FoodDataMixin every food tick, so it stays a map lookup. */
     public static boolean fed(Player player) {
         if (!(player instanceof ServerPlayer p)) return false;
         Long until = FED.get(p.getUUID());
@@ -75,7 +72,6 @@ public final class Senzu {
         if (DietMath.fed(p.server.overworld().getGameTime(), until)) FED.put(p.getUUID(), until);
     }
 
-    // a respawned player is a new object with the same saved data
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         FED.remove(event.getEntity().getUUID());
@@ -90,7 +86,6 @@ public final class Senzu {
         return eaten;
     }
 
-    /** The self-test eats a bean, then ends its effect again. */
     public static void forget(ServerPlayer p) {
         FED.remove(p.getUUID());
         CompoundTag persisted = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);

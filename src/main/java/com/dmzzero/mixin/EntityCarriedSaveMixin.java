@@ -6,8 +6,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-// a mob a player carries rides them, and vanilla saves no rider on its own: it expects the vehicle to save it, which a
-// player never does. for the world's save it counts as standing on its own, at the carrier's spot (saveWithoutId)
 @Mixin(Entity.class)
 public abstract class EntityCarriedSaveMixin {
     @Redirect(method = {"shouldBeSaved", "save"}, require = 0,

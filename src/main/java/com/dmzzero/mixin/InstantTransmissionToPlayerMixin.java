@@ -8,8 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// dmz's instant transmission to another player: whoever holds on to the traveller's shoulder goes along.
-// dmz's teleportTo(traveller, target) plays the departure effect before moving the traveller and the arrival one after
 @Mixin(value = InstantTransmissionTravelToPlayerC2S.class, remap = false)
 public abstract class InstantTransmissionToPlayerMixin {
 

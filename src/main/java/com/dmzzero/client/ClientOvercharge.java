@@ -11,10 +11,8 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
-// the server's word on your ki above full during ki boost's overcharge, for dmz's ki bar
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class ClientOvercharge {
-    // each of dmz's hud styles keeps your own ki bar in a KI_BAR field; party and ki sense bars are other people's
     private static final String[] HUDS = {"AlternativeHUD", "ModernHUD", "XenoverseHUD", "MinecraftHUD"};
     private static float energy;
     private static float max;
@@ -29,17 +27,14 @@ public final class ClientOvercharge {
         ClientOvercharge.max = over ? max : 0f;
     }
 
-    /** Your ki above full, or 0 when it isn't. */
     public static float energy() {
         return energy;
     }
 
-    /** Your normal full ki as the server counts it, or 0. */
     public static float max() {
         return max;
     }
 
-    /** Whether this hud bar is your own ki bar in one of dmz's hud styles. */
     public static boolean ownBar(Object bar) {
         if (own == null) own = findBars();
         return own.contains(bar);

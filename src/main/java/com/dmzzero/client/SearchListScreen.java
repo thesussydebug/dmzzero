@@ -9,12 +9,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
-// a menu that is a search box over a list of rows. a subclass finds the rows, draws them and gives each its button
 abstract class SearchListScreen extends Screen {
     protected static final int ROW = 24;
     protected static final int GOLD = 0xFFD700;
     protected static final int WHITE = 0xFFFFFF;
-    // 5:1 even over a bright snowy world, which shows through the dark background
     protected static final int MUTED = 0xC8C8C8;
     private static final int TOP = 66;
     private static final int ROW_EVEN = 0x60000000;
@@ -24,30 +22,24 @@ abstract class SearchListScreen extends Screen {
     private EditBox search;
     private boolean typing = true;
     private int scroll;
-    // a rebuild drops focus, so a Page Up or Down moves it to the first button on the new page
     private boolean paged;
 
     protected SearchListScreen(Component title) {
         super(title);
     }
 
-    /** The grey text in the empty search box. */
     protected abstract Component searchHint();
 
-    /** The line under the title, left of any header button. */
     protected abstract Component headline();
 
-    /** Finds the rows this search leaves. */
     protected abstract void find(String query);
 
     protected abstract int rowCount();
 
-    /** A row's button inside the list's right edge, or null for a row that has none. {@code y} is the row's top. */
     protected abstract Button rowButton(int row, int right, int y);
 
     protected abstract void drawRow(GuiGraphics g, int row, int left, int y, int width);
 
-    /** Buttons between the title and the search box. */
     protected void addHeaderButtons(int right) {
     }
 
@@ -55,7 +47,6 @@ abstract class SearchListScreen extends Screen {
         return row % 2 == 0 ? ROW_EVEN : ROW_ODD;
     }
 
-    /** False while something else takes the list's place, so the wheel and the page keys leave it alone. */
     protected boolean listShown() {
         return true;
     }
@@ -68,7 +59,6 @@ abstract class SearchListScreen extends Screen {
         return search;
     }
 
-    /** Looks the rows up again and keeps the search, the place in the list and the focus on the box. */
     protected final void reload() {
         find(query);
         refresh();
@@ -119,7 +109,6 @@ abstract class SearchListScreen extends Screen {
         return TOP + (row - scroll) * ROW;
     }
 
-    /** The row under a point, or -1. */
     protected final int rowAt(double x, double y) {
         if (x < left() || x >= left() + listWidth() || y < TOP) return -1;
         int row = scroll + (int) (y - TOP) / ROW;
@@ -137,7 +126,6 @@ abstract class SearchListScreen extends Screen {
             search.setValue(query);
             search.setResponder(this::searched);
         }
-        // added top to bottom, so Tab follows the layout
         addHeaderButtons(right);
         search.setX(left);
         search.setWidth(listWidth());
@@ -159,7 +147,6 @@ abstract class SearchListScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (listShown() && (key == GLFW.GLFW_KEY_PAGE_DOWN || key == GLFW.GLFW_KEY_PAGE_UP)) {
-            // Tab only reaches the rows on screen, so the keyboard needs its own way down the list
             paged = true;
             scrollTo(scroll + (key == GLFW.GLFW_KEY_PAGE_DOWN ? visibleRows() : -visibleRows()));
             paged = false;
@@ -168,7 +155,6 @@ abstract class SearchListScreen extends Screen {
         return super.keyPressed(key, scan, modifiers);
     }
 
-    // vanilla focuses a button after its press, even when the press rebuilt the menu without it
     @Override
     public void setFocused(GuiEventListener listener) {
         if (listener == null || children().contains(listener)) super.setFocused(listener);
@@ -195,7 +181,6 @@ abstract class SearchListScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
     }
 
-    /** Everything that isn't a widget. */
     protected void drawContents(GuiGraphics g) {
         int left = left(), width = listWidth();
         g.drawCenteredString(font, title, this.width / 2, 8, GOLD);

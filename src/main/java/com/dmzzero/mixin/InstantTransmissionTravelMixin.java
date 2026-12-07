@@ -9,8 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// dmz's instant transmission to a master: whoever holds on to the traveller's shoulder goes along.
-// dmz has checked and charged the traveller by the departure effect, and moved them by the arrival one
 @Mixin(value = InstantTransmissionTravelC2S.class, remap = false)
 public abstract class InstantTransmissionTravelMixin {
 

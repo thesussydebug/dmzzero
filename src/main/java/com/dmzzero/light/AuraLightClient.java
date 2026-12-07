@@ -29,23 +29,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-// auras light the world around them on this screen: the light level is mixed into what blocks, entities
-// and particles are drawn with, and the chunks around a moving aura are rebuilt so the ground shows it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class AuraLightClient {
     private static final double RANGE = 96;
     private static final float[] NONE = new float[0];
-    // read from the chunk builder threads, so it is only ever swapped, never changed in place
     private static volatile float[] sources = NONE;
     private static int rebuilds;
-    // ki blasts and beams light their surroundings too: every ki projectile this client knows of
     private static final List<AbstractKiProjectile> KI = new ArrayList<>();
-    // the nearest ones only; each moving light rebuilds the chunks round it
-    private static final int MAX_KI = 16;
+    private static final int MAX_KI_LIGHTS = 16;
     private static final int BEAM_POINTS = 6;
     private static final double BEAM_SPACING = 8;
-    // and they move every other tick, not every tick
-    private static final int KI_EVERY = 2;
+    private static final int KI_LIGHT_EVERY_TICKS = 2;
     private static float[] kiSnapshot = NONE;
     private static int kiTick;
     private static final List<LightningBolt> BOLTS = new ArrayList<>();
@@ -122,14 +116,12 @@ public final class AuraLightClient {
         return kiSnapshot.length / AuraLight.STRIDE;
     }
 
-    /** The brightest ki light right now, for the dev test. */
     public static int brightestKi() {
         int best = 0;
         for (int i = 3; i < kiSnapshot.length; i += AuraLight.STRIDE) best = Math.max(best, (int) kiSnapshot[i]);
         return best;
     }
 
-    // dev tests light a spot with no aura on screen to get in the way
     private static float[] testSource;
 
     public static void setTestSource(float[] source) {
@@ -140,7 +132,6 @@ public final class AuraLightClient {
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         float[] out = testSource == null ? NONE : testSource.clone();
         if (!ZeroConfig.CLIENT.kiLight.get()) {
-            // onJoin keeps adding ki while the light is off; drop the dead ones so the list stays as long as what's flying
             KI.removeIf(e -> e.isRemoved() || e.level() != mc.level);
             kiSnapshot = NONE;
         }
@@ -205,9 +196,8 @@ public final class AuraLightClient {
         return exact;
     }
 
-    // a ki ball is one light; a beam is lit from the hands along its whole length
     private static float[] kiSources(Minecraft mc, Vec3 eye) {
-        if (kiTick++ % KI_EVERY != 0) return kiSnapshot;
+        if (kiTick++ % KI_LIGHT_EVERY_TICKS != 0) return kiSnapshot;
         KI.removeIf(e -> e.isRemoved() || e.level() != mc.level);
         if (KI.isEmpty()) return kiSnapshot = NONE;
         List<float[]> found = new ArrayList<>();
@@ -232,15 +222,13 @@ public final class AuraLightClient {
         }
         float[] all = new float[found.size() * AuraLight.STRIDE];
         for (int i = 0; i < found.size(); i++) System.arraycopy(found.get(i), 0, all, i * AuraLight.STRIDE, AuraLight.STRIDE);
-        return kiSnapshot = all.length == 0 ? NONE : KiLightMath.nearest(all, eye.x, eye.y, eye.z, MAX_KI);
+        return kiSnapshot = all.length == 0 ? NONE : KiLightMath.nearest(all, eye.x, eye.y, eye.z, MAX_KI_LIGHTS);
     }
 
-    // dmz's own test for drawing an aura
     static boolean auraVisible(Status s) {
         return s.isAuraActive() || s.isPermanentAura() || s.isForcedAura();
     }
 
-    // every section the old or the new light reaches, so it shows where it is and leaves where it was
     private static void rebuild(Minecraft mc, float[] before, float[] after) {
         Set<Long> sections = new HashSet<>();
         collectSections(before, sections);

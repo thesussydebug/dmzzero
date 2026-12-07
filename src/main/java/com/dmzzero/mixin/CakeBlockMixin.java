@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// a placed cake (candle cakes too) feeds through FoodData.eat(int, float): remember who is eating for the diets
 @Mixin(CakeBlock.class)
 public abstract class CakeBlockMixin {
 

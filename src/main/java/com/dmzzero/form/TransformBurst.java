@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// the moment a transformation finishes, a shockwave pushes nearby enemies back and throws incoming ki blasts back out
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TransformBurst {
     private static final Map<UUID, Long> NEXT = new HashMap<>();
@@ -32,7 +31,6 @@ public final class TransformBurst {
     public record Burst(UUID who, int tier, double radius, int pushed, int blasts) {
     }
 
-    /** Called when a player reaches a higher form. Returns what it did, or null when it didn't go off. */
     public static Burst burst(ServerPlayer player, int tier) {
         if (!ZeroConfig.SERVER.transformBurst.get() || !player.isAlive() || player.isSpectator()) return null;
         long now = player.server.getTickCount();
@@ -59,7 +57,6 @@ public final class TransformBurst {
         return new Burst(player.getUUID(), BurstMath.tier(tier), radius, pushed, blasts);
     }
 
-    // incoming ki blasts are thrown back out the way they came; they stay the thrower's
     private static int throwBack(ServerLevel level, ServerPlayer player, AABB box, Vec3 c) {
         int n = 0;
         for (KiBlastEntity ball : level.getEntitiesOfClass(KiBlastEntity.class, box, b -> incoming(b, player))) {
@@ -92,7 +89,6 @@ public final class TransformBurst {
         NEXT.clear();
     }
 
-    // for the self-test
     public static void ready(UUID who) {
         NEXT.remove(who);
     }

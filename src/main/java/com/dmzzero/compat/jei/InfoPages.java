@@ -16,9 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-// the "i" tab text for each item DMZ Zero adds or changes: where it comes from and what it is for. JeiCatalog replaces
-// the pages when they change, so a number follows the server's settings once they arrive, and the player's own file before.
-// to add a page: write a method that returns a Page (or null when its item or its feature is missing) and list it in PAGES
 final class InfoPages {
     private static final ResourceLocation SENZU_BEAN = new ResourceLocation("dragonminez", "senzu_bean");
     private static final ResourceLocation MIGHT_FRUIT = new ResourceLocation("dragonminez", "might_tree_fruit");
@@ -47,7 +44,6 @@ final class InfoPages {
         return pages;
     }
 
-    /** The Saibaman Seed, which has to be added to JEI's item list: no creative tab holds it. */
     static ItemStack saibamanSeedStack() {
         return SaibamanSeeds.seed(1);
     }
@@ -116,7 +112,6 @@ final class InfoPages {
         return ZeroConfig.read(setting, true);
     }
 
-    // DMZ's item, or an empty stack when DMZ doesn't have it
     private static ItemStack dmzItem(ResourceLocation id) {
         Item item = ForgeRegistries.ITEMS.getValue(id);
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);

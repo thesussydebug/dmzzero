@@ -8,7 +8,6 @@ import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerPlayer;
 
-// dmz zero's own title card, which fits long names; vanilla's title for players without dmz zero
 public final class Titles {
 
     private Titles() {

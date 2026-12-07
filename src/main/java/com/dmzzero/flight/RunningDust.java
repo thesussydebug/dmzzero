@@ -23,11 +23,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// running faster than vanilla can (dmz's sprint skill, a dash, a speed boost) kicks up dust, sand, snow or bits of grass
-// behind your feet. particles only, sent by the server, so players without dmz zero see them too
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class RunningDust {
     private static final int COST = TickCost.id("travel.running", () -> RunningDust.TRACKS.size());
+    private static final double IGNORED_HEIGHT = 0;
+    private static final double FEET_PROBE_HEIGHT = 0.05;
+    private static final double BEHIND_THE_FEET = 0.4;
     private static final Map<UUID, FlightMath.Track> TRACKS = new HashMap<>();
     private static int puffs;
 
@@ -63,34 +64,32 @@ public final class RunningDust {
                 && !player.isFallFlying() && !player.getAbilities().flying;
     }
 
-    /** One tick of a player's running; the strength of the dust kicked up, 0 for none. The self-test calls it by hand. */
     public static float step(ServerPlayer player, Vec3 at, boolean onFoot, boolean grounded) {
         if (!onFoot) {
             TRACKS.remove(player.getUUID());
             return 0f;
         }
         FlightMath.Track track = TRACKS.computeIfAbsent(player.getUUID(), id -> new FlightMath.Track(RunMath.SPAN));
-        // height is left out, so jumps and stairs don't count as speed; a sprint jump still kicks up dust where it lands
-        track.add(at.x, 0, at.z);
+        track.add(at.x, IGNORED_HEIGHT, at.z);
         float strength = RunMath.strength(track.speed(), ZeroConfig.SERVER.runningSpeed.get());
         if (strength <= 0f || !grounded) return 0f;
         return kick(player.serverLevel(), at, track.direction(), strength) ? strength : 0f;
     }
 
     private static boolean kick(ServerLevel level, Vec3 at, double[] dir, float strength) {
-        BlockPos feet = BlockPos.containing(at.x, at.y + 0.05, at.z);
+        BlockPos feet = BlockPos.containing(at.x, at.y + FEET_PROBE_HEIGHT, at.z);
         if (!level.isLoaded(feet)) return false;
-        // grass or snow at the feet flies up before the block underneath does
         BlockState state = level.getBlockState(feet);
         Surface surface = state.isAir() ? null : FlightImpacts.surface(state, false);
-        if (surface != Surface.PLANTS && surface != Surface.SNOW) {
+        boolean grassOrSnow = surface == Surface.PLANTS || surface == Surface.SNOW;
+        if (!grassOrSnow) {
             state = level.getBlockState(feet.below());
-            // standing on the edge of a block, nothing is right underneath to kick up
-            if (state.isAir()) return false;
+            boolean onEdge = state.isAir();
+            if (onEdge) return false;
             surface = FlightImpacts.surface(state, false);
         }
         ParticleOptions bits = surface == Surface.GROUND ? MainParticles.DUST.get() : new BlockParticleOption(ParticleTypes.BLOCK, state);
-        double x = at.x - dir[0] * 0.4, z = at.z - dir[2] * 0.4;
+        double x = at.x - dir[0] * BEHIND_THE_FEET, z = at.z - dir[2] * BEHIND_THE_FEET;
         level.sendParticles(bits, x, at.y + 0.1, z, RunMath.bits(strength), 0.2, 0.05, 0.2, 0.05 + 0.15 * strength);
         puffs++;
         return true;

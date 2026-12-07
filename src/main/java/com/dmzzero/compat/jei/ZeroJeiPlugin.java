@@ -22,7 +22,6 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.List;
 
-// JEI finds this by its annotation, so DMZ Zero never loads it, or any JEI class, when JEI isn't installed
 @JeiPlugin
 public final class ZeroJeiPlugin implements IModPlugin {
     private static final ResourceLocation ID = new ResourceLocation(DMZZero.MOD_ID, "jei");
@@ -34,7 +33,6 @@ public final class ZeroJeiPlugin implements IModPlugin {
         return ID;
     }
 
-    // a Saibaman Seed is wheat seeds with a tag, so JEI would take it for plain wheat seeds
     @Override
     public void registerItemSubtypes(ISubtypeRegistration registration) {
         registration.registerSubtypeInterpreter(Items.WHEAT_SEEDS, new ISubtypeInterpreter<ItemStack>() {
@@ -50,7 +48,6 @@ public final class ZeroJeiPlugin implements IModPlugin {
         });
     }
 
-    // no creative tab holds the seed, so JEI wouldn't list it
     @Override
     public void registerExtraIngredients(IExtraIngredientRegistration registration) {
         registration.addExtraItemStacks(List.of(InfoPages.saibamanSeedStack()));
@@ -71,7 +68,6 @@ public final class ZeroJeiPlugin implements IModPlugin {
         catalog.registerRecipes(registration);
     }
 
-    // JEI lists every item no creative tab holds, and the tab's icon is one
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
         Item icon = ForgeRegistries.ITEMS.getValue(TAB_ICON);

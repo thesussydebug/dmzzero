@@ -13,8 +13,6 @@ import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 
-// looking at a senzu bush: "Ripe" or the hours it has left, and whose it is. the server's answer comes back a moment
-// after the first look, so the lines appear then. a bush nobody tracks gets none
 public final class SenzuBushProvider implements IBlockComponentProvider {
     static final ResourceLocation ID = new ResourceLocation(DMZZero.MOD_ID, "senzu_bush");
 

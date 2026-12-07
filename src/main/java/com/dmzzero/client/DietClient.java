@@ -20,7 +20,6 @@ public final class DietClient {
     private DietClient() {
     }
 
-    // only what the server really does: it needs dmz zero
     public static boolean active() {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         return connection != null && ZeroNetwork.CHANNEL.isRemotePresent(connection.getConnection());
@@ -38,7 +37,6 @@ public final class DietClient {
         }
     }
 
-    // dmz's skills list names racial rows by this key, not by the part's own name
     private static String key(String part) {
         return "skill.dragonminez." + part;
     }

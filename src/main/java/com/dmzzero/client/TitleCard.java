@@ -13,7 +13,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// a big title over the screen that shrinks to fit long form names
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class TitleCard {
     private static final int FADE_IN = 6;
@@ -25,7 +24,6 @@ public final class TitleCard {
     private static Component subtitle = Component.empty();
     private static int age = -1;
     private static int life;
-    // the last few cards, so dev tests can't miss one that was quickly replaced
     private static final java.util.ArrayDeque<String> RECENT = new java.util.ArrayDeque<>();
 
     private TitleCard() {
@@ -65,7 +63,6 @@ public final class TitleCard {
         draw(g, font, subtitle, w / 2f, y + font.lineHeight * titleScale + 4, subScale, a);
     }
 
-    // as big as it may be, but never wider than the screen with a margin
     static float fit(int textWidth, int screenWidth, float max) {
         if (textWidth <= 0) return max;
         return Math.max(0.5f, Math.min(max, (screenWidth - 24f) / textWidth));
@@ -97,7 +94,6 @@ public final class TitleCard {
         return age < 0 ? "" : subtitle.getString();
     }
 
-    // how wide the title is drawn right now, for the dev tests
     public static float titleWidthOnScreen() {
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth();

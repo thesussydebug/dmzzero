@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// storm clouds around the strongest transformations, only for the client's own view of the sky
 @Mixin(Level.class)
 public abstract class LevelWeatherMixin {
 

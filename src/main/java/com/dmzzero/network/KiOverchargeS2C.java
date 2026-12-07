@@ -7,8 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// your own ki while ki boost holds it above full, and your normal full. dmz clamps the client's copy of ki to the
-// normal full, so the hud reads this instead. energy at or under max ends it
 public record KiOverchargeS2C(float energy, float max) {
 
     public static void encode(KiOverchargeS2C msg, FriendlyByteBuf buf) {

@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
 
-/** Saved technique layouts, kept with the character in the order they were first saved, and how one goes back into DMZ's slots. */
 public final class TechniqueSetMath {
     public static final int MAX_NAME = 16;
     private static final String ROOT = "dmzzero";
@@ -33,7 +32,6 @@ public final class TechniqueSetMath {
         return out;
     }
 
-    /** A saved set's technique id per slot ("" for an empty one), or null when there's no set by that name. */
     public static String[] slots(CompoundTag persisted, String name) {
         ListTag sets = sets(persisted);
         int i = indexOf(sets, name);
@@ -44,7 +42,6 @@ public final class TechniqueSetMath {
         return out;
     }
 
-    /** Saves a layout under a name, replacing a set with that name in its place. False when a new one doesn't fit. */
     public static boolean put(CompoundTag persisted, String name, String[] slots, int max) {
         ListTag sets = sets(persisted);
         int i = indexOf(sets, name);
@@ -60,7 +57,6 @@ public final class TechniqueSetMath {
         return true;
     }
 
-    /** Returns the removed set's name as it was saved, or null when there's none by that name. */
     public static String remove(CompoundTag persisted, String name) {
         ListTag sets = sets(persisted);
         int i = indexOf(sets, name);
@@ -71,7 +67,6 @@ public final class TechniqueSetMath {
         return stored;
     }
 
-    /** The set after the last one used, going round; the first one when that's gone or none was used. Null with no sets. */
     public static String next(CompoundTag persisted) {
         ListTag sets = sets(persisted);
         if (sets.isEmpty()) return null;
@@ -133,10 +128,6 @@ public final class TechniqueSetMath {
         return true;
     }
 
-    /**
-     * Puts a saved layout into the slots, in place, so a rule that counts what's equipped sees it as it fills. A fixed slot
-     * keeps what it holds. Returns how many of the saved techniques didn't go in where they were saved.
-     */
     public static int apply(String[] slots, String[] wanted, boolean[] fixed, BiPredicate<Integer, String> allowed) {
         for (int i = 0; i < slots.length; i++) if (!fixed[i]) slots[i] = "";
         int missed = 0;

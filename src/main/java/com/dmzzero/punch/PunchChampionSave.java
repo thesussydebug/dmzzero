@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
-// the server's Punch Machine champion, kept on the overworld (data/dmzzero_punch.dat)
 public final class PunchChampionSave extends SavedData {
     private static final String NAME = "dmzzero_punch";
     private Champion champion;

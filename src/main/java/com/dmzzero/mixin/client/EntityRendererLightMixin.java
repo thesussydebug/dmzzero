@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// players and mobs standing near an aura are lit by it too
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererLightMixin {
 

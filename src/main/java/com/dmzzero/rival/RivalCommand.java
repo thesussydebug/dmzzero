@@ -10,7 +10,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-// /dmzzero rival, /dmzzero rival clear, /dmzzero rival shadow, /dmzzero rival <player> (op)
 public final class RivalCommand {
 
     private RivalCommand() {

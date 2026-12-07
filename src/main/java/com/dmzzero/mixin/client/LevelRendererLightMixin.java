@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-// the light chunks, particles and block entities are drawn with; embeddium's chunk builder asks here too
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererLightMixin {
 

@@ -9,6 +9,7 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -43,7 +44,6 @@ import static com.dmzzero.realm.BattleMath.inDisc;
 import static com.dmzzero.realm.BattleMath.rim;
 import static com.dmzzero.realm.BattleMath.slotX;
 
-// a white void with a stage for each battle; nobody stays here without one, and nobody flies
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class NullRealm {
     private static final int COST = TickCost.id("versus.battles");
@@ -55,7 +55,13 @@ public final class NullRealm {
     private static final int STANDS_GAP = 12;
     private static final int STANDS_RADIUS = 6;
     private static final int STANDS_FLOOR = FLOOR_Y + 10;
+    private static final int STANDS_CLEAR_HEIGHT = 4;
+    private static final int BUILD_MARGIN = 2;
+    private static final int GRIEFABLE_MARGIN = 2;
+    private static final int ITEM_SWEEP_HEIGHT = 40;
     private static final int FALL_LIMIT = FLOOR_Y - 24;
+    private static final int GUARD_EVERY_TICKS = 20;
+    private static final String FLY_SKILL = "fly";
     private static final String ROOT = "dmzzero";
     private static final String RETURN = "realmReturn";
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -64,12 +70,13 @@ public final class NullRealm {
     private static final BlockState BODY = Blocks.STONE_BRICKS.defaultBlockState();
     private static final BlockState STANDS = Blocks.POLISHED_ANDESITE.defaultBlockState();
     private static final BlockState RAIL = Blocks.GLASS.defaultBlockState();
-    // chunk tickets that load a stage, or a fighter's way home, in the background before anyone goes there: a stage or a
-    // home spot loaded on the spot holds the server thread for a few hundred ms. a stage's ticket is let go when its lobby
-    // is called off or its battle is over; both also run out on their own, the stage's after the longest join time
-    // ([versus.battles] joinSeconds is 600 at most), by when the fighters' own tickets hold it, and the way home's after the trip
-    private static final TicketType<ChunkPos> STAGE_TICKET = TicketType.create("dmzzero_stage", Comparator.comparingLong(ChunkPos::toLong), 20 * 610);
-    private static final TicketType<ChunkPos> HOME_TICKET = TicketType.create("dmzzero_home", Comparator.comparingLong(ChunkPos::toLong), 20 * 15);
+    private static final int LONGEST_JOIN_SECONDS = 600;
+    private static final int STAGE_TICKET_SECONDS = LONGEST_JOIN_SECONDS + 10;
+    private static final int HOME_TICKET_SECONDS = 15;
+    private static final TicketType<ChunkPos> STAGE_TICKET = TicketType.create("dmzzero_stage", Comparator.comparingLong(ChunkPos::toLong),
+            SharedConstants.TICKS_PER_SECOND * STAGE_TICKET_SECONDS);
+    private static final TicketType<ChunkPos> HOME_TICKET = TicketType.create("dmzzero_home", Comparator.comparingLong(ChunkPos::toLong),
+            SharedConstants.TICKS_PER_SECOND * HOME_TICKET_SECONDS);
     private static final int HOME_REACH = 2;
     private static int sentHome;
     private static int lastBuilt;
@@ -90,70 +97,96 @@ public final class NullRealm {
     }
 
     public static Vec3 stands(int slot, int radius) {
-        return new Vec3(slotX(slot) + 0.5, STANDS_FLOOR + 1, -(radius + STANDS_GAP) + 0.5);
+        return new Vec3(slotX(slot) + 0.5, STANDS_FLOOR + 1, standsZ(radius) + 0.5);
     }
 
-    /** Starts loading a stage's chunks in the background, for a battle that may start there. */
+    private static int standsZ(int radius) {
+        return -(radius + STANDS_GAP);
+    }
+
     public static void preload(ServerLevel level, int slot, int radius) {
-        ChunkPos at = new ChunkPos(slotX(slot) >> 4, 0);
-        level.getChunkSource().addRegionTicket(STAGE_TICKET, at, BattleMath.chunkReach(slotX(slot), reach(radius)), at);
+        ChunkPos at = stageChunk(slot);
+        level.getChunkSource().addRegionTicket(STAGE_TICKET, at, BattleMath.chunkReach(slotX(slot), buildReach(radius)), at);
     }
 
-    /** Lets a preloaded stage go again, once its lobby is called off or its battle is over. */
     public static void release(ServerLevel level, int slot, int radius) {
-        ChunkPos at = new ChunkPos(slotX(slot) >> 4, 0);
-        level.getChunkSource().removeRegionTicket(STAGE_TICKET, at, BattleMath.chunkReach(slotX(slot), reach(radius)), at);
+        ChunkPos at = stageChunk(slot);
+        level.getChunkSource().removeRegionTicket(STAGE_TICKET, at, BattleMath.chunkReach(slotX(slot), buildReach(radius)), at);
     }
 
-    /** Starts loading the spot a fighter goes home to, in the background, while the battle's last seconds run. */
+    private static ChunkPos stageChunk(int slot) {
+        return new ChunkPos(slotX(slot) >> 4, 0);
+    }
+
     public static void preloadHome(ServerPlayer p) {
-        CompoundTag t = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT).getCompound(RETURN);
+        CompoundTag t = persisted(p).getCompound(ROOT).getCompound(RETURN);
         if (t.isEmpty()) return;
-        ResourceLocation id = ResourceLocation.tryParse(t.getString("dim"));
-        ServerLevel to = id == null ? null : p.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+        ServerLevel to = returnLevel(p.server, t);
         if (to == null || to.dimension().equals(KEY)) return;
         ChunkPos at = new ChunkPos(BlockPos.containing(t.getDouble("x"), t.getDouble("y"), t.getDouble("z")));
         to.getChunkSource().addRegionTicket(HOME_TICKET, at, HOME_REACH, at);
     }
 
-    // how far from a slot's middle build() lays blocks: the stage, the gap and the stands
-    private static int reach(int radius) {
-        return radius + STANDS_GAP + STANDS_RADIUS + 2;
+    private static int buildReach(int radius) {
+        return radius + STANDS_GAP + STANDS_RADIUS + BUILD_MARGIN;
     }
 
-    // lays the stage fresh, filling every crater, and the stands beside it; returns how many blocks changed
     public static int build(ServerLevel level, int slot, int radius) {
         int cx = slotX(slot);
-        int reach = reach(radius);
+        int reach = buildReach(radius);
+        loadChunksAround(level, cx, reach);
+        int changed = buildStage(level, cx, radius) + buildStands(level, cx, radius);
+        discardDroppedItems(level, cx, reach);
+        lastBuilt = changed;
+        return changed;
+    }
+
+    private static void loadChunksAround(ServerLevel level, int cx, int reach) {
         for (int x = (cx - reach) >> 4; x <= (cx + reach) >> 4; x++) {
             for (int z = (-reach) >> 4; z <= reach >> 4; z++) level.getChunk(x, z);
         }
+    }
+
+    private static int buildStage(ServerLevel level, int cx, int radius) {
         int changed = 0;
         for (int dx = -radius - 1; dx <= radius + 1; dx++) {
             for (int dz = -radius - 1; dz <= radius + 1; dz++) {
                 boolean disc = inDisc(dx, dz, radius);
                 boolean edge = rim(dx, dz, radius);
                 for (int y = FLOOR_Y - THICKNESS + 1; y <= FLOOR_Y + HEADROOM; y++) {
-                    BlockState want = !disc || y > FLOOR_Y ? AIR : y == FLOOR_Y ? (edge ? RIM : FLOOR) : BODY;
-                    changed += set(level, new BlockPos(cx + dx, y, dz), want);
+                    changed += set(level, new BlockPos(cx + dx, y, dz), stageBlock(disc, edge, y));
                 }
             }
         }
-        int sz = -(radius + STANDS_GAP);
+        return changed;
+    }
+
+    private static BlockState stageBlock(boolean disc, boolean edge, int y) {
+        if (!disc || y > FLOOR_Y) return AIR;
+        if (y == FLOOR_Y) return edge ? RIM : FLOOR;
+        return BODY;
+    }
+
+    private static int buildStands(ServerLevel level, int cx, int radius) {
+        int changed = 0;
+        int sz = standsZ(radius);
         for (int dx = -STANDS_RADIUS - 1; dx <= STANDS_RADIUS + 1; dx++) {
             for (int dz = -STANDS_RADIUS - 1; dz <= STANDS_RADIUS + 1; dz++) {
                 if (!inDisc(dx, dz, STANDS_RADIUS)) continue;
                 boolean edge = rim(dx, dz, STANDS_RADIUS);
                 changed += set(level, new BlockPos(cx + dx, STANDS_FLOOR, sz + dz), STANDS);
                 changed += set(level, new BlockPos(cx + dx, STANDS_FLOOR + 1, sz + dz), edge ? RAIL : AIR);
-                for (int y = STANDS_FLOOR + 2; y <= STANDS_FLOOR + 4; y++) changed += set(level, new BlockPos(cx + dx, y, sz + dz), AIR);
+                for (int y = STANDS_FLOOR + 2; y <= STANDS_FLOOR + STANDS_CLEAR_HEIGHT; y++) {
+                    changed += set(level, new BlockPos(cx + dx, y, sz + dz), AIR);
+                }
             }
         }
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(cx - reach, FLOOR_Y - 40, -reach, cx + reach, FLOOR_Y + 40, reach))) {
-            item.discard();
-        }
-        lastBuilt = changed;
         return changed;
+    }
+
+    private static void discardDroppedItems(ServerLevel level, int cx, int reach) {
+        AABB area = new AABB(cx - reach, FLOOR_Y - ITEM_SWEEP_HEIGHT, -reach, cx + reach, FLOOR_Y + ITEM_SWEEP_HEIGHT, reach);
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area)) item.discard();
     }
 
     private static int set(ServerLevel level, BlockPos pos, BlockState want) {
@@ -162,19 +195,17 @@ public final class NullRealm {
         return 1;
     }
 
-    // only the stage itself can be broken by ki; the stands stay put
     public static boolean griefable(BlockPos pos) {
         int radius = ZeroConfig.SERVER.stageRadius.get();
         int slot = (int) Math.round(pos.getX() / (double) BattleMath.SLOT_SPACING);
         int dx = pos.getX() - slotX(slot);
-        return pos.getY() <= FLOOR_Y + 2 && pos.getY() >= FLOOR_Y - THICKNESS - 1 && inDisc(dx, pos.getZ(), radius + 2);
+        boolean stageHeight = pos.getY() <= FLOOR_Y + 2 && pos.getY() >= FLOOR_Y - THICKNESS - 1;
+        return stageHeight && inDisc(dx, pos.getZ(), radius + GRIEFABLE_MARGIN);
     }
 
     public static boolean onStageBlock(ServerLevel level, int slot, int dx, int dz) {
         return level.getBlockState(new BlockPos(slotX(slot) + dx, FLOOR_Y, dz)).is(Blocks.SMOOTH_STONE);
     }
-
-    // ---- getting people in and back out
 
     public static void saveReturn(ServerPlayer p, boolean flying) {
         CompoundTag t = new CompoundTag();
@@ -185,15 +216,15 @@ public final class NullRealm {
         t.putFloat("yaw", p.getYRot());
         t.putFloat("pitch", p.getXRot());
         t.putBoolean("fly", flying);
-        CompoundTag persisted = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag persisted = persisted(p);
         CompoundTag root = persisted.getCompound(ROOT);
         root.put(RETURN, t);
         persisted.put(ROOT, root);
-        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        savePersisted(p, persisted);
     }
 
     public static boolean hasReturn(ServerPlayer p) {
-        return hasReturn(p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));
+        return hasReturn(persisted(p));
     }
 
     public static boolean hasReturn(CompoundTag persisted) {
@@ -201,13 +232,13 @@ public final class NullRealm {
     }
 
     private static CompoundTag takeReturn(ServerPlayer p) {
-        CompoundTag persisted = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag persisted = persisted(p);
         CompoundTag root = persisted.getCompound(ROOT);
         if (!root.contains(RETURN)) return null;
         CompoundTag t = root.getCompound(RETURN);
         root.remove(RETURN);
         persisted.put(ROOT, root);
-        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        savePersisted(p, persisted);
         return t;
     }
 
@@ -215,28 +246,34 @@ public final class NullRealm {
         takeReturn(p);
     }
 
-    // back to where they were when they joined, or the world spawn if that's gone
     public static void sendHome(ServerPlayer p) {
         CompoundTag t = takeReturn(p);
-        MinecraftServer server = p.server;
-        ServerLevel to = null;
-        if (t != null) {
-            ResourceLocation id = ResourceLocation.tryParse(t.getString("dim"));
-            if (id != null) to = server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
-        }
-        // fake players can't change worlds, so the self-test's ones come from the realm and go back there
-        boolean usable = to != null && (!to.dimension().equals(KEY) || p instanceof FakePlayer);
-        if (usable) {
+        ServerLevel to = t == null ? null : returnLevel(p.server, t);
+        if (canReturnTo(to, p)) {
             place(p, to, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("yaw"), t.getFloat("pitch"));
             if (t.getBoolean("fly")) setFlying(p, true);
         } else {
-            ServerLevel overworld = server.overworld();
-            BlockPos spawn = overworld.getSharedSpawnPos();
-            int y = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
-            place(p, overworld, spawn.getX() + 0.5, y, spawn.getZ() + 0.5, p.getYRot(), 0f);
+            sendToWorldSpawn(p);
         }
         p.fallDistance = 0;
         sentHome++;
+    }
+
+    private static boolean canReturnTo(ServerLevel to, ServerPlayer p) {
+        boolean isFake = p instanceof FakePlayer;
+        return to != null && (!to.dimension().equals(KEY) || isFake);
+    }
+
+    private static void sendToWorldSpawn(ServerPlayer p) {
+        ServerLevel overworld = p.server.overworld();
+        BlockPos spawn = overworld.getSharedSpawnPos();
+        int y = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
+        place(p, overworld, spawn.getX() + 0.5, y, spawn.getZ() + 0.5, p.getYRot(), 0f);
+    }
+
+    private static ServerLevel returnLevel(MinecraftServer server, CompoundTag t) {
+        ResourceLocation id = ResourceLocation.tryParse(t.getString("dim"));
+        return id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
     public static void place(ServerPlayer p, ServerLevel level, double x, double y, double z, float yaw, float pitch) {
@@ -249,12 +286,18 @@ public final class NullRealm {
 
     static void setFlying(ServerPlayer p, boolean flying) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
-        if (data == null || data.getSkills().isSkillActive("fly") == flying) return;
-        data.getSkills().setSkillActive("fly", flying);
+        if (data == null || data.getSkills().isSkillActive(FLY_SKILL) == flying) return;
+        data.getSkills().setSkillActive(FLY_SKILL, flying);
         if (p.connection != null) NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(p), p);
     }
 
-    // ---- the realm's rules
+    private static CompoundTag persisted(ServerPlayer p) {
+        return p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+    }
+
+    private static void savePersisted(ServerPlayer p, CompoundTag persisted) {
+        p.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+    }
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
@@ -267,10 +310,9 @@ public final class NullRealm {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p) || !in(p)) return;
         if (p.isCreative() || p.isSpectator()) return;
         setFlying(p, false);
-        if (p.tickCount % 20 == 0) guard(p);
+        if (p.tickCount % GUARD_EVERY_TICKS == 0) guard(p);
     }
 
-    // anyone here without a battle goes home; anyone watching who falls goes back to the stands
     public static void guard(ServerPlayer p) {
         if (!Battles.involved(p)) {
             p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.battle.realm_closed",

@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a strike attack just landed: its name goes over the striker. strikes have no projectile to carry it, unlike ki attacks
 public record CalloutS2C(int entity, String name, String technique, int color) {
     public static final int MAX_TEXT = 64;
 

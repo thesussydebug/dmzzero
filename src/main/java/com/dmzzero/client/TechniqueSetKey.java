@@ -10,7 +10,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
-// ; puts the next saved technique set in the slots; the server decides whether it can
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class TechniqueSetKey {
     public static final KeyMapping NEXT = new KeyMapping("key.dmzzero.next_technique_set", KeyConflictContext.IN_GAME,

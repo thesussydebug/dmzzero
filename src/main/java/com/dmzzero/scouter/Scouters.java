@@ -51,7 +51,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-// scouters as radios: a channel per colour, pings for your channel, and a warning when a power level jumps
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Scouters {
     private static final int COST = TickCost.id("ki.scouters", () -> Scouters.LAST_HEARD.size() + Scouters.LAST_ALERT.size());
@@ -60,7 +59,6 @@ public final class Scouters {
     private static final ScouterMath.SpikeWatch WATCH = new ScouterMath.SpikeWatch();
     private static final ScouterMath.Heard HEARD = new ScouterMath.Heard();
     private static final ScouterMath.PingCooldowns PINGS = new ScouterMath.PingCooldowns();
-    // fake players aren't in the player list, so the self-test adds them here
     private static final Set<ServerPlayer> TEST_PLAYERS = new LinkedHashSet<>();
     private static final Map<UUID, String> LAST_HEARD = new HashMap<>();
     private static final Map<UUID, String> LAST_ALERT = new HashMap<>();
@@ -69,7 +67,6 @@ public final class Scouters {
     private Scouters() {
     }
 
-    // which channel someone's scouter is on, or null without one
     public static Channel wearing(Player p) {
         ItemStack stack = CuriosUtil.getFirstStackForItem(p, "head_tech", "scouter");
         if (stack.isEmpty()) return null;
@@ -77,7 +74,6 @@ public final class Scouters {
         return id == null ? null : Channel.of(id.getPath());
     }
 
-    // bulma's anti-ki cloak hides you from scouters, as it does in dmz's own hud
     public static boolean cloaked(LivingEntity e) {
         return e instanceof Player p && CuriosUtil.getFirstStackForItem(p, "head_tech", "anti_ki_cloak").getItem() == MainItems.ANTI_KI_CLOAK.get();
     }
@@ -95,12 +91,9 @@ public final class Scouters {
         return e.isAlive() && !e.isSpectator() && (e instanceof Player || e instanceof IBattlePower);
     }
 
-    // scouter wearers read numbers, so power sense leaves the words to them
     public static boolean readsSpikes(ServerPlayer p) {
         return ZeroConfig.SERVER.scouterSpikes.get() && wearing(p) != null;
     }
-
-    // ---- channel talk
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -125,7 +118,6 @@ public final class Scouters {
         if (ch == null) return refuse(from, "no_scouter", "Put a scouter on first.");
         String msg = text.strip();
         if (msg.isEmpty()) return "empty";
-        // /sc takes up to 32k characters, chat only 256
         if (msg.length() > 256) msg = msg.substring(0, 256);
         String name = from.getGameProfile().getName();
         Component line = prefix(ch).append(Component.literal(name + ": ").withStyle(ChatFormatting.WHITE))
@@ -146,8 +138,6 @@ public final class Scouters {
                 .append(Component.literal(" ").withStyle(Style.EMPTY.withBold(false)));
     }
 
-    // ---- pings
-
     public static String ping(ServerPlayer from, int entityId, Vec3 at) {
         if (!ZeroConfig.SERVER.scouterPings.get()) return "disabled";
         if (!from.isAlive() || from.isSpectator()) return "cannot";
@@ -157,7 +147,6 @@ public final class Scouters {
         LivingEntity target = null;
         if (entityId >= 0) {
             Entity e = from.level().getEntity(entityId);
-            // the client names the entity, so only one it could be aiming at: never a spectator or someone invisible to the pinger
             if (e instanceof LivingEntity living && living.isAlive() && living != from && !living.isSpectator() && !living.isInvisibleTo(from)) target = living;
         }
         Vec3 pos = target != null ? target.position() : at;
@@ -205,8 +194,6 @@ public final class Scouters {
         return out.toString();
     }
 
-    // ---- power spikes
-
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         long start = TickCost.start();
@@ -220,7 +207,6 @@ public final class Scouters {
         if (now % 20 == 0) spikes(event.getServer(), now);
     }
 
-    // samples everything readable near any wearer once a second; returns how many alerts went out
     public static int spikes(MinecraftServer server, long now) {
         return spikes(server, now, ZeroConfig.SERVER.scouterSpikeRatio.get(), ZeroConfig.SERVER.scouterSpikeMin.get());
     }
@@ -318,8 +304,6 @@ public final class Scouters {
         LAST_ALERT.clear();
         LAST_PING.clear();
     }
-
-    // ---- self-test hooks
 
     public static void addTestPlayer(ServerPlayer p) {
         TEST_PLAYERS.add(p);

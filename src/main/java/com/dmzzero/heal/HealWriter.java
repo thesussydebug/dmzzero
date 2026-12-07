@@ -19,12 +19,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
-// writes the healing lists (data/dmzzero_healing.dat) off the server thread, one at a time and in the order the saves came.
-// the file is the same one vanilla would write, written to a temp file first and then moved over the old one, so a crash in
-// the middle leaves the last good list. the server's stop waits for the last write
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class HealWriter {
     private static final long STOP_WAIT_SECONDS = 60;
+    private static final String VANILLA_DATA_KEY = "data";
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "DMZ Zero healing save");
         t.setDaemon(true);
@@ -35,25 +33,30 @@ public final class HealWriter {
     }
 
     static void write(File file, Supplier<CompoundTag> data) {
-        WRITER.execute(() -> {
-            Path target = file.toPath(), tmp = target.resolveSibling(target.getFileName() + ".tmp");
-            try {
-                CompoundTag root = new CompoundTag();
-                root.put("data", data.get());
-                NbtUtils.addCurrentDataVersion(root);
-                NbtIo.writeCompressed(root, tmp.toFile());
-                try {
-                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException e) {
-                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-                }
-            } catch (IOException | RuntimeException e) {
-                DMZZero.LOG.error("Could not save the healing list to {}", file, e);
-            }
-        });
+        WRITER.execute(() -> writeViaTempFile(file, data));
     }
 
-    /** Waits until every write asked for so far is on disk. Returns false if it took longer than a minute. */
+    private static void writeViaTempFile(File file, Supplier<CompoundTag> data) {
+        Path target = file.toPath(), tmp = target.resolveSibling(target.getFileName() + ".tmp");
+        try {
+            CompoundTag root = new CompoundTag();
+            root.put(VANILLA_DATA_KEY, data.get());
+            NbtUtils.addCurrentDataVersion(root);
+            NbtIo.writeCompressed(root, tmp.toFile());
+            moveOverOldFile(tmp, target);
+        } catch (IOException | RuntimeException e) {
+            DMZZero.LOG.error("Could not save the healing list to {}", file, e);
+        }
+    }
+
+    private static void moveOverOldFile(Path tmp, Path target) throws IOException {
+        try {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     public static boolean flush() {
         try {
             WRITER.submit(() -> {
@@ -67,7 +70,7 @@ public final class HealWriter {
             return false;
         }
     }
-    
+
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         flush();

@@ -22,26 +22,20 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 
-// crouch-click an armor stand with an empty hand and it strikes the next pose; a click on its legs goes back one. past the
-// last it stands as it did before. vanilla saves and syncs the angles, so only how it stood before is kept here
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ArmorStandPoses {
-    // on a posed stand: its angles from before, and whether its arms showed
     private static final String BEFORE = "dmzzero_pose_before";
     private static final String ARMS = "Arms";
-    // the share of a stand's height its legs take up
     private static final double LEGS = 0.45;
     private static Boolean testOn;
 
     private ArmorStandPoses() {
     }
 
-    /** Self-test only: on or off in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
     public static void setTestOn(Boolean on) {
         testOn = on;
     }
 
-    // low, so a claim mod that cancels the click has already done it
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onInteract(PlayerInteractEvent.EntityInteractSpecific event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof ArmorStand stand)) return;
@@ -55,7 +49,6 @@ public final class ArmorStandPoses {
         return clicked.y < stand.getBbHeight() * LEGS;
     }
 
-    /** Puts the stand in its next pose, or with {@code back} the one before. False when this player may not pose it. */
     public static boolean pose(ServerPlayer player, ArmorStand stand, boolean back) {
         if (!on() || !mayPose(player, stand)) return false;
         List<StandPose> cycle = StandPose.cycle(ZeroConfig.SERVER.standFusionPoses.get(), ZeroConfig.SERVER.standGinyuPoses.get());
@@ -85,7 +78,6 @@ public final class ArmorStandPoses {
                 && !stand.isMarker() && !stand.isInvisible() && !stand.isInvulnerable() && !locked(stand);
     }
 
-    // a map maker's stand whose equipment nobody may touch. vanilla keeps that private, so it's read from what the stand saves
     private static boolean locked(ArmorStand stand) {
         CompoundTag saved = new CompoundTag();
         stand.addAdditionalSaveData(saved);
@@ -101,7 +93,6 @@ public final class ArmorStandPoses {
     private static void restore(ArmorStand stand) {
         CompoundTag before = stand.getPersistentData().getCompound(BEFORE);
         StandAngles.load(before).applyTo(stand);
-        // vanilla only hands back what a stand holds while its arms show
         boolean holds = !stand.getMainHandItem().isEmpty() || !stand.getOffhandItem().isEmpty();
         stand.setShowArms(holds || before.getBoolean(ARMS));
         stand.getPersistentData().remove(BEFORE);

@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a jolt felt around a spot: camera shake fading with distance, an optional flash and a zoom kick
 public record ImpactPulseS2C(double x, double y, double z, float shake, float range, int flashColor, float flash, float fovKick) {
 
     public static void encode(ImpactPulseS2C msg, FriendlyByteBuf buf) {

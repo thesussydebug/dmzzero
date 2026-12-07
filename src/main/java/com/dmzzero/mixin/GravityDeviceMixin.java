@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// once a second, a switched-on gravity device checks whether anyone is still in its room and whether its energy is nearly out
 @Mixin(value = GravityDeviceBlockEntity.class, remap = false)
 public abstract class GravityDeviceMixin {
     @Unique

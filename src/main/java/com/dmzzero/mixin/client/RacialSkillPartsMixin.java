@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.ArrayList;
 import java.util.List;
 
-// dmz's skills menu, its race selection and sparking's skills page all list racials from here
 @Mixin(value = RacialSkillParts.class, remap = false, priority = 900)
 public abstract class RacialSkillPartsMixin {
     @Unique

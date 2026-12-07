@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// a special beam cannon that reaches a block bores into it instead of bursting there
 @Mixin(value = KiLaserEntity.class, remap = false)
 public abstract class KiLaserMixin {
     @Inject(method = "explodeAndDie", at = @At("HEAD"), cancellable = true, require = 0)

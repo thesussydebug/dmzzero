@@ -7,22 +7,21 @@ import net.minecraft.nbt.Tag;
 import java.util.ArrayList;
 import java.util.List;
 
-// what the land around a Spirit Bomb lends it, in ki bars of the caster per second
 public final class NatureMath {
     public static final int MAX_ANIMALS = 40;
     public static final int MAX_VILLAGERS = 10;
     public static final int MAX_PLANTS = 600;
-    private static final double ANIMAL = 0.005;
-    private static final double VILLAGER = 0.012;
-    private static final double PLANT = 0.0002;
+    private static final double BARS_PER_ANIMAL = 0.005;
+    private static final double BARS_PER_VILLAGER = 0.012;
+    private static final double BARS_PER_PLANT = 0.0002;
 
     private NatureMath() {
     }
 
     public static double perSecond(int animals, int villagers, int plants) {
-        return Math.min(animals, MAX_ANIMALS) * ANIMAL
-                + Math.min(villagers, MAX_VILLAGERS) * VILLAGER
-                + Math.min(plants, MAX_PLANTS) * PLANT;
+        return Math.min(animals, MAX_ANIMALS) * BARS_PER_ANIMAL
+                + Math.min(villagers, MAX_VILLAGERS) * BARS_PER_VILLAGER
+                + Math.min(plants, MAX_PLANTS) * BARS_PER_PLANT;
     }
 
     public static double give(double budgetLeft, double perSecond) {
@@ -36,7 +35,6 @@ public final class NatureMath {
         return s == 0 ? m + "m" : m + "m " + s + "s";
     }
 
-    // spots that already gave, and until when the land around them is resting
     public static final class AreaCooldowns {
         private record Area(int x, int z, long until) {
         }

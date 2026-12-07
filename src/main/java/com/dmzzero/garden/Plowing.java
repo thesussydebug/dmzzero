@@ -33,14 +33,11 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// roshi made goku and krillin plow a field with their bare hands. crouch and punch grass or dirt with an empty hand and it
-// turns to farmland, the way a hoe tills it (so claim mods can refuse it), paying a little TP for the first blocks each day
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Plowing {
     private static final String ROOT = "dmzzero";
     private static final String DAY = "plowDay";
     private static final String COUNT = "plowCount";
-    // the same slack vanilla gives a punch
     private static final double REACH_SLACK = 1.5;
 
     private Plowing() {
@@ -51,7 +48,6 @@ public final class Plowing {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START || !(event.getLevel() instanceof ServerLevel level)) return;
         if (!(event.getEntity() instanceof ServerPlayer p) || !p.isShiftKeyDown() || !p.getMainHandItem().isEmpty()) return;
         if (p.isCreative() || p.isSpectator() || !ZeroConfig.SERVER.plowing.get()) return;
-        // a held punch carries on into the new farmland; crouching with a bare hand never breaks it
         if (level.getBlockState(event.getPos()).is(Blocks.FARMLAND)) {
             event.setCanceled(true);
             return;
@@ -59,13 +55,10 @@ public final class Plowing {
         if ("plowed".equals(plow(p, level, event.getPos(), event.getFace()))) event.setCanceled(true);
     }
 
-    /** Plows one block by hand. "plowed", or why not: not_soil, blocked. */
     public static String plow(ServerPlayer p, ServerLevel level, BlockPos pos, Direction face) {
         if (face == null || face == Direction.DOWN || !level.getBlockState(pos.above()).isAir()) return "blocked";
-        // vanilla checks reach and spawn protection only after the click event
         if (!p.canReach(pos, REACH_SLACK) || !level.mayInteract(p, pos) || !p.mayUseItemAt(pos, face, ItemStack.EMPTY)) return "blocked";
         BlockState state = level.getBlockState(pos);
-        // forge's tilling asks whether the item in hand can till; a bare hand counts as a wooden hoe
         UseOnContext ctx = new UseOnContext(level, p, InteractionHand.MAIN_HAND, new ItemStack(Items.WOODEN_HOE),
                 new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0.5, 0), face, pos, false)) {
         };
@@ -111,7 +104,6 @@ public final class Plowing {
         data.put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    /** Self-test only: how many blocks the player has plowed today. */
     public static void setToday(ServerPlayer p, int count) {
         save(p, PlowMath.day(p.serverLevel().getGameTime()), count);
     }

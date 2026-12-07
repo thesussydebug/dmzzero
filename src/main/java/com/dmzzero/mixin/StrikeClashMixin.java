@@ -29,7 +29,6 @@ public abstract class StrikeClashMixin implements ClashHooked {
     @Inject(method = "tick", at = @At("RETURN"))
     private void dmzzero$tick(CallbackInfoReturnable<?> cir) {
         Vec3 point = clashPoint();
-        // the two fighters are the ones dmz counts as clashing right at the clash point
         ClashImpacts.tick(this, level, point, () -> level.getEntitiesOfClass(LivingEntity.class, new AABB(point, point).inflate(4.0),
                 e -> StrikeClash.isClashing(e.getUUID())));
     }

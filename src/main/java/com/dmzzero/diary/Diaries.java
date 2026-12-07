@@ -17,7 +17,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.time.LocalDate;
 
-// the training diary: every tp gain, by where it came from, for today and yesterday
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Diaries {
     private static final String ROOT = "dmzzero";
@@ -28,7 +27,6 @@ public final class Diaries {
     private Diaries() {
     }
 
-    // last in line, so it records what the player really gets after every multiplier; cancelled gains never arrive
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTpGain(DMZEvent.TPGainEvent event) {
         int gain = event.getTpGain();
@@ -53,7 +51,6 @@ public final class Diaries {
         save(player, days);
     }
 
-    /** The diary as of the given day: today is empty if nothing came in yet. */
     public static Days view(Player player, long day) {
         Days days = load(player);
         days.roll(day);

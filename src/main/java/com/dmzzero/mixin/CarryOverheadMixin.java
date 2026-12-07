@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// an animal or villager a player carries sits over their head instead of in it. Runs on both sides, so it lines up
 @Mixin(Entity.class)
 public abstract class CarryOverheadMixin {
 

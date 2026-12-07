@@ -4,12 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Arrays;
 
-// the settings screen's words and numbers: names from config keys, typed numbers checked against their range
 public final class SettingsText {
     private SettingsText() {
     }
 
-    /** "screenShakeStrength" reads "Screen shake strength". */
     public static String label(String key) {
         if (key == null || key.isEmpty()) return "";
         StringBuilder out = new StringBuilder();
@@ -21,12 +19,10 @@ public final class SettingsText {
         return out.toString();
     }
 
-    /** The lang key for a setting's path ("fighting.impacts.screenShake") or a section ("impacts"). */
     public static String key(String path) {
         return "dmzzero.config." + path;
     }
 
-    /** The typed number in the setting's type, or null when it isn't one or is out of range. */
     public static Object parse(String text, Class<?> type, Object min, Object max) {
         if (text == null) return null;
         String s = text.trim();
@@ -48,17 +44,11 @@ public final class SettingsText {
         }
     }
 
-    /** A value as the screen shows it: 1.0 as "1", 0.25 as "0.25". */
     public static String show(Object value) {
         if (value instanceof Double d && Double.isFinite(d)) return BigDecimal.valueOf(d).stripTrailingZeros().toPlainString();
         return String.valueOf(value);
     }
 
-    /**
-     * One click of the screen's - or + button, kept in range. The step is fixed per setting, so - always undoes +:
-     * a tenth of the default as a round number, or a hundredth of the range when the default is 0.
-     * Anything that isn't a number comes back unchanged.
-     */
     public static Object nudge(Object value, Class<?> type, Object min, Object max, Object defaultValue, int direction) {
         if (direction == 0 || !(value instanceof Number n)) return value;
         boolean whole = type == Integer.class || type == Long.class;
@@ -78,7 +68,6 @@ public final class SettingsText {
         return next.doubleValue();
     }
 
-    /** The choice before or after this one, going round at the ends. A value that isn't one of them comes back unchanged. */
     public static Object cycle(Object value, Object[] choices, int direction) {
         int at = Arrays.asList(choices).indexOf(value);
         return at < 0 ? value : choices[Math.floorMod(at + direction, choices.length)];
@@ -90,7 +79,6 @@ public final class SettingsText {
         return null;
     }
 
-    // the largest 1, 2 or 5 times a power of ten that is at most x
     private static BigDecimal roundDown(BigDecimal x) {
         if (x.signum() <= 0) return BigDecimal.ZERO;
         x = x.stripTrailingZeros();

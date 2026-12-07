@@ -26,21 +26,20 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// blocking a much weaker fighter's beam knocks it up into the sky: it bends off you and keeps going upward
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class BeamDeflect {
-    // a deflected beam never hits the one who deflected it
+    private static final double DEFLECT_HEIGHT_SHARE = 0.6;
+    private static final float RESTARTED_BEAM_LENGTH = 1.0f;
     private static final Map<Integer, UUID> DEFLECTED = new HashMap<>();
     private static int deflected;
 
     private BeamDeflect() {
     }
 
-    /** Called when the beam is about to hit target. True when the hit is blocked: the beam was deflected, now or before. */
     public static boolean blocks(KiWaveEntity wave, LivingEntity target) {
         if (wave.level().isClientSide() || !(target instanceof ServerPlayer defender)) return false;
-        UUID by = DEFLECTED.get(wave.getId());
-        if (by != null) return by.equals(defender.getUUID());
+        UUID deflectedBy = DEFLECTED.get(wave.getId());
+        if (deflectedBy != null) return deflectedBy.equals(defender.getUUID());
         if (!canDeflect(wave, defender)) return false;
         deflect(wave, defender);
         return true;
@@ -52,9 +51,7 @@ public final class BeamDeflect {
         if (owner == defender) return false;
         StatsData d = stats(defender);
         if (d == null || !d.getStatus().isBlocking() || d.getStatus().isKnockedDown() || d.getStatus().isStunned()) return false;
-        Vec3 look = defender.getLookAngle();
-        Vec3 dir = Vec3.directionFromRotation(wave.getXRot(), wave.getYRot());
-        if (!DeflectMath.facing(new V(look.x, look.y, look.z), new V(dir.x, dir.y, dir.z), ZeroConfig.SERVER.deflectAngle.get())) return false;
+        if (!facesTheBeam(wave, defender)) return false;
         StatsData o = owner instanceof Player p ? stats(p) : null;
         if (o != null && o.getStatus().isHasCreatedCharacter()) {
             return DeflectMath.strongerBy(d.getBattlePower(), o.getBattlePower(), ZeroConfig.SERVER.deflectRatio.get());
@@ -62,29 +59,37 @@ public final class BeamDeflect {
         return DeflectMath.weakHit(wave.getDamagePerHit(), defender.getMaxHealth(), ZeroConfig.SERVER.deflectShare.get());
     }
 
+    private static boolean facesTheBeam(KiWaveEntity wave, ServerPlayer defender) {
+        Vec3 look = defender.getLookAngle();
+        Vec3 dir = Vec3.directionFromRotation(wave.getXRot(), wave.getYRot());
+        return DeflectMath.facing(new V(look.x, look.y, look.z), new V(dir.x, dir.y, dir.z), ZeroConfig.SERVER.deflectAngle.get());
+    }
+
     private static StatsData stats(Player p) {
         return StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
     }
 
-    /** The beam now starts at the defender and points up into the sky; it stops following its caster's aim. */
     public static void deflect(KiWaveEntity wave, ServerPlayer defender) {
         float yaw = wave.getYRot();
         float pitch = DeflectMath.deflectedPitch(wave.getXRot());
         wave.setContinuousFollow(false);
-        Vec3 at = defender.position().add(0, defender.getBbHeight() * 0.6, 0);
+        Vec3 at = defender.position().add(0, defender.getBbHeight() * DEFLECT_HEIGHT_SHARE, 0);
         wave.setPos(at.x, at.y, at.z);
         wave.setYRot(yaw);
         wave.setXRot(pitch);
         wave.getEntityData().set(KiWaveAccess.dmzzero$fixedYaw(), yaw);
         wave.getEntityData().set(KiWaveAccess.dmzzero$fixedPitch(), pitch);
-        wave.setBeamLength(1.0f);
+        wave.setBeamLength(RESTARTED_BEAM_LENGTH);
         DEFLECTED.put(wave.getId(), defender.getUUID());
-        ServerLevel level = defender.serverLevel();
+        showDeflection(defender.serverLevel(), at);
+        deflected++;
+    }
+
+    private static void showDeflection(ServerLevel level, Vec3 at) {
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 24, 0.4, 0.4, 0.4, 0.4);
         level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.3, 0.3, 0.3, 0.6);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0f, 0.6f);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.4f, 1.6f);
-        deflected++;
     }
 
     @SubscribeEvent

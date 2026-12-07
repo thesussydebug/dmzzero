@@ -32,8 +32,6 @@ import static com.dmzzero.magic.SpellKit.sparkle;
 import static com.dmzzero.magic.SpellKit.stats;
 import static com.dmzzero.magic.SpellKit.v;
 
-// a glind spell: one shove that throws back every mob in front of you. it does no damage itself; a mob shoved into a
-// wall shows it the way smashed into the scenery does
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TelekineticWave implements Spell {
     public static final TelekineticWave SPELL = new TelekineticWave();
@@ -81,7 +79,6 @@ public final class TelekineticWave implements Spell {
                 e -> e != caster && e.isAlive() && !e.isSpectator());
     }
 
-    /** Shoves whatever in around is in front of the caster and weak enough. How many moved. The self-test calls it straight. */
     public static int push(ServerPlayer caster, StatsData data, List<LivingEntity> around) {
         double range = ZeroConfig.SERVER.waveRange.get(), angle = ZeroConfig.SERVER.waveAngle.get();
         double strength = ZeroConfig.SERVER.waveStrength.get(), ratio = ZeroConfig.SERVER.tkStrengthRatio.get();
@@ -113,7 +110,6 @@ public final class TelekineticWave implements Spell {
         return pushed;
     }
 
-    // a fan of lilac sparks along the cone
     private static void show(ServerPlayer caster) {
         ServerLevel level = caster.serverLevel();
         double range = ZeroConfig.SERVER.waveRange.get(), angle = Math.toRadians(ZeroConfig.SERVER.waveAngle.get());
@@ -143,7 +139,6 @@ public final class TelekineticWave implements Spell {
         COOLDOWNS.clear();
     }
 
-    /** Self-test only: forget the cooldowns. */
     public static void clearAll() {
         COOLDOWNS.clear();
     }

@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// every hit dmz scores on its punch machine goes to the records and the server champion too
 @Mixin(value = PunchMachineEntity.class, remap = false)
 public abstract class PunchMachineMixin {
     @Inject(method = "processHit", at = @At("HEAD"), require = 0)

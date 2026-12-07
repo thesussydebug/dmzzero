@@ -7,7 +7,6 @@ import net.minecraft.nbt.Tag;
 
 import java.util.UUID;
 
-// which pairs a character has fused with (and split from) before; PlayerPersisted.dmzzero.fusions
 public final class FusionRecord {
     public static final String FUSED = "fused";
     public static final String SPLIT = "split";
@@ -22,7 +21,6 @@ public final class FusionRecord {
         return a.compareTo(b) <= 0 ? a + "|" + b : b + "|" + a;
     }
 
-    // true the first time, and records it
     public static boolean first(CompoundTag persisted, String kind, String key) {
         CompoundTag root = persisted.getCompound(ROOT);
         CompoundTag fusions = root.getCompound(FUSIONS);

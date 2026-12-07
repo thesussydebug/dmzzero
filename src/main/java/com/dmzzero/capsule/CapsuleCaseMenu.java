@@ -13,10 +13,8 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.function.BooleanSupplier;
 
-// the open case: its 12 compartments, then the player's 36 slots, with the case's own slot locked
 public final class CapsuleCaseMenu extends AbstractContainerMenu {
     public static final int COLUMNS = 6;
-    /** The first compartment's item, and how far apart the compartments are, in the screen. */
     public static final int CASE_X = 15;
     public static final int CASE_Y = 77;
     public static final int PITCH = 26;
@@ -30,7 +28,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
     private final int caseSlot;
     private final BooleanSupplier open;
 
-    /** The server's menu, on the case in that slot of the player's inventory. */
     public CapsuleCaseMenu(int id, Inventory inventory, int caseSlot) {
         this(id, inventory, caseSlot, new OpenCase(inventory, caseSlot));
     }
@@ -55,7 +52,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
         }
     }
 
-    /** The client's menu. Its compartments are filled by the server's packets. */
     public static CapsuleCaseMenu onClient(int id, Inventory inventory, FriendlyByteBuf data) {
         return new CapsuleCaseMenu(id, inventory, data.readVarInt(), new SimpleContainer(CaseStore.COMPARTMENTS), () -> true);
     }
@@ -72,7 +68,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
 
     @Override
     public void clicked(int slot, int button, ClickType type, Player player) {
-        // number keys and the offhand key take from the inventory without asking its slot, which would move the open case
         if (type == ClickType.SWAP && button == caseSlot) return;
         super.clicked(slot, button, type, player);
     }
@@ -90,7 +85,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
         return before;
     }
 
-    // not moveItemStackTo: it tops stacks up without asking the slot, and fills an empty one past the item's own limit
     private void putIn(ItemStack stack) {
         for (boolean empties : new boolean[]{false, true}) {
             for (Slot slot : slots.subList(0, CaseStore.COMPARTMENTS)) {
@@ -99,7 +93,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
         }
     }
 
-    // a compartment of the open case. on the server it stops working the moment the case is gone
     private final class Compartment extends Slot {
         private Compartment(Container compartments, int index, int x, int y) {
             super(compartments, index, x, y);
@@ -116,7 +109,6 @@ public final class CapsuleCaseMenu extends AbstractContainerMenu {
         }
     }
 
-    // where the open case is: it can't be moved, thrown or filled from there while it's open
     private static final class Locked extends Slot {
         private Locked(Inventory inventory, int index, int x, int y) {
             super(inventory, index, x, y);

@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// a swing the game sends itself. dmz handles most punches and sends none: see PunchSwatMixin
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class SwingSwatMixin {
     @Shadow

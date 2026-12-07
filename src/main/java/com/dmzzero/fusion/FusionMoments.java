@@ -38,7 +38,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// two auras pulled into one, and a smaller burst when they come apart again
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class FusionMoments {
     private static final int COST = TickCost.id("versus.fusion", () -> FusionMoments.PENDING.size() + FusionMoments.RECENT_SPLITS.size() + FusionMoments.PAIRS.size());
@@ -46,10 +45,7 @@ public final class FusionMoments {
     private static final int DELAY = 2;
     private static final List<Pending> PENDING = new ArrayList<>();
     private static final Map<String, Long> RECENT_SPLITS = new HashMap<>();
-    // who fused with whom, so a split still knows the partner's name and color after they log out.
-    // values, not players, so a logged-out player isn't kept in memory
     private static final Map<UUID, Partner> PAIRS = new HashMap<>();
-    // the self-test's fake players, which aren't in the player list
     private static final Map<UUID, ServerPlayer> TEST_PLAYERS = new HashMap<>();
     private static int fusions;
     private static int splits;
@@ -59,7 +55,6 @@ public final class FusionMoments {
     private record Partner(UUID id, String name, int color) {
     }
 
-    // partnerId is set for a split, so the pair's first-split record works with the partner offline
     private record Pending(ServerPlayer leader, LivingEntity partner, UUID partnerId, Vec3 partnerAt, int leaderColor, int partnerColor,
                            boolean split, String name, long at) {
     }
@@ -67,7 +62,6 @@ public final class FusionMoments {
     private FusionMoments() {
     }
 
-    // dmz posts this just before fusing; the fused name is only set once applyFusion has run
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFusion(DMZEvent.FusionEvent event) {
         if (event.isCanceled() || !ZeroConfig.SERVER.fusionMoments.get() || event.getInitiator() == null || event.getTarget() == null) return;
@@ -77,7 +71,6 @@ public final class FusionMoments {
                 leader.server.getTickCount() + DELAY));
     }
 
-    // from the endFusion mixin, while dmz still knows who was fused with whom
     public static void splitting(ServerPlayer player, StatsData data) {
         if (!ZeroConfig.SERVER.fusionMoments.get()) return;
         var status = data.getStatus();
@@ -87,7 +80,6 @@ public final class FusionMoments {
         Partner known = PAIRS.remove(player.getUUID());
         if (partnerId != null) PAIRS.remove(partnerId);
         if (known != null && !known.id().equals(partnerId)) known = null;
-        // with the partner gone, the burst happens where this player is
         boolean leads = status.isFusionLeader() || other == null;
         ServerPlayer leader = leads ? player : other;
         ServerPlayer partner = leads ? other : player;
@@ -98,7 +90,6 @@ public final class FusionMoments {
         RECENT_SPLITS.put(key, now);
         String partnerName = partner != null ? partner.getGameProfile().getName() : known != null ? known.name() : "?";
         int partnerColor = partner != null ? color(partner) : known != null ? known.color() : color(leader);
-        // first-split titles are for two players, as the first-fusion ones are. the pending split names the one who isn't the leader
         UUID titled = partner == null && known == null ? null : leads ? partnerId : player.getUUID();
         PENDING.add(new Pending(leader, partner, titled, leader.position(), color(leader), partnerColor, true,
                 FusionRecord.name(status.getFusionName(), leader.getGameProfile().getName(), partnerName), now + 1));
@@ -127,7 +118,6 @@ public final class FusionMoments {
         run(event.getServer().getTickCount());
     }
 
-    // the self-test doesn't wait for ticks
     public static void flush() {
         run(Long.MAX_VALUE);
     }
@@ -146,7 +136,6 @@ public final class FusionMoments {
 
     private static void fused(Pending p) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p.leader).orElse(null);
-        // something else stopped it after the event
         if (data == null || !data.getStatus().isFused()) return;
         ServerLevel level = p.leader.serverLevel();
         Vec3 at = p.leader.position().add(0, 1, 0);
@@ -185,7 +174,6 @@ public final class FusionMoments {
         ZeroNetwork.sendAround(level, at, RANGE * 0.6, new ImpactPulseS2C(at.x, at.y, at.z, 0.4f, (float) (RANGE * 0.6), p.leaderColor, 0.12f, 0f));
         splits++;
         lastName = p.name;
-        // a partner who logged out gets no title, since there's no one to show it to
         if (p.partnerId != null && !p.partnerId.equals(p.leader.getUUID())) {
             String key = FusionRecord.pair(p.leader.getUUID(), p.partnerId);
             first(p.leader, FusionRecord.SPLIT, key, p.name);
@@ -245,7 +233,6 @@ public final class FusionMoments {
         TEST_PLAYERS.clear();
     }
 
-    // the self-test: fake players aren't in the player list, so a split finds its partner here
     public static void testPlayer(ServerPlayer p) {
         TEST_PLAYERS.put(p.getUUID(), p);
     }

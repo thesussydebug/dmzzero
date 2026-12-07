@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-// /dmzzero today: the tp you earned today and yesterday, by where it came from. Ops can read anyone's
 public final class DiaryCommand {
 
     private DiaryCommand() {
@@ -42,7 +41,6 @@ public final class DiaryCommand {
         return (int) Math.min(Integer.MAX_VALUE, DiaryMath.total(Diaries.view(player, Diaries.today()).today()));
     }
 
-    /** The diary as chat lines. {@code other} names whose diary it is, or null for your own. */
     public static List<Component> lines(Days days, ServerPlayer other) {
         long[] today = days.today();
         long[] yesterday = days.yesterday();

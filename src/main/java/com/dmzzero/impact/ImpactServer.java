@@ -2,6 +2,8 @@ package com.dmzzero.impact;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.form.TransformBurst;
+import com.dmzzero.sense.PowerSense;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.events.DMZEvent;
@@ -35,8 +37,20 @@ import static com.dmzzero.impact.ImpactProfile.*;
 public final class ImpactServer {
     private static final int COST = TickCost.id("fighting.impacts", () -> ImpactServer.STATES.size());
     static final int LINGER_TICKS = 100;
-    // a first-time form rings out twice
-    static final int ECHO_TICKS = 10;
+    static final int FIRST_TIME_ECHO_TICKS = 10;
+    private static final int CRACK_GROWS_EVERY_TICKS = 4;
+    private static final int CRACK_ERASED = -1;
+    private static final int CRACK_PLACING_TRIES_EACH = 3;
+    private static final int LIGHTNING_COOLDOWN_TICKS = 12;
+    private static final float LIGHT_PULSES_FROM = 0.75f;
+    private static final float DARK_PULSES_FROM = 0.5f;
+    private static final int DARK_PULSE_EVERY_TICKS = 8;
+    private static final float TRANSFORM_SCATTERS_FROM = 0.35f;
+    private static final float TRANSFORM_STIR_MIN = 0.2f;
+    private static final float CHARGE_CRACKS_FROM = 0.4f;
+    private static final float CHARGE_CRACKS_SPAN = 0.6f;
+    private static final float CHARGE_SCATTERS_FROM = 0.5f;
+    private static final float CHARGE_STIR_MIN = 0.3f;
     private static final Map<UUID, State> STATES = new HashMap<>();
 
     private ImpactServer() {
@@ -60,6 +74,28 @@ public final class ImpactServer {
             this.slot = slot;
             this.id = id;
             this.born = born;
+        }
+
+        void show(ServerLevel level) {
+            level.destroyBlockProgress(id, pos, 0);
+        }
+
+        void setStage(ServerLevel level, int next) {
+            stage = Math.min(ImpactMath.FULL_CRACK_STAGE, next);
+            level.destroyBlockProgress(id, pos, stage);
+        }
+
+        void growToward(ServerLevel level, int cap, long now) {
+            if (stage < cap && (now - born) % CRACK_GROWS_EVERY_TICKS == 0) setStage(level, stage + 1);
+        }
+
+        void erase(ServerLevel level) {
+            level.destroyBlockProgress(id, pos, CRACK_ERASED);
+        }
+
+        static boolean anyAt(List<Crack> cracks, BlockPos pos) {
+            for (Crack c : cracks) if (c.pos.equals(pos)) return true;
+            return false;
         }
     }
 
@@ -130,11 +166,7 @@ public final class ImpactServer {
         }
         State s = state(player);
         ServerLevel level = player.serverLevel();
-        if (s.echoAt >= 0 && now >= s.echoAt) {
-            if (s.echo != null) ImpactWorld.shockwaveHeardFar(level, player, s.echo);
-            s.echoAt = -1;
-            s.echo = null;
-        }
+        firstTimeEcho(level, player, s, now);
         Target target = ZeroConfig.SERVER.transformations.get() ? target(data) : null;
         if (target != null) {
             s.auraTicks = 0;
@@ -147,6 +179,13 @@ public final class ImpactServer {
             s.auraTicks = 0;
             settle(s, now);
         }
+    }
+
+    private static void firstTimeEcho(ServerLevel level, ServerPlayer player, State s, long now) {
+        if (s.echoAt < 0 || now < s.echoAt) return;
+        if (s.echo != null) ImpactWorld.shockwaveHeardFar(level, player, s.echo);
+        s.echoAt = -1;
+        s.echo = null;
     }
 
     static boolean charging(Status status) {
@@ -173,46 +212,48 @@ public final class ImpactServer {
             return null;
         }
         if (next == null || group == null) return null;
-        // the form being reached decides how wild it gets, and how well the player knows it tames it
         ImpactProfile profile = ImpactLookup.forPlayer(data, group, next, stack);
         return profile == null ? null : new Target(next, group, stack, profile);
     }
 
     static void transforming(ServerLevel level, ServerPlayer player, State s, Target t, float rawCharge, long now) {
-        float raw = Mth.clamp(rawCharge, 0f, 1f);
-        String key = t.key();
-        if (!key.equals(s.chargeKey)) {
-            s.chargeKey = key;
-            s.progress = raw;
-        } else {
-            // dmz fills the charge once a second, this eases between the steps
-            s.progress += (Math.min(1f, raw + 0.1f) - s.progress) * 0.08f;
-            if (s.progress < raw || s.progress > raw + 0.25f) s.progress = raw;
-        }
-        float progress = s.progress;
+        float progress = easedProgress(s, t.key(), Mth.clamp(rawCharge, 0f, 1f));
         ImpactProfile p = t.profile();
         s.crackExpire = -1;
 
         if (p.has(CRACKS) && ZeroConfig.SERVER.cracks.get()) growCracks(level, player, s, p.tier(), progress, now);
         if (p.has(LIGHTNING)) maybeStrike(level, player, s, p.tier(), ImpactMath.lightningChance(p.tier(), progress));
-        if (p.has(LIGHT) && progress >= 0.75f && now >= s.nextPulse) {
-            ImpactWorld.lightPulse(level, player, p.tier(), false);
-            s.nextPulse = now + (long) (14 - 8 * progress);
-        } else if (p.has(DARK) && progress >= 0.5f && now >= s.nextPulse) {
-            ImpactWorld.darkPulse(level, player, p.tier(), false);
-            s.nextPulse = now + 8;
-        }
-        if (p.destructive() && progress >= 0.35f && now % 8 == 0 && ImpactWorld.destructionAllowed(player)) {
+        pulseLightOrDark(level, player, s, p, progress, now);
+        if (p.destructive() && progress >= TRANSFORM_SCATTERS_FROM && now % 8 == 0 && ImpactWorld.destructionAllowed(player)) {
             ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * progress, 16 + 8 * p.tier(), 1 + p.tier() / 2);
         }
-        if (progress >= 0.2f) {
+        if (progress >= TRANSFORM_STIR_MIN) {
             water(level, player, p.tier(), progress, now);
             lava(level, player, p.tier(), progress, now);
             leaves(level, player, p.tier(), progress, now);
         }
     }
 
-    // water answers to power, calm forms included
+    private static float easedProgress(State s, String key, float raw) {
+        if (!key.equals(s.chargeKey)) {
+            s.chargeKey = key;
+            s.progress = raw;
+        } else {
+            s.progress = ImpactMath.easeCharge(s.progress, raw);
+        }
+        return s.progress;
+    }
+
+    private static void pulseLightOrDark(ServerLevel level, ServerPlayer player, State s, ImpactProfile p, float progress, long now) {
+        if (p.has(LIGHT) && progress >= LIGHT_PULSES_FROM && now >= s.nextPulse) {
+            ImpactWorld.lightPulse(level, player, p.tier(), false);
+            s.nextPulse = now + (long) (14 - 8 * progress);
+        } else if (p.has(DARK) && progress >= DARK_PULSES_FROM && now >= s.nextPulse) {
+            ImpactWorld.darkPulse(level, player, p.tier(), false);
+            s.nextPulse = now + DARK_PULSE_EVERY_TICKS;
+        }
+    }
+
     static void water(ServerLevel level, ServerPlayer player, int tier, float strength, long now) {
         if (now % 3 != 0 || !ZeroConfig.SERVER.water.get()) return;
         if (player.isInWater()) ImpactWorld.boil(level, player, strength);
@@ -235,49 +276,52 @@ public final class ImpactServer {
         ImpactProfile p = ImpactLookup.current(data);
         s.crackExpire = -1;
 
-        // any form that isn't calm cracks the ground when charging, even ones whose transformation doesn't
-        if (p.destructive() && ZeroConfig.SERVER.cracks.get() && intensity >= 0.4f) {
-            growCracks(level, player, s, p.tier(), (intensity - 0.4f) / 0.6f, now);
+        boolean cracksWhileCharging = p.destructive();
+        if (cracksWhileCharging && ZeroConfig.SERVER.cracks.get() && intensity >= CHARGE_CRACKS_FROM) {
+            growCracks(level, player, s, p.tier(), (intensity - CHARGE_CRACKS_FROM) / CHARGE_CRACKS_SPAN, now);
         }
         if (p.has(LIGHTNING) && p.tier() >= 2) maybeStrike(level, player, s, p.tier(), 0.5 * ImpactMath.lightningChance(p.tier(), intensity));
-        if (p.destructive() && intensity >= 0.5f && now % 10 == 0 && ImpactWorld.destructionAllowed(player)) {
+        if (p.destructive() && intensity >= CHARGE_SCATTERS_FROM && now % 10 == 0 && ImpactWorld.destructionAllowed(player)) {
             ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * intensity, 12 + 6 * p.tier(), 1);
             if (p.tier() >= 3 && intensity >= 1f && now % 40 == 0 && !s.cracks.isEmpty() && s.crackLevel == level) {
                 ImpactWorld.degrade(level, player, s.cracks.get(level.random.nextInt(s.cracks.size())).pos);
             }
         }
-        if (intensity >= 0.3f || player.isUnderWater()) water(level, player, p.tier(), intensity, now);
-        if (intensity >= 0.3f) {
+        if (intensity >= CHARGE_STIR_MIN || player.isUnderWater()) water(level, player, p.tier(), intensity, now);
+        if (intensity >= CHARGE_STIR_MIN) {
             lava(level, player, p.tier(), intensity, now);
             leaves(level, player, p.tier(), intensity, now);
         }
     }
 
-    // true when this ascent was the character's first time in the form
     static boolean reached(ServerPlayer player, String oldGroup, String oldForm, String newGroup, String newForm, boolean stack) {
         if (player == null || !player.isAlive()) return false;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         if (data == null) return false;
         String race = data.getCharacter().getRaceName();
         if (!ImpactLookup.isAscent(race, oldGroup, oldForm, newGroup, newForm, stack)) return false;
-        boolean first = firstTime(player, data, newGroup, newForm, stack);
-        com.dmzzero.sense.PowerSense.onAscent(player);
+        boolean firstTimeInForm = firstTime(player, data, newGroup, newForm, stack);
+        PowerSense.onAscent(player);
         ImpactProfile p = ImpactLookup.forPlayer(data, newGroup, newForm, stack);
-        com.dmzzero.form.TransformBurst.burst(player, p == null ? 1 : p.tier());
-        if (p == null) return first;
-        if (first) p = new ImpactProfile(Math.min(5, p.tier() + 1), p.flags());
+        TransformBurst.burst(player, p == null ? 1 : p.tier());
+        if (p == null) return firstTimeInForm;
+        if (firstTimeInForm) p = oneTierStronger(p);
         State s = state(player);
         if (ZeroConfig.SERVER.transformations.get()) {
             burst(player, s, p);
-            if (first) {
-                s.echoAt = player.server.getTickCount() + ECHO_TICKS;
+            if (firstTimeInForm) {
+                s.echoAt = player.server.getTickCount() + FIRST_TIME_ECHO_TICKS;
                 s.echo = p;
             }
         }
         if (ZeroConfig.SERVER.water.get()) ImpactWorld.splashRing(player.serverLevel(), player.position(), p.tier());
         if (ZeroConfig.SERVER.lava.get()) LavaReactions.erupt(player.serverLevel(), player.position(), p.tier());
-        if (first) FirstMoment.celebrate(player, data, newGroup, newForm, stack, p);
-        return first;
+        if (firstTimeInForm) FirstMoment.celebrate(player, data, newGroup, newForm, stack, p);
+        return firstTimeInForm;
+    }
+
+    private static ImpactProfile oneTierStronger(ImpactProfile p) {
+        return new ImpactProfile(Math.min(ImpactMath.MAX_TIER, p.tier() + 1), p.flags());
     }
 
     static boolean firstTime(ServerPlayer player, StatsData data, String group, String form, boolean stack) {
@@ -299,14 +343,7 @@ public final class ImpactServer {
         if (p.has(LIGHTNING) && ZeroConfig.SERVER.lightning.get()) {
             for (int i = 0; i < 1 + tier / 2; i++) ImpactWorld.strikeLightning(level, player, tier);
         }
-        if (p.has(CRACKS) && ZeroConfig.SERVER.cracks.get()) {
-            if (s.crackLevel != level) clearCracks(s);
-            s.crackLevel = level;
-            int want = ImpactMath.maxCracks(tier);
-            for (int i = 0; i < want * 3 && s.cracks.size() < want; i++) addCrack(level, player, s, ImpactMath.crackRadius(tier), now);
-            for (Crack c : s.cracks) setStage(level, c, 9);
-            s.crackExpire = now + LINGER_TICKS;
-        }
+        if (p.has(CRACKS) && ZeroConfig.SERVER.cracks.get()) crackFullyAtOnce(level, player, s, tier, now);
         if (p.destructive() && ImpactWorld.destructionAllowed(player)) {
             ImpactWorld.shatterAll(level, player, ImpactMath.shockwaveRadius(tier), 48 + 16 * tier);
             Leaves.strip(level, player, player.position().add(0, 1.0, 0), ImpactMath.shockwaveRadius(tier), tier);
@@ -318,52 +355,58 @@ public final class ImpactServer {
         }
     }
 
+    private static void crackFullyAtOnce(ServerLevel level, ServerPlayer player, State s, int tier, long now) {
+        moveCracksTo(s, level);
+        int want = ImpactMath.maxCracks(tier);
+        for (int i = 0; i < want * CRACK_PLACING_TRIES_EACH && s.cracks.size() < want; i++) addCrack(level, player, s, ImpactMath.crackRadius(tier), now);
+        for (Crack c : s.cracks) c.setStage(level, ImpactMath.FULL_CRACK_STAGE);
+        s.crackExpire = now + LINGER_TICKS;
+    }
+
     private static void maybeStrike(ServerLevel level, ServerPlayer player, State s, int tier, double chance) {
         if (!ZeroConfig.SERVER.lightning.get()) return;
         if (s.lightningCooldown > 0) {
             s.lightningCooldown--;
             return;
         }
-        if (level.random.nextDouble() < chance && ImpactWorld.strikeLightning(level, player, tier)) s.lightningCooldown = 12;
+        if (level.random.nextDouble() < chance && ImpactWorld.strikeLightning(level, player, tier)) s.lightningCooldown = LIGHTNING_COOLDOWN_TICKS;
     }
 
     static void growCracks(ServerLevel level, ServerPlayer player, State s, int tier, float progress, long now) {
-        if (s.crackLevel != level) {
-            clearCracks(s);
-            s.crackLevel = level;
-        }
+        moveCracksTo(s, level);
         int max = ImpactMath.maxCracks(tier);
         int want = Math.min(max, Math.round(max * (0.25f + 0.75f * Mth.clamp(progress, 0f, 1f))));
         if (s.cracks.size() < want && now % 2 == 0) addCrack(level, player, s, ImpactMath.crackRadius(tier), now);
         int cap = ImpactMath.crackStageCap(progress);
-        for (Crack c : s.cracks) {
-            if (c.stage < cap && (now - c.born) % 4 == 0) setStage(level, c, c.stage + 1);
-        }
+        for (Crack c : s.cracks) c.growToward(level, cap, now);
+    }
+
+    private static void moveCracksTo(State s, ServerLevel level) {
+        if (s.crackLevel == level) return;
+        clearCracks(s);
+        s.crackLevel = level;
     }
 
     private static void addCrack(ServerLevel level, ServerPlayer player, State s, double radius, long now) {
         int slot = freeSlot(s);
         if (slot < 0) return;
         BlockPos pos = ImpactWorld.groundNear(level, player, 1.0, radius);
-        if (pos == null) return;
-        for (Crack c : s.cracks) if (c.pos.equals(pos)) return;
+        if (pos == null || Crack.anyAt(s.cracks, pos)) return;
         Crack crack = new Crack(pos, slot, ImpactMath.crackId(player.getId(), slot), now);
         s.cracks.add(crack);
-        level.destroyBlockProgress(crack.id, pos, 0);
+        crack.show(level);
     }
 
     private static int freeSlot(State s) {
-        outer:
         for (int slot = 0; slot < ImpactMath.MAX_CRACKS; slot++) {
-            for (Crack c : s.cracks) if (c.slot == slot) continue outer;
-            return slot;
+            if (!slotTaken(s, slot)) return slot;
         }
         return -1;
     }
 
-    private static void setStage(ServerLevel level, Crack c, int stage) {
-        c.stage = Math.min(9, stage);
-        level.destroyBlockProgress(c.id, c.pos, c.stage);
+    private static boolean slotTaken(State s, int slot) {
+        for (Crack c : s.cracks) if (c.slot == slot) return true;
+        return false;
     }
 
     static void settle(State s, long now) {
@@ -374,13 +417,12 @@ public final class ImpactServer {
 
     static void clearCracks(State s) {
         if (s.crackLevel != null) {
-            for (Crack c : s.cracks) s.crackLevel.destroyBlockProgress(c.id, c.pos, -1);
+            for (Crack c : s.cracks) c.erase(s.crackLevel);
         }
         s.cracks.clear();
         s.crackExpire = -1;
     }
 
-    // a crowd giving one player ki: the ground under them starts to give
     public static void groupShare(ServerPlayer player, int tier, float progress, long now) {
         if (!ZeroConfig.SERVER.cracks.get()) return;
         State s = state(player);

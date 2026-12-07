@@ -17,13 +17,11 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.ArrayList;
 import java.util.List;
 
-// kami's watch: an arrow at the screen edge for each power sensed in the dimension, with how far away it is
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class KamiWatchClient {
-    // the server refreshes every two seconds; markers go if it stops
-    private static final int LIFE = 80;
+    private static final int MARKER_LIFE_TICKS = 80;
     private static final List<KamiWatchS2C.Entry> ENTRIES = new ArrayList<>();
-    private static int age = LIFE + 1;
+    private static int age = MARKER_LIFE_TICKS + 1;
     private static int drawn;
 
     private KamiWatchClient() {
@@ -32,7 +30,7 @@ public final class KamiWatchClient {
     public static void received(KamiWatchS2C msg) {
         ENTRIES.clear();
         ENTRIES.addAll(msg.entries());
-        age = msg.entries().isEmpty() ? LIFE + 1 : 0;
+        age = msg.entries().isEmpty() ? MARKER_LIFE_TICKS + 1 : 0;
     }
 
     @SubscribeEvent
@@ -40,7 +38,7 @@ public final class KamiWatchClient {
         if (event.phase != TickEvent.Phase.END || ENTRIES.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && mc.isPaused()) return;
-        if (mc.player == null || ++age > LIFE) ENTRIES.clear();
+        if (mc.player == null || ++age > MARKER_LIFE_TICKS) ENTRIES.clear();
     }
 
     @SubscribeEvent
@@ -52,7 +50,7 @@ public final class KamiWatchClient {
         GuiGraphics g = event.getGuiGraphics();
         int w = event.getWindow().getGuiScaledWidth(), h = event.getWindow().getGuiScaledHeight();
         float partial = event.getPartialTick();
-        float fade = Math.min(1f, (LIFE - age) / 20f);
+        float fade = Math.min(1f, (MARKER_LIFE_TICKS - age) / 20f);
         int alpha = (int) (230 * Math.max(0.15f, fade));
         for (KamiWatchS2C.Entry e : ENTRIES) {
             double dx = e.x() - mc.player.getX(), dz = e.z() - mc.player.getZ();

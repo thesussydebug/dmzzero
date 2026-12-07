@@ -16,7 +16,6 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// villagers know heroes and villains by dragonminez's alignment: discounts for the good, higher prices, fleeing villagers and angry golems for the evil
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Villages {
 
@@ -31,7 +30,6 @@ public final class Villages {
         return VillageMath.standing(band == AlignmentBand.GOOD, band == AlignmentBand.EVIL);
     }
 
-    /** After vanilla works out its own discounts for this customer, heroes get theirs and villains pay more. */
     public static int adjustPrices(AbstractVillager villager, Player player) {
         if (player.level().isClientSide()) return 0;
         VillageMath.Standing s = standing(player);
@@ -47,7 +45,6 @@ public final class Villages {
         return changed;
     }
 
-    /** Villagers treat this one like a zombie: they run when it comes close. */
     public static boolean scaresVillagers(LivingEntity e) {
         return e instanceof Player p && ZeroConfig.SERVER.villagersFlee.get() && standing(p) == VillageMath.Standing.VILLAIN;
     }
@@ -60,7 +57,6 @@ public final class Villages {
         return e instanceof Player p && ZeroConfig.SERVER.golemsAttack.get() && standing(p) == VillageMath.Standing.VILLAIN;
     }
 
-    // village golems go after villains; ones a player built answer to their builder, as in vanilla
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof IronGolem golem)) return;

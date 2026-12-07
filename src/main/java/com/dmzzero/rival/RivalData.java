@@ -5,7 +5,6 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.UUID;
 
-// the last player who beat you, and the score between you; kept in PlayerPersisted.dmzzero.rival
 public final class RivalData {
     private static final String ROOT = "dmzzero";
     private static final String RIVAL = "rival";
@@ -19,13 +18,9 @@ public final class RivalData {
     private static final String SHADOW = "shadow";
 
     public enum Win {
-        // not your rival
         NOT_RIVAL,
-        // first win since they last beat you
         BONUS,
-        // you already got even
         SETTLED,
-        // even again, but the last bonus was too recent
         COOLDOWN
     }
 
@@ -40,6 +35,10 @@ public final class RivalData {
         CompoundTag root = persisted.getCompound(ROOT);
         root.put(RIVAL, rival);
         persisted.put(ROOT, root);
+    }
+
+    private static boolean isCurrentRival(CompoundTag rival, UUID id) {
+        return rival.hasUUID(ID) && rival.getUUID(ID).equals(id);
     }
 
     public static UUID rival(CompoundTag persisted) {
@@ -63,12 +62,11 @@ public final class RivalData {
         return rivalTag(persisted).getLong(SINCE);
     }
 
-    // true when this made them a new rival
     public static boolean beatenBy(CompoundTag persisted, UUID winner, String winnerName, long nowMs) {
         CompoundTag r = rivalTag(persisted);
-        boolean same = r.hasUUID(ID) && r.getUUID(ID).equals(winner);
-        if (!same) {
-            r = onlyBonus(r);
+        boolean alreadyTheRival = isCurrentRival(r, winner);
+        if (!alreadyTheRival) {
+            r = keepBonusWait(r);
             r.putUUID(ID, winner);
             r.putLong(SINCE, nowMs);
         }
@@ -76,12 +74,13 @@ public final class RivalData {
         r.putInt(LOSSES, r.getInt(LOSSES) + 1);
         r.putBoolean(SETTLED, false);
         put(persisted, r);
-        return !same;
+        boolean madeANewRival = !alreadyTheRival;
+        return madeANewRival;
     }
 
     public static Win won(CompoundTag persisted, UUID loser, long nowMs, long cooldownMs) {
         CompoundTag r = rivalTag(persisted);
-        if (!r.hasUUID(ID) || !r.getUUID(ID).equals(loser)) return Win.NOT_RIVAL;
+        if (!isCurrentRival(r, loser)) return Win.NOT_RIVAL;
         r.putInt(WINS, r.getInt(WINS) + 1);
         Win result;
         if (r.getBoolean(SETTLED)) {
@@ -97,7 +96,6 @@ public final class RivalData {
         return result;
     }
 
-    // the rival's stats the last time you fought, for their shadow
     public record Snapshot(double maxHealth, double defense, long battlePower, double melee, double ki, int aura, long at) {
         public Snapshot scaled(double f) {
             if (f == 1.0) return this;
@@ -127,25 +125,23 @@ public final class RivalData {
         return r.contains(SHADOW) ? Snapshot.load(r.getCompound(SHADOW)) : null;
     }
 
-    // only your current rival; a new rival starts without one
     public static boolean snapshot(CompoundTag persisted, UUID of, Snapshot s) {
         CompoundTag r = rivalTag(persisted);
-        if (!r.hasUUID(ID) || !r.getUUID(ID).equals(of)) return false;
+        if (!isCurrentRival(r, of)) return false;
         r.put(SHADOW, s.save());
         put(persisted, r);
         return true;
     }
 
     public static void clear(CompoundTag persisted) {
-        CompoundTag kept = onlyBonus(rivalTag(persisted));
+        CompoundTag kept = keepBonusWait(rivalTag(persisted));
         CompoundTag root = persisted.getCompound(ROOT);
         if (kept.isEmpty()) root.remove(RIVAL);
         else root.put(RIVAL, kept);
         persisted.put(ROOT, root);
     }
 
-    // the wait between two bonuses outlasts the rivalry, or ending it and starting over would pay at once
-    private static CompoundTag onlyBonus(CompoundTag rival) {
+    private static CompoundTag keepBonusWait(CompoundTag rival) {
         CompoundTag kept = new CompoundTag();
         if (rival.contains(BONUS_AT)) kept.putLong(BONUS_AT, rival.getLong(BONUS_AT));
         return kept;

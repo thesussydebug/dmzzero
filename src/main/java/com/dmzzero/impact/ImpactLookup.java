@@ -9,7 +9,6 @@ import com.dragonminez.common.stats.character.Character;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// ties dmz form data to impact profiles, works on both sides (dmz syncs form configs to clients)
 public final class ImpactLookup {
     private static final Map<String, ImpactProfile> CACHE = new ConcurrentHashMap<>();
 
@@ -33,7 +32,6 @@ public final class ImpactLookup {
         return ImpactProfiles.lookup(race, group, form, stack, 0, false);
     }
 
-    // the first of the race's form groups that has this form
     public static String groupWith(String race, String form) {
         Map<String, FormConfig> groups = ConfigManager.getAllFormsForRace(race);
         if (groups == null) return null;
@@ -48,7 +46,6 @@ public final class ImpactLookup {
         return config != null && form != null ? find(config, form) : null;
     }
 
-    // what the player's current look hits like, base form included, tamed by how well they know it
     public static ImpactProfile current(StatsData data) {
         Character c = data.getCharacter();
         ImpactProfile form = forPlayer(data, c.getActiveFormGroup(), activeFormData(c), false);
@@ -74,7 +71,6 @@ public final class ImpactLookup {
                 ZeroConfig.read(ZeroConfig.SERVER.smoothAt, 0.5), ZeroConfig.read(ZeroConfig.SERVER.calmAt, 1.0));
     }
 
-    // share of the form's max mastery, synced to every client that sees the player
     public static double mastery(StatsData data, String group, FormConfig.FormData form, boolean stack) {
         return ImpactMath.masteryRatio(rawMastery(data, group, form == null ? null : form.getName(), stack),
                 form == null ? null : form.getMaxMastery());
@@ -92,7 +88,6 @@ public final class ImpactLookup {
         return c.getActiveFormData();
     }
 
-    // a reverting player also fires a form change, only going up counts
     public static boolean isAscent(String race, String oldGroup, String oldForm, String newGroup, String newForm, boolean stack) {
         if (newForm == null || newForm.isEmpty()) return false;
         if (oldForm == null || oldForm.isEmpty() || "base".equalsIgnoreCase(oldForm)) return true;

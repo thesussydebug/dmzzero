@@ -1,47 +1,45 @@
 package com.dmzzero.beam;
 
-// a beam fired low over the ground stirs it up along its path, the way fast flight leaves a wake
 public final class BeamWakeMath {
-    // at most 30 degrees up or down
-    private static final double MAX_SLOPE = 0.5;
-    // the wake starts a little way out from the caster's hands
+    private static final double SINE_OF_30_DEGREES = 0.5;
     public static final double START = 2.0;
+    private static final float SMALLEST_SIZE = 0.5f;
+    private static final float LARGEST_SIZE = 4f;
+    private static final float BASE_REACH_BLOCKS = 3;
+    private static final float REACH_BLOCKS_PER_SIZE = 2;
+    private static final double LOWEST_HEIGHT_ABOVE_GROUND = -0.5;
+    private static final double TOO_SHORT_TO_POINT = 1e-6;
 
     private BeamWakeMath() {
     }
 
     public static boolean skims(double dirY) {
-        return Math.abs(dirY) <= MAX_SLOPE;
+        return Math.abs(dirY) <= SINE_OF_30_DEGREES;
     }
 
-    /** How high above the surface a beam of this size still throws things up, in blocks. */
     public static double reach(float size) {
-        float s = Float.isFinite(size) ? Math.max(0.5f, Math.min(4f, size)) : 0.5f;
-        return 3 + 2 * s;
+        float s = Float.isFinite(size) ? Math.max(SMALLEST_SIZE, Math.min(LARGEST_SIZE, size)) : SMALLEST_SIZE;
+        return BASE_REACH_BLOCKS + REACH_BLOCKS_PER_SIZE * s;
     }
 
-    /** 1 right at the surface, fading to 0 at the reach; nothing below the ground. */
     public static float strength(double height, float size) {
-        if (Double.isNaN(height) || height < -0.5) return 0f;
+        if (Double.isNaN(height) || height < LOWEST_HEIGHT_ABOVE_GROUND) return 0f;
         double s = 1 - Math.max(0, height) / reach(size);
         return (float) Math.max(0, Math.min(1, s));
     }
 
-    /** How many spots along a beam this long are checked. */
     public static int samples(double length, double spacing, int max) {
         if (!(length >= START) || !(spacing > 0)) return 0;
         return (int) Math.min(max, Math.floor((length - START) / spacing) + 1);
     }
 
-    /** How far along the beam the i-th spot is (counted from 1). */
-    public static double sampleAt(int i, double spacing) {
-        return START + (i - 1) * spacing;
+    public static double sampleAt(int countedFromOne, double spacing) {
+        return START + (countedFromOne - 1) * spacing;
     }
 
-    /** A horizontal unit vector at right angles to the beam. */
     public static double[] side(double dx, double dz) {
         double len = Math.sqrt(dx * dx + dz * dz);
-        if (len < 1e-6) return new double[]{1, 0};
+        if (len < TOO_SHORT_TO_POINT) return new double[]{1, 0};
         return new double[]{-dz / len, dx / len};
     }
 }

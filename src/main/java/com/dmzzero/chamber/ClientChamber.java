@@ -4,7 +4,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 
-// what the server last told this client about the time chamber; plain fields so menus and mixins can read it
 public final class ClientChamber {
     private static final ResourceLocation DMZ_FONT = new ResourceLocation("dragonminez", "smooth");
     private static final long STALE_MS = 3000;
@@ -32,13 +31,11 @@ public final class ClientChamber {
         leftAt = 0;
     }
 
-    /** ChamberClockS2C: it comes once a second only while the time counts, so it goes stale by itself outside. */
     public static void setLeft(long ticks) {
         left = ticks;
         leftAt = System.currentTimeMillis();
     }
 
-    /** Ticks left in the chamber, or TimeLimit.NO_LIMIT while none are counted. */
     public static long left() {
         return System.currentTimeMillis() - leftAt < STALE_MS ? left : TimeLimit.NO_LIMIT;
     }
@@ -63,7 +60,6 @@ public final class ClientChamber {
         return active() ? tp : 1.0;
     }
 
-    // listed apart from dmz's own "HTC" line
     public static Component tooltipLine() {
         return Component.translatableWithFallback("gui.dmzzero.character_stats.tp_multiplier.chamber", "HTC Depth %s: x%s",
                         zone(), ChamberDepths.times(tpMultiplier()))

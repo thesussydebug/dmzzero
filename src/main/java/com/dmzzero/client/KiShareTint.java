@@ -21,12 +21,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// dmz draws the ki stream itself; this works out whose aura takes on whose colors. dmz already syncs
-// every donor's target, so nothing extra goes over the network
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class KiShareTint {
     private static final double RANGE = 64;
-    // read from the render thread by the aura mixin, only ever swapped
     private static volatile Map<Integer, float[][]> tints = Map.of();
     private static volatile float[] lastTint;
     private static int tinted;
@@ -97,7 +94,6 @@ public final class KiShareTint {
         return tinted;
     }
 
-    // dev test: one real player in single player, so the donor is made up
     static void setTest(int receiver, float[][] colors) {
         testReceiver = receiver;
         testColors = colors;

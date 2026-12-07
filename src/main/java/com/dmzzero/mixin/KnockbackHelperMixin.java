@@ -11,10 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// every heavy knockback in dmz goes through here: momentum punches, strike attacks, combos, the ki burst, world bosses
 @Mixin(value = KnockbackHelper.class, remap = false)
 public abstract class KnockbackHelperMixin {
-    // a giant shrugs off a much smaller fighter's knockback
     @ModifyVariable(method = "apply", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private static Vec3 dmzzero$giantSteady(Vec3 knock, LivingEntity target) {
         return Giants.steady(target, knock);

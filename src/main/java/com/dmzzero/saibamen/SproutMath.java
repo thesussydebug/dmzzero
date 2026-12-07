@@ -1,15 +1,12 @@
 package com.dmzzero.saibamen;
 
-// saibaman seeds grow one of dmz's six saibamen, at the odds dmz spawns them with
 public final class SproutMath {
-    // dmz's spawn weights for saga_saibaman1 to 6 (data/dragonminez/forge/biome_modifier/saibamans.json)
     private static final int[] WEIGHTS = {80, 70, 60, 45, 35, 25};
     private static final int TOTAL = 315;
 
     private SproutMath() {
     }
 
-    /** Which saibaman a seed grows, 1 to 6, from a roll in [0, 1). */
     public static int kind(double roll) {
         if (!(roll > 0)) return 1;
         int acc = 0;
@@ -24,7 +21,6 @@ public final class SproutMath {
         return "saga_saibaman" + Math.max(1, Math.min(WEIGHTS.length, kind));
     }
 
-    /** Game time the sprout climbs out. */
     public static long readyAt(long now, int seconds) {
         if (seconds <= 0) return now;
         long add = seconds * 20L;

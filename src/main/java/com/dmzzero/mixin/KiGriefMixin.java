@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// the null realm's stage is rebuilt for every battle, so ki can break it whatever the gamerule says (and nothing else there)
 @Mixin(value = MainGameRules.class, remap = false)
 public abstract class KiGriefMixin {
 

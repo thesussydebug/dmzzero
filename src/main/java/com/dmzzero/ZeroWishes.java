@@ -12,12 +12,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Every wish DMZ Zero adds to a dragon. */
 public final class ZeroWishes {
     private ZeroWishes() {
     }
 
-    /** Called each time DragonMineZ has read its wish lists again, which drops wishes that aren't in its files. */
     public static void addAll() {
         HealWish.addTo();
         ChamberWish.addTo();

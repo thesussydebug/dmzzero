@@ -2,7 +2,6 @@ package com.dmzzero.music;
 
 import java.util.function.IntUnaryOperator;
 
-// dmz's music discs, by the number in their sound and item ids. the constants' names are the config file's values
 public enum FightTrack {
     RANDOM(0),
     BULMA_IS_HAPPY(1),
@@ -45,37 +44,31 @@ public enum FightTrack {
     STYX_HELIX(38),
     STAY_ALIVE_REGAIN(39);
 
-    // the last of dmz's dragon ball discs; the ones after it are from other shows
-    private static final int LAST_DRAGON_BALL = 33;
+    private static final int LAST_DRAGON_BALL_DISC = 33;
     private final int number;
 
     FightTrack(int number) {
         this.number = number;
     }
 
-    /** The track to play: this one, or for RANDOM one of the Dragon Ball discs. {@code below} gives a number from 0 under its argument. */
     public FightTrack pick(IntUnaryOperator below) {
-        return this == RANDOM ? values()[1 + below.applyAsInt(LAST_DRAGON_BALL)] : this;
+        return this == RANDOM ? values()[1 + below.applyAsInt(LAST_DRAGON_BALL_DISC)] : this;
     }
 
-    /** The path of DMZ's sound for this track. */
     public String sound() {
         return "menu_music_" + number;
     }
 
-    /** The lang key of DMZ's disc for this track, "Music Disc - Dragon Ball Z - Angel" in English. */
     public String discKey() {
         return "item.dragonminez.music_disc_menu_music_" + number;
     }
 
-    /** A disc's name without its "Music Disc - " lead, or the whole name when it has none. */
     public static String withoutLead(String name) {
         int dash = name.indexOf(" - ");
         String rest = dash < 0 ? "" : name.substring(dash + 3).trim();
         return rest.isEmpty() ? name : rest;
     }
 
-    /** Just the track's own title: "Angel" out of "Music Disc - Dragon Ball Z - Angel". */
     public static String title(String discName) {
         return withoutLead(withoutLead(discName));
     }

@@ -7,6 +7,7 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.common.stats.character.Character;
+import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,14 +26,13 @@ public final class FormTimes {
     private static final String ROOT = "dmzzero";
     private static final String KEY = "formTime";
     private static final String STACK = "stack:";
-    private static final int TICKS_PER_SECOND = 20;
 
     private FormTimes() {
     }
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p) || p.tickCount % TICKS_PER_SECOND != 0) return;
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p) || p.tickCount % SharedConstants.TICKS_PER_SECOND != 0) return;
         if (!ZeroConfig.SERVER.diary.get()) return;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
         if (data == null || !data.getStatus().isHasCreatedCharacter()) return;

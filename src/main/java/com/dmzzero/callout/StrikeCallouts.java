@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// yamcha always shouted "Wolf Fang Fist!": a strike attack's name goes to dmz zero clients nearby, shown like a ki technique's
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class StrikeCallouts {
     private static final double RANGE = 64;
@@ -32,7 +31,6 @@ public final class StrikeCallouts {
     }
 
     public static void send(ServerPlayer p, String name, String technique, int color) {
-        // a lang key goes whole, for the client to translate; typed names are cut to a callout's length
         String sendable = CalloutMath.isNameKey(name) && name.length() <= CalloutS2C.MAX_TEXT ? name : CalloutMath.clean(name);
         String id = technique == null || technique.length() > CalloutS2C.MAX_TEXT ? "" : technique;
         if (sendable == null && id.isEmpty()) return;

@@ -6,7 +6,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// the ticks you have left in the time chamber, once a second while they're being counted
 public record ChamberClockS2C(long left) {
     public static void encode(ChamberClockS2C msg, FriendlyByteBuf buf) {
         buf.writeVarLong(msg.left);

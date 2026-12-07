@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// dmz treats party members as friends, so their ki goes straight through each other; not in a duel or a battle
 @Mixin(value = TargetHelper.class, remap = false)
 public abstract class TargetHelperMixin {
 

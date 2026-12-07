@@ -32,8 +32,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// goku, gohan and piccolo trained standing under waterfalls. stand still on the ground with falling water from your head
-// up, and every few seconds it pays a little TP, up to a count each in-game day
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class WaterfallTraining {
     private static final String ROOT = "dmzzero";
@@ -55,7 +53,6 @@ public final class WaterfallTraining {
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
-        // once a second, on each player's own count, so players don't all land on the same tick
         if (p.tickCount % 20 != 0 || !ZeroConfig.SERVER.waterfall.get()) return;
         long start = TickCost.start();
         second(p);
@@ -77,14 +74,12 @@ public final class WaterfallTraining {
         UNDER.clear();
     }
 
-    /** One second of a player's training; the seconds they've now stood still under the falls. The self-test calls it by hand. */
     public static int second(ServerPlayer p) {
         UUID id = p.getUUID();
         if (!stands(p) || !underFalls(p.serverLevel(), p.blockPosition(), ZeroConfig.SERVER.waterfallHeight.get())) {
             UNDER.remove(id);
             return 0;
         }
-        // the falls pour over your head, but you breathe while you train under them
         p.setAirSupply(p.getMaxAirSupply());
         Stint s = UNDER.get(id);
         if (s == null) {
@@ -93,7 +88,7 @@ public final class WaterfallTraining {
             s.z = p.getZ();
             UNDER.put(id, s);
         }
-        boolean still = WaterfallMath.still(p.getX() - s.x, p.getZ() - s.z, WaterfallMath.DRIFT);
+        boolean still = WaterfallMath.still(p.getX() - s.x, p.getZ() - s.z, WaterfallMath.STILL_DRIFT_PER_SECOND);
         s.x = p.getX();
         s.z = p.getZ();
         s.seconds = WaterfallMath.next(s.seconds, true, still);
@@ -110,7 +105,6 @@ public final class WaterfallTraining {
         return p.isAlive() && !p.isSpectator() && !p.isCreative() && !p.isPassenger() && !p.getAbilities().flying && Touchdowns.grounded(p);
     }
 
-    /** Falling water in every block from the head up, this many blocks high. Source water, a pool or a waterlogged block, isn't a waterfall. */
     public static boolean underFalls(ServerLevel level, BlockPos feet, int height) {
         BlockPos.MutableBlockPos pos = feet.mutable();
         for (int i = 0; i < height; i++) {
@@ -165,7 +159,6 @@ public final class WaterfallTraining {
         data.put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    /** Self-test only: how many payments the player has had today. */
     public static void setToday(ServerPlayer p, int count) {
         save(p, PlowMath.day(p.serverLevel().getGameTime()), count);
     }

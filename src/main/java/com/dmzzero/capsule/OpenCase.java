@@ -7,9 +7,6 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.stream.IntStream;
 
-// the server's compartments of an open case, saved into the case on every change. the case is known by its slot and by
-// holding exactly what was last saved, not by its ItemStack object, which vanilla may replace with an equal copy.
-// anything else in that slot shuts this for good, and nothing is written to it
 final class OpenCase extends SimpleContainer {
     private final Inventory inventory;
     private final int slot;
@@ -38,7 +35,6 @@ final class OpenCase extends SimpleContainer {
         saved = CaseContents.saved(held).copy();
     }
 
-    // the rest is for mods that skip the slots: they can't put in what a case doesn't take, or take what left with it
     @Override
     public boolean canPlaceItem(int index, ItemStack stack) {
         return there() && CaseContents.accepts(stack);

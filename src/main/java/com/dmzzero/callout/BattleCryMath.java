@@ -15,30 +15,24 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 
-/** What a player wrote to shout for a technique instead of its name: cleaned, kept with their character, and previewed. */
 public final class BattleCryMath {
     public static final int MAX_LENGTH = CalloutMath.MAX_LENGTH;
-    /** DMZ builds an id from the maker's name and the technique's, up to 81 characters. */
     public static final int MAX_ID = 128;
     public static final int MAX_CRIES = Techniques.MAX_UNLOCKED_TECHNIQUES;
-    // minecraft refuses a mod packet over 32767 bytes from a client
     static final int BATCH_BYTES = 30_000;
     private static final int MAX_LOGGED = 8;
     private static final String ROOT = "dmzzero";
     private static final String CRIES = "cries";
     private static final Pattern SPACES = Pattern.compile("[\\p{Z}\\p{Cc}]+");
-    // what CalloutMath.clean leaves in: direction marks, zero-width and private characters, halves of a pair, blank letters
     private static final Pattern UNSEEN = Pattern.compile("[\\p{Cf}\\p{Cs}\\p{Co}\\p{Cn}\\u115F\\u1160\\u2800\\u3164\\uFFA0]");
     private static final Pattern VISIBLE = Pattern.compile("[\\p{L}\\p{N}\\p{P}\\p{S}]");
 
     private BattleCryMath() {
     }
 
-    /** A technique's new cry, or an empty one to go back to its name. */
     public record Change(String id, String cry) {
     }
 
-    /** A player's cries after a save, what it changed, and why the first refused change was refused (null when none was). */
     public record Saved(Map<String, String> cries, List<Change> changed, String refusal) {
         public String result() {
             if (!changed.isEmpty()) return "saved";
@@ -46,16 +40,13 @@ public final class BattleCryMath {
         }
     }
 
-    /** A typed cry, safe to show to others. Null when there's nothing left to see. */
     public static String clean(String raw) {
         if (raw == null) return null;
         String s = CalloutMath.clean(UNSEEN.matcher(SPACES.matcher(raw).replaceAll(" ")).replaceAll(""));
-        // a cut at the length limit can leave half a pair at the end
         if (s != null && Character.isHighSurrogate(s.charAt(s.length() - 1))) s = CalloutMath.clean(s.substring(0, s.length() - 1));
         return s != null && VISIBLE.matcher(s).find() ? s : null;
     }
 
-    /** Whether a cleaned cry can be shouted. Clients translate a technique's lang key, so a cry typed as one is refused. */
     public static boolean shoutable(String clean) {
         return !CalloutMath.isNameKey(clean);
     }
@@ -64,13 +55,11 @@ public final class BattleCryMath {
         return id != null && !id.isEmpty() && id.length() <= MAX_ID;
     }
 
-    /** One technique's cry, or null. A tampered one is cleaned like any other. */
     public static String cry(CompoundTag persisted, String id) {
         String clean = clean(persisted.getCompound(ROOT).getCompound(CRIES).getString(id));
         return clean != null && shoutable(clean) ? clean : null;
     }
 
-    /** Every cry by technique id, in id order. */
     public static Map<String, String> read(CompoundTag persisted) {
         Map<String, String> out = new TreeMap<>();
         for (String id : persisted.getCompound(ROOT).getCompound(CRIES).getAllKeys()) {
@@ -90,10 +79,6 @@ public final class BattleCryMath {
         persisted.put(ROOT, root);
     }
 
-    /**
-     * Puts a player's changes into their cries. Cries of techniques they no longer have are dropped on the way, except those a
-     * form lends and takes back.
-     */
     public static Saved apply(Map<String, String> now, List<Change> changes, Predicate<String> unlocked, Predicate<String> lent) {
         Map<String, String> cries = new TreeMap<>(now);
         cries.keySet().removeIf(id -> !unlocked.test(id) && !lent.test(id));
@@ -124,7 +109,6 @@ public final class BattleCryMath {
         return before == null && kept >= MAX_CRIES ? "full" : null;
     }
 
-    /** Changes split so that each part fits in one packet. */
     public static List<List<Change>> batches(List<Change> changes) {
         List<List<Change>> out = new ArrayList<>();
         int bytes = 0;
@@ -146,7 +130,6 @@ public final class BattleCryMath {
         return s.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    /** What a save put in, for the server's log: the first few, then how many more. */
     public static String logLine(List<Change> changed) {
         List<String> parts = new ArrayList<>();
         for (Change c : changed.subList(0, Math.min(MAX_LOGGED, changed.size()))) {
@@ -156,20 +139,17 @@ public final class BattleCryMath {
         return String.join(", ", parts) + (more > 0 ? " and " + more + " more" : "");
     }
 
-    /** The cries as /dmzzero inspect lists them. */
     public static List<String> listed(CompoundTag persisted) {
         List<String> out = new ArrayList<>();
         read(persisted).forEach((id, cry) -> out.add(idText(id) + " \"" + cry + "\""));
         return out;
     }
 
-    // an id comes from names players typed, so it's cleaned before a log or chat shows it
     private static String idText(String id) {
         String clean = clean(id);
         return clean == null ? "?" : clean;
     }
 
-    /** What the callouts show for this text: a held ki attack's chant and finish, or the whole shout. Null with nothing to shout. */
     public static String preview(String text, boolean strike, String stack, boolean chant) {
         String clean = CalloutMath.clean(text);
         if (clean == null) return null;
@@ -179,7 +159,6 @@ public final class BattleCryMath {
         return started == null ? CalloutMath.whole(beats, clean) : started + " " + CalloutMath.finale(beats);
     }
 
-    /** Equipped techniques in slot order (a slot below 0 is none), then the rest by name. */
     public static <T> List<T> ordered(List<T> all, ToIntFunction<T> slot, Function<T, String> name, Function<T, String> id) {
         List<T> out = new ArrayList<>(all);
         out.sort(Comparator.<T>comparingInt(t -> slot.applyAsInt(t) < 0 ? Integer.MAX_VALUE : slot.applyAsInt(t))

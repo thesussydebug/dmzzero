@@ -16,8 +16,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// dmz's ki bar during ki boost's overcharge: the number reads past 100% while the bar itself stays full. the client's
-// own ki is clamped to full, so the value above it comes from the server (ClientOvercharge)
 @Mixin(value = HudBar.class, remap = false)
 public abstract class HudBarOverchargeMixin {
     @Shadow
@@ -33,7 +31,6 @@ public abstract class HudBarOverchargeMixin {
         dmzzero$ki = kind == HudStatNumberAnimator.StatKind.KI;
     }
 
-    // the number's smoother, the second one update() feeds; the bar's fill keeps dmz's clamped value
     @Redirect(method = "update", require = 0, at = @At(value = "INVOKE", ordinal = 1,
             target = "Lcom/dragonminez/client/gui/hud/HudSmoother;update(F)F"))
     private float dmzzero$number(HudSmoother smoother, float value) {

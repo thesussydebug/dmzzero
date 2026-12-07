@@ -8,7 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// the scouter ping key: mark what you're aiming at (an entity, or else the spot) for your channel
 public record ScouterPingC2S(int entityId, double x, double y, double z) {
 
     public static void encode(ScouterPingC2S msg, FriendlyByteBuf buf) {

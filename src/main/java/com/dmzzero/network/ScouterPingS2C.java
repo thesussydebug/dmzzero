@@ -7,18 +7,18 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a mark from the scouter network: someone's ping, or a power spike your scouter picked up
 public record ScouterPingS2C(int kind, int channel, String sender, String label, double x, double y, double z,
                              int entityId, double bp, double from) {
     public static final int PING = 0;
     public static final int SPIKE = 1;
+    private static final int MAX_SENDER = 64;
+    private static final int MAX_LABEL = 128;
 
     public static void encode(ScouterPingS2C msg, FriendlyByteBuf buf) {
         buf.writeByte(msg.kind);
         buf.writeByte(msg.channel);
-        buf.writeUtf(msg.sender, 64);
-        // a named mob's label can pass the limit, and writeUtf throws then
-        buf.writeUtf(msg.label.length() > 128 ? msg.label.substring(0, 128) : msg.label, 128);
+        buf.writeUtf(msg.sender, MAX_SENDER);
+        buf.writeUtf(labelWithinLimit(msg.label), MAX_LABEL);
         buf.writeDouble(msg.x);
         buf.writeDouble(msg.y);
         buf.writeDouble(msg.z);
@@ -27,8 +27,12 @@ public record ScouterPingS2C(int kind, int channel, String sender, String label,
         buf.writeDouble(msg.from);
     }
 
+    private static String labelWithinLimit(String label) {
+        return label.length() > MAX_LABEL ? label.substring(0, MAX_LABEL) : label;
+    }
+
     public static ScouterPingS2C decode(FriendlyByteBuf buf) {
-        return new ScouterPingS2C(buf.readByte(), buf.readByte(), buf.readUtf(64), buf.readUtf(128), buf.readDouble(), buf.readDouble(),
+        return new ScouterPingS2C(buf.readByte(), buf.readByte(), buf.readUtf(MAX_SENDER), buf.readUtf(MAX_LABEL), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readVarInt() - 1, buf.readDouble(), buf.readDouble());
     }
 

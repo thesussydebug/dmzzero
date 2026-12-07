@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Every Glind spell, in the order Second Function steps through them. */
 public final class Spells {
     private static final Map<String, Spell> ALL = new LinkedHashMap<>();
 
@@ -34,7 +33,6 @@ public final class Spells {
         return id == null ? null : ALL.get(id);
     }
 
-    /** Switched on, read the server's way on either side. */
     public static boolean on(String id) {
         Spell spell = get(id);
         return spell != null && ZeroConfig.read(spell.toggle(), false);

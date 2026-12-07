@@ -28,8 +28,6 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.UUID;
 
-// senzu beans a player picks up go into a senzu bag they carry. /dmzzero senzustore off|on is each player's choice,
-// kept in PlayerPersisted.dmzzero.noSenzuStore
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class AutoStore {
     private static final String ROOT = "dmzzero";
@@ -46,21 +44,17 @@ public final class AutoStore {
                         .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false)))));
     }
 
-    // low, so a claim or protection mod that refuses the pickup goes first
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onPickup(EntityItemPickupEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getResult() != Event.Result.DEFAULT) return;
         ItemEntity item = event.getItem();
         ItemStack beans = item.getItem();
         if (!SenzuBagItem.isAllowed(beans) || !ZeroConfig.SERVER.senzuAutoStore.get() || off(player)) return;
-        // vanilla only checks who the item is meant for after this event
         UUID target = ((ItemEntityAccess) item).dmzzero$target();
         if (target != null && !target.equals(player.getUUID())) return;
-        // with all of it stored, allow: vanilla then finishes the pickup with nothing left to add
         if (store(player, beans) > 0 && beans.isEmpty()) event.setResult(Event.Result.ALLOW);
     }
 
-    /** Moves as many of the beans as fit into the senzu bags the player carries, shrinking the stack. */
     public static int store(Player player, ItemStack beans) {
         int before = beans.getCount();
         Inventory inventory = player.getInventory();
@@ -75,7 +69,6 @@ public final class AutoStore {
         return before - beans.getCount();
     }
 
-    // dmz's own right-click onto a slot, with a throwaway slot holding the beans, so its rules and 64-bean limit apply
     private static void intoDmzBag(ItemStack bag, ItemStack beans, Player player) {
         SimpleContainer holder = new SimpleContainer(1);
         holder.setItem(0, beans);

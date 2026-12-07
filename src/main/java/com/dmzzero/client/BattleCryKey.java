@@ -11,7 +11,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
-// ' opens the battle cries, on any server: the screen says when there's nothing to write
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class BattleCryKey {
     public static final KeyMapping OPEN = new KeyMapping("key.dmzzero.battle_cries", KeyConflictContext.IN_GAME,

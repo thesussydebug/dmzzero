@@ -10,6 +10,7 @@ import com.dmzzero.scouter.Scouters;
 import com.dmzzero.sense.PowerSense;
 import com.dragonminez.common.util.CuriosUtil;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
@@ -18,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -45,7 +47,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 
-// the scouter ping key (registered in ZeroKeys), and the marks pings and power spikes leave on screen
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class ScouterClient {
     public static final KeyMapping PING = new KeyMapping("key.dmzzero.scouter_ping", KeyConflictContext.IN_GAME,
@@ -70,7 +71,6 @@ public final class ScouterClient {
     private static final class Mark {
         final ScouterPingS2C msg;
         final int life;
-        // marks belong to the world they were made in
         final ResourceKey<Level> world;
         int age;
 
@@ -83,7 +83,7 @@ public final class ScouterClient {
         Vec3 position(Minecraft mc, float partial) {
             if (msg.entityId() >= 0 && mc.level != null) {
                 Entity e = mc.level.getEntity(msg.entityId());
-                if (e != null) return e.getPosition(partial).add(0, e.getBbHeight() + 0.4, 0);
+                if (e != null) return overHead(e, partial);
             }
             return new Vec3(msg.x(), msg.y() + 0.4, msg.z());
         }
@@ -188,44 +188,51 @@ public final class ScouterClient {
         return Math.max(0f, Math.min(1f, t / 4f) * Math.min(1f, (m.life - t) / 30f));
     }
 
-    // labels over the target, drawn through walls like a nametag
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || MARKS.isEmpty() || !ZeroConfig.CLIENT.pingLabels.get()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
         Camera cam = event.getCamera();
-        Vec3 cp = cam.getPosition();
         float partial = event.getPartialTick();
         PoseStack ps = event.getPoseStack();
-        Font font = mc.font;
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         String self = mc.player.getGameProfile().getName();
         for (Mark m : MARKS) {
             int alpha = (int) (255 * fade(m, partial));
             if (alpha < 8) continue;
             Vec3 at = m.position(mc, partial);
-            double dist = at.distanceTo(cp);
             String text = text(m.msg, mc.player.position().distanceTo(at), self);
             lastText = text;
             drawn++;
-            float scale = (float) (LABEL_SCALE * TextSize.scale() * Mth.clamp(dist / 6.0, 1.0, 20.0));
-            ps.pushPose();
-            ps.translate(at.x - cp.x, at.y - cp.y, at.z - cp.z);
-            ps.mulPose(cam.rotation());
-            ps.scale(-scale, -scale, scale);
-            Matrix4f matrix = ps.last().pose();
-            float x = -font.width(text) / 2f;
-            // a spike sits a line above a ping on the same target
-            float y = m.msg.kind() == ScouterPingS2C.SPIKE ? -font.lineHeight - 2 : 0;
-            int argb = (alpha << 24) | (color(m.msg) & 0xFFFFFF);
-            font.drawInBatch(text, x, y, argb, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, (alpha / 2) << 24, 0xF000F0);
-            ps.popPose();
+            label(ps, cam, buffers, at, text, m.msg.kind() == ScouterPingS2C.SPIKE ? 1 : 0, alpha, color(m.msg));
         }
         buffers.endBatch();
     }
 
-    // an arrow at the edge of the screen for marks behind or beside you
+    static Vec3 overHead(Entity e, float partial) {
+        return e.getPosition(partial).add(0, e.getBbHeight() + 0.4, 0);
+    }
+
+    static void label(PoseStack ps, Camera cam, MultiBufferSource.BufferSource buffers, Vec3 at, String text, int linesUp, int alpha, int rgb) {
+        Font font = Minecraft.getInstance().font;
+        Vec3 cp = cam.getPosition();
+        float scale = (float) (LABEL_SCALE * TextSize.scale() * Mth.clamp(at.distanceTo(cp) / 6.0, 1.0, 20.0));
+        ps.pushPose();
+        ps.translate(at.x - cp.x, at.y - cp.y, at.z - cp.z);
+        ps.mulPose(cam.rotation());
+        ps.scale(-scale, -scale, scale);
+        Matrix4f matrix = ps.last().pose();
+        float y = -linesUp * (font.lineHeight + 2);
+        int argb = (alpha << 24) | (rgb & 0xFFFFFF);
+        float x = -font.width(text) / 2f;
+        RenderSystem.disableDepthTest();
+        font.drawInBatch(text, x, y, argb, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, (alpha / 2) << 24, LightTexture.FULL_BRIGHT);
+        buffers.endBatch();
+        font.drawInBatch(text, x, y, argb, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+        ps.popPose();
+    }
+
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         if (MARKS.isEmpty() || !ZeroConfig.CLIENT.pingLabels.get()) return;

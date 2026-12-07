@@ -16,8 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-// the time chamber training menu: the opponents you can refight, each with a Fight button that asks how many. the
-// search stays when the server sends the menu again (after Send away)
 public final class TrainingScreen extends SearchListScreen {
     private static final int BUTTON_W = 56;
     private static final int BUTTON_H = 18;
@@ -30,7 +28,6 @@ public final class TrainingScreen extends SearchListScreen {
     private TrainingMenuS2C.Foe picking;
     private EditBox howMany;
 
-    // a section header, an opponent, or a line saying what will show up there
     private record Row(Component text, Component detail, TrainingMenuS2C.Foe foe, boolean header) {
     }
 
@@ -40,7 +37,6 @@ public final class TrainingScreen extends SearchListScreen {
         find("");
     }
 
-    /** Opens the menu, or refreshes it in place when it's already open. */
     public static void show(TrainingMenuS2C menu) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof TrainingScreen open) {
@@ -104,7 +100,6 @@ public final class TrainingScreen extends SearchListScreen {
     protected Button rowButton(int row, int right, int y) {
         TrainingMenuS2C.Foe foe = rows.get(row).foe();
         if (foe == null) return null;
-        // every row's button says Fight, so the narrator also names who
         return Button.builder(Component.translatableWithFallback("gui.dmzzero.training.fight", "Fight"), b -> fight(foe))
                 .createNarration(plain -> Component.translatableWithFallback("gui.dmzzero.training.fight_who", "Fight %s", TrainingText.name(foe)))
                 .bounds(right - BUTTON_W - 4, y + (ROW - BUTTON_H) / 2, BUTTON_W, BUTTON_H).build();
@@ -125,7 +120,6 @@ public final class TrainingScreen extends SearchListScreen {
         return Math.max(0, menu.max() - menu.out());
     }
 
-    // Fight asks how many first; the box starts at the quest's count, cut to the room left
     private void fight(TrainingMenuS2C.Foe foe) {
         picking = foe;
         howMany = new EditBox(font, 0, 0, 60, 18, Component.translatableWithFallback("gui.dmzzero.training.how_many", "How many?"));
@@ -136,7 +130,6 @@ public final class TrainingScreen extends SearchListScreen {
         howMany.moveCursorToEnd();
     }
 
-    // more than the limit isn't asked again: the server puts out as many as there's room for
     private void spawn() {
         if (picking == null) return;
         int wanted;
@@ -171,7 +164,6 @@ public final class TrainingScreen extends SearchListScreen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (picking != null) {
-            // a button reached with Tab presses itself, so Enter on Back goes back
             if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) && !(getFocused() instanceof Button)) {
                 spawn();
                 return true;
@@ -213,7 +205,6 @@ public final class TrainingScreen extends SearchListScreen {
         }
     }
 
-    // laid out like vanilla's confirm screens: the list steps aside, a question and its buttons sit on the plain background
     private void drawPrompt(GuiGraphics g) {
         int cx = width / 2, cy = height / 2;
         g.drawCenteredString(font, title, cx, 8, GOLD);
@@ -223,7 +214,6 @@ public final class TrainingScreen extends SearchListScreen {
                 cx, cy - 22, MUTED);
     }
 
-    /** For the autotest: types {@code query} (null leaves it) and says what the menu shows. */
     public static String probe(String query) {
         if (!(Minecraft.getInstance().screen instanceof TrainingScreen open) || open.searchBox() == null) return "no menu";
         if (query != null) open.searchBox().setValue(query);

@@ -13,30 +13,25 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-// what's in a capsule case. everything that reads or changes a case's capsules goes through here, by CaseStore's rules
 public final class CaseContents {
     public static final TagKey<Item> CAPSULES = ItemTags.create(new ResourceLocation(DMZZero.MOD_ID, "capsules"));
 
     private CaseContents() {
     }
 
-    /** Whether a case takes this. A datapack can't tag in a case or a shulker box, which would nest without end. */
     public static boolean accepts(ItemStack stack) {
         return stack.is(CAPSULES) && !(stack.getItem() instanceof CapsuleCaseItem)
                 && stack.getItem().canFitInsideContainerItems();
     }
 
-    /** One case, and not a stack of them. Commands can stack cases, and splitting that stack would copy the capsules. */
     public static boolean usable(ItemStack stack) {
         return stack.getItem() instanceof CapsuleCaseItem && stack.getCount() == 1;
     }
 
-    /** The entries exactly as the case has them saved. */
     public static ListTag saved(ItemStack capsuleCase) {
         return CaseStore.list(capsuleCase.getTag());
     }
 
-    /** The stack in each compartment. What was saved stays in even if the tag no longer lists it. */
     public static ItemStack[] load(ItemStack capsuleCase) {
         CompoundTag[] entries = CaseStore.byCompartment(saved(capsuleCase));
         ItemStack[] held = new ItemStack[CaseStore.COMPARTMENTS];
@@ -55,13 +50,11 @@ public final class CaseContents {
         if (tag.isEmpty()) capsuleCase.setTag(null);
     }
 
-    /** How many more of these the case has room for. */
     public static int room(ItemStack capsuleCase, ItemStack capsules) {
         if (!usable(capsuleCase) || !accepts(capsules)) return 0;
         return Arrays.stream(spread(load(capsuleCase), capsules, Integer.MAX_VALUE)).sum();
     }
 
-    /** Moves as many of the capsules as fit into the case, shrinking the stack. Returns how many moved. */
     public static int insert(ItemStack capsuleCase, ItemStack capsules) {
         if (!usable(capsuleCase) || !accepts(capsules)) return 0;
         ItemStack[] held = load(capsuleCase);
@@ -77,7 +70,6 @@ public final class CaseContents {
         return moved;
     }
 
-    /** The case's capsules, one stack per kind with all of that kind in it. */
     public static List<ItemStack> kinds(ItemStack capsuleCase) {
         List<ItemStack> kinds = new ArrayList<>();
         for (ItemStack stack : load(capsuleCase)) {

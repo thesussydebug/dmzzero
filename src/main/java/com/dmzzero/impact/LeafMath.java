@@ -2,9 +2,7 @@ package com.dmzzero.impact;
 
 import com.dmzzero.beam.BeamMath.V;
 
-// shockwaves, booms and smashes near trees tear leaves loose, and charging ki shakes a few loose
 public final class LeafMath {
-    /** Farthest a blast looks for leaves, in blocks, so a big one stays cheap. */
     public static final int MAX_REACH = 12;
     public static final double MAX_CHARGE_REACH = 6;
 
@@ -16,7 +14,6 @@ public final class LeafMath {
         return Math.min(MAX_CHARGE_REACH, 4 + 0.5 * (1 + Math.max(0, tier)) * Math.min(1f, strength));
     }
 
-    /** A torn leaf's speed: straight out from the blast and a little up, faster closer in. */
     public static V velocity(V offset, double radius, float strength) {
         double flat = Math.hypot(offset.x(), offset.z());
         double r = Math.max(1, radius);

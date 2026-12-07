@@ -29,7 +29,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 
-// ki trails: with dmz's ki sense up, a fading line of the fighter's ki shows where they flew in the last five seconds
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class KiTrails {
     private static final int MAX_TRAILS = 16;
@@ -122,7 +121,6 @@ public final class KiTrails {
         if (event.getLevel().isClientSide()) TRAILS.clear();
     }
 
-    // for the dev autotest
     public static int trails() {
         return TRAILS.size();
     }

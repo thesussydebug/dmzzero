@@ -35,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// kami's watch: crouch still on kami's lookout and you sense every strong power in the dimension
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class KamiWatch {
     private static final int COST = TickCost.id("ki.kamiWatch", () -> KamiWatch.WATCHES.size());
@@ -108,7 +107,6 @@ public final class KamiWatch {
         sense(player);
     }
 
-    /** Standing on kami's lookout: inside one of its pieces, or right on top of one. */
     public static boolean onLookout(ServerLevel level, BlockPos pos) {
         Structure lookout = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(LOOKOUT);
         if (lookout == null) return false;
@@ -116,7 +114,6 @@ public final class KamiWatch {
                 || level.structureManager().getStructureWithPieceAt(pos.below(), lookout).isValid();
     }
 
-    /** Every strong power in the watcher's dimension, strongest first. Sends it to the watcher. */
     public static List<KamiWatchS2C.Entry> sense(ServerPlayer watcher) {
         List<LivingEntity> creatures = ZeroConfig.SERVER.watchCreatures.get() ? creatures(watcher.serverLevel()) : List.of();
         return sense(watcher, watcher.serverLevel().players(), creatures);
@@ -134,7 +131,6 @@ public final class KamiWatch {
         List<WatchMath.Power> powers = new ArrayList<>();
         for (ServerPlayer other : candidates) {
             if (other == watcher || !other.isAlive() || other.isSpectator() || other.level() != watcher.level()) continue;
-            // as with scouters: divine ki the watcher can't perceive, and the anti-ki cloak, keep a player off the watch
             if (com.dragonminez.common.racial.impl.GlindDivinity.isHiddenFrom(other, watcher) || com.dmzzero.scouter.Scouters.cloaked(other)) continue;
             StatsData d = stats(other);
             if (d == null || !d.getStatus().isHasCreatedCharacter() || d.getStatus().isAndroidUpgraded()) continue;
@@ -160,7 +156,6 @@ public final class KamiWatch {
                 color = d == null ? 0xFFFFFF : PowerSense.color(d.getCharacter().getActiveAuraColor());
                 name = PowerSense.knows(watcher, other, com.dmzzero.rival.Rivals.isRival(watcher, other.getUUID())) ? other.getGameProfile().getName() : "";
             } else {
-                // kami knows the creatures of his world
                 color = CreaturePower.color(e);
                 name = e.getName().getString();
             }
@@ -174,8 +169,6 @@ public final class KamiWatch {
         return entries;
     }
 
-    // dmz's and sparking's own creatures loaded in the level. dmz gives every mob a battle power, so vanilla ones are left out
-    // or zombies would fill the list. only the watchers' own refreshes walk it, every 2 seconds
     static List<LivingEntity> creatures(ServerLevel level) {
         List<LivingEntity> out = new ArrayList<>();
         for (Entity e : level.getAllEntities()) {
@@ -189,7 +182,6 @@ public final class KamiWatch {
         return id != null && (id.getNamespace().equals("dragonminez") || id.getNamespace().equals("dmzsparking"));
     }
 
-    // for players without dmz zero too: a line on the action bar
     static Component summary(ServerPlayer watcher, List<KamiWatchS2C.Entry> entries) {
         if (entries.isEmpty()) {
             return Component.translatableWithFallback("message.dmzzero.watch.none", "You sense no strong power anywhere in this world.")

@@ -36,19 +36,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// a technique's name shouted over the head of whoever fires it. the name comes with the projectile (TechniqueNames on the server
-// puts it in the custom name); dmz's, sparking's and overhaul's own techniques fired without one fall back to their lang names
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class Callouts {
     private static final double RANGE = 64;
     private static final int MAX_SHOWN = 10;
-    // dmz spawns a technique's projectile when charging starts and fires it on release, which is when it's shouted;
-    // a charge held longer than this is forgotten
-    private static final int PENDING_TICKS = 1200;
+    private static final int FORGET_CHARGE_AFTER_TICKS = 1200;
     private static final int MAX_PENDING = 64;
     private static final float SIZE = 0.032f;
+    private static final double ABOVE_HEAD = 0.85;
     private static final List<Pending> PENDING = new ArrayList<>();
-    // by the id of whoever shouted
     private static final Map<Integer, Callout> SHOWN = new LinkedHashMap<>();
     private static final List<String> RECENT = new ArrayList<>();
     private static int ticks;
@@ -59,7 +55,6 @@ public final class Callouts {
     private static final class Pending {
         final AbstractKiProjectile proj;
         final int born;
-        // the chant, worked out once the charge has run long enough to start one
         List<String> beats;
         int shown;
 
@@ -96,7 +91,6 @@ public final class Callouts {
         }
     }
 
-    // every dmz ki projectile marks itself firing when it's released, except lasers, which just start reaching out
     private static boolean fired(AbstractKiProjectile proj) {
         return proj.isFiring() || proj instanceof KiLaserEntity laser && laser.getBeamLength() > 0.5f;
     }
@@ -119,11 +113,9 @@ public final class Callouts {
         Iterator<Pending> it = PENDING.iterator();
         while (it.hasNext()) {
             Pending p = it.next();
-            // fired first: a shot that hits within the tick it fires is already removed when the client looks
             if (!fired(p.proj)) {
-                if (p.proj.isRemoved() || ticks - p.born > PENDING_TICKS) {
+                if (p.proj.isRemoved() || ticks - p.born > FORGET_CHARGE_AFTER_TICKS) {
                     it.remove();
-                    // a charge dropped unfired: its chant shrinks away instead of hanging there
                     if (p.shown > 0) fade(mc, p);
                     continue;
                 }
@@ -151,8 +143,6 @@ public final class Callouts {
         return readable(proj.hasCustomName() ? proj.getCustomName().getString() : null, proj.getTechniqueId());
     }
 
-    // the words to shout for a name from the server. it can still be a lang key: from a server on 0.17.13 or older, which
-    // sent dmz's keys as text and cut them short, or for a technique this client has no translation of
     static String readable(String name, String techniqueId) {
         if (name == null || name.isEmpty()) return langName(techniqueId);
         if (!CalloutMath.isNameKey(name)) return name;
@@ -161,7 +151,6 @@ public final class Callouts {
         return byId != null ? byId : CalloutMath.wordsOf(name);
     }
 
-    // a charge held past chantTicks starts the chant, one more part every chantTicks; the last part waits for the release
     private static void chant(Minecraft mc, Pending p) {
         if (!ZeroConfig.CLIENT.chant.get()) return;
         int every = ZeroConfig.CLIENT.chantTicks.get();
@@ -178,7 +167,6 @@ public final class Callouts {
             showChant(mc, owner, text, p.proj.getColor());
             return;
         }
-        // held at full size while the charge goes on
         Callout c = SHOWN.get(owner.getId());
         if (c != null && text.equals(c.text) && c.age >= CalloutMath.POP) c.age = CalloutMath.POP;
     }
@@ -194,11 +182,9 @@ public final class Callouts {
         boolean was = c != null && c.text != null && c.text.endsWith("...");
         shout(mc, owner, text, rgb);
         c = SHOWN.get(owner.getId());
-        // each new part bumps the callout a little instead of popping it in again
         if (was && c != null && text.equals(c.text)) c.age = CalloutMath.POP - 2;
     }
 
-    // "Kaioken x3" from dmz's own lang names for the stacked form, or null without one
     static String stackName(Entity owner) {
         if (!ZeroConfig.CLIENT.stackForms.get() || !(owner instanceof Player player)) return null;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
@@ -210,7 +196,6 @@ public final class Callouts {
         return I18n.get(groupKey) + " " + I18n.get(formKey);
     }
 
-    /** CalloutS2C: a strike attack landed. */
     public static void strike(int entityId, String name, String technique, int rgb) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || !enabled()) return;
@@ -220,7 +205,6 @@ public final class Callouts {
         if (clean != null) shout(mc, owner, CalloutMath.shout(clean), rgb);
     }
 
-    /** Where a fighter's technique is gathering, for GatherEnergy: the charging ball, or null. */
     public static AbstractKiProjectile charging(Entity owner) {
         Minecraft mc = Minecraft.getInstance();
         for (Pending p : PENDING) {
@@ -234,7 +218,6 @@ public final class Callouts {
         if (owner.distanceToSqr(mc.player) > RANGE * RANGE) return;
         Callout c = SHOWN.get(owner.getId());
         if (c != null && CalloutMath.repeat(c.text, text, ticks - c.lastShout)) {
-            // a callout still popping in finishes its pop; one already up just stays up
             if (c.age >= CalloutMath.POP) c.age = CalloutMath.REFRESHED_AGE;
             c.lastShout = ticks;
             return;
@@ -288,7 +271,7 @@ public final class Callouts {
             float scale = Mth.lerp(partial, CalloutMath.scale(c.age), CalloutMath.scale(c.age + 1));
             if (scale <= 0.01f) continue;
             double x = Mth.lerp(partial, owner.xo, owner.getX());
-            double y = Mth.lerp(partial, owner.yo, owner.getY()) + owner.getBbHeight() + 0.85 + CalloutMath.rise((int) age);
+            double y = Mth.lerp(partial, owner.yo, owner.getY()) + owner.getBbHeight() + ABOVE_HEAD + CalloutMath.rise((int) age);
             double z = Mth.lerp(partial, owner.zo, owner.getZ());
             FormattedCharSequence seq = Component.literal(c.text).getVisualOrderText();
             pose.pushPose();
@@ -302,7 +285,10 @@ public final class Callouts {
         buffers.endBatch();
     }
 
-    // for the dev autotest
+    static double topAboveHead() {
+        return ABOVE_HEAD + CalloutMath.rise(CalloutMath.LIFE) + SIZE * TextSize.scale() * Minecraft.getInstance().font.lineHeight / 2.0;
+    }
+
     public static List<String> recent() {
         return List.copyOf(RECENT);
     }

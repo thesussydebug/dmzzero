@@ -9,7 +9,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// the answer to SenzuBushInfoC2S: hours is 0 once the bush is ripe
 public record SenzuBushInfoS2C(BlockPos pos, boolean tracked, int hours, String owner) {
 
     public static void encode(SenzuBushInfoS2C msg, FriendlyByteBuf buf) {

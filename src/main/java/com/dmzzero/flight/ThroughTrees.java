@@ -14,10 +14,7 @@ import net.minecraftforge.common.Tags;
 
 import java.util.List;
 
-// fast flight breaks the leaves and glass ahead, so a flyer goes through a tree instead of stopping dead against it.
-// dmz also hurts a flyer who hits something side-on at speed, and a cleared path spares them that
 public final class ThroughTrees {
-    // a little wider than the player, so clipping a branch with a shoulder doesn't stop them
     private static final double HALF_WIDTH = 0.45;
     private static final int MAX_CELLS = 160;
     private static final int MAX_BREAKS = 24;

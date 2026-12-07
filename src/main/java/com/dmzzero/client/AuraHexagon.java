@@ -5,7 +5,6 @@ import com.dragonminez.client.render.HelmetFormLook;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.character.Character;
 
-// the hexagon stats view, in dmz's menu and in sparking's, takes the aura color of the current form
 public final class AuraHexagon {
     private static volatile String lastColor = "";
 

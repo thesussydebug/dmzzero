@@ -37,8 +37,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-// named sets of what's in your technique slots: /dmzzero techniques, or the key that sends "next". a set follows dmz's own
-// equip rules (unlocked, allowed for the race, the revive and form slots stay) and overhaul's limits
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TechniqueSets {
     private static final String K = "message.dmzzero.techniques.";
@@ -51,7 +49,6 @@ public final class TechniqueSets {
     private TechniqueSets() {
     }
 
-    /** What the server allows: the feature at all, sets per character, and seconds between two switches. */
     public record Rules(boolean on, int max, int waitSeconds) {
     }
 
@@ -67,7 +64,6 @@ public final class TechniqueSets {
                 ZeroConfig.SERVER.techniqueSetMax.get(), ZeroConfig.SERVER.techniqueSetSeconds.get());
     }
 
-    /** Self-test only: rules kept in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
     public static void setTestRules(Rules rules) {
         testRules = rules;
     }
@@ -110,17 +106,14 @@ public final class TechniqueSets {
         return 1;
     }
 
-    /** Saves what's in the slots now. Returns "saved", or why not: off, cannot, form, name, empty, full. */
     public static String save(ServerPlayer player, String name) {
         return tell(player, false, saving(player, name));
     }
 
-    /** Switches to a saved set. Returns "used", or why not: off, cannot, form, charging, unknown, wait. */
     public static String use(ServerPlayer player, String name) {
         return tell(player, true, using(player, name));
     }
 
-    /** The set after the one last used or saved. Returns what use does, or "none" with no sets saved. */
     public static String next(ServerPlayer player) {
         String name = TechniqueSetMath.next(persisted(player));
         if (name != null) return use(player, name);
@@ -131,7 +124,6 @@ public final class TechniqueSets {
         return tell(player, false, renaming(player, from, to));
     }
 
-    /** Returns "deleted", or "unknown". Allowed with the feature off, so nobody is stuck with their sets. */
     public static String delete(ServerPlayer player, String name) {
         return tell(player, false, deleting(player, name));
     }
@@ -186,7 +178,6 @@ public final class TechniqueSets {
         WAITS.start(player.getUUID(), now, rules.waitSeconds() * 20L);
         TechniqueSetMath.used(persisted, name);
         keep(player, persisted);
-        // what dmz sends after its own equip
         NetworkHandler.sendToPlayer(new ProgressionSyncS2C(player), player);
         if (missed == 0) return done("used", "Technique set: %s", name);
         return new Answer("used", line("used_some", ChatFormatting.GRAY, "Technique set: %s (%s couldn't be equipped)", name, missed));
@@ -215,7 +206,6 @@ public final class TechniqueSets {
 
     private static int equip(StatsData data, String[] wanted) {
         Techniques techniques = data.getTechniques();
-        // dmz's live array: its own removeTechnique writes it the same way, and its equip method can't leave a slot empty
         String[] slots = techniques.getEquippedSlots();
         boolean[] fixed = new boolean[slots.length];
         for (int i = 0; i < slots.length; i++) fixed[i] = ReviveTechniqueData.isRevive(slots[i]);
@@ -227,7 +217,6 @@ public final class TechniqueSets {
                 && !OverhaulEquipRules.blocks(techniques, slot, id));
     }
 
-    // alive, playing and with a dmz character
     static StatsData character(ServerPlayer player) {
         if (!player.isAlive() || player.isSpectator()) return null;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
@@ -246,7 +235,6 @@ public final class TechniqueSets {
         ZeroNetwork.send(player, new TechniqueSetsS2C(TechniqueSetMath.shared(persisted(player)), news));
     }
 
-    // the key's answers go over the hotbar, a command's into chat
     private static String tell(ServerPlayer player, boolean overHotbar, Answer answer) {
         player.displayClientMessage(answer.line(), overHotbar);
         if (CHANGES.contains(answer.code())) sync(player, Component.empty());

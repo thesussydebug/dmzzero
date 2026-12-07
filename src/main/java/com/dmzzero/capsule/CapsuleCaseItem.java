@@ -32,13 +32,11 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.stream.Stream;
 
-// bulma's capsule case: opens on its 12 compartments, and takes capsules right-clicked onto it the way a senzu bag does
 public final class CapsuleCaseItem extends Item {
     public CapsuleCaseItem(Properties properties) {
         super(properties);
     }
 
-    /** The server's setting. Off, the case stays shut and keeps its capsules. */
     public static boolean on() {
         return ZeroConfig.read(ZeroConfig.SERVER.capsuleCase, false);
     }
@@ -50,7 +48,6 @@ public final class CapsuleCaseItem extends Item {
             if (!level.isClientSide()) player.displayClientMessage(offLine(), true);
             return InteractionResultHolder.fail(capsuleCase);
         }
-        // a machine's fake player would be left holding an open menu
         if (!CaseContents.usable(capsuleCase) || player instanceof FakePlayer) return InteractionResultHolder.fail(capsuleCase);
         if (player instanceof ServerPlayer opener) {
             int slot = hand == InteractionHand.MAIN_HAND ? opener.getInventory().selected : Inventory.SLOT_OFFHAND;
@@ -61,7 +58,6 @@ public final class CapsuleCaseItem extends Item {
         return InteractionResultHolder.sidedSuccess(capsuleCase, level.isClientSide());
     }
 
-    // the case on the cursor, clicked onto capsules in a slot. false leaves the click to vanilla
     @Override
     public boolean overrideStackedOnOther(ItemStack capsuleCase, Slot slot, ClickAction action, Player player) {
         ItemStack there = slot.getItem();
@@ -70,12 +66,10 @@ public final class CapsuleCaseItem extends Item {
         if (!on() || room == 0) return true;
         ItemStack taken = slot.safeTake(there.getCount(), room, player);
         if (CaseContents.insert(capsuleCase, taken) > 0) clickSound(player);
-        // only if a slot handed out something other than what it showed
         if (!taken.isEmpty()) player.getInventory().placeItemBackInInventory(taken);
         return true;
     }
 
-    // capsules on the cursor, clicked onto the case in its slot. false leaves the click to vanilla
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack capsuleCase, ItemStack cursor, Slot slot, ClickAction action, Player player,
                                             SlotAccess access) {
@@ -87,7 +81,6 @@ public final class CapsuleCaseItem extends Item {
         return true;
     }
 
-    // burned, blown up or pricked by a cactus, the case spills. emptied too, so being destroyed twice can't spill twice
     @Override
     public void onDestroyed(ItemEntity entity) {
         ItemStack[] held = CaseContents.load(entity.getItem());

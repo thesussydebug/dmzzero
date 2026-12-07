@@ -3,7 +3,6 @@ package com.dmzzero.diary;
 import java.util.Arrays;
 import java.util.Locale;
 
-// the training diary: where a tp gain came from, and the two days it keeps
 public final class DiaryMath {
     public enum Kind {
         FIGHTS("fights"), TRAINING("training"), CHAMBER("chamber"), EVERYDAY("everyday"), QUESTS("quests"), PARTY("party"), OTHER("other");
@@ -27,7 +26,6 @@ public final class DiaryMath {
     public record Frame(String cls, String method) {
     }
 
-    // dmz's tp gain event doesn't say where the tp came from, so the first caller below these frames decides
     private static final String[] SKIP_PREFIX = {"java.", "jdk.", "sun.", "net.minecraftforge.eventbus.",
             "net.minecraftforge.common.util.LazyOptional", "com.dmzzero.diary."};
     private static final String[] SKIP_CLASS = {"com.dragonminez.common.stats.character.Resources", "com.dragonminez.common.stats.StatsData"};
@@ -71,7 +69,6 @@ public final class DiaryMath {
         return false;
     }
 
-    /** Anything earned by your own effort inside the Time Chamber counts as the Chamber's. */
     public static Kind place(Kind kind, boolean inChamber) {
         if (!inChamber || kind == Kind.QUESTS || kind == Kind.PARTY) return kind;
         return Kind.CHAMBER;
@@ -88,7 +85,6 @@ public final class DiaryMath {
         return a > Long.MAX_VALUE - b ? Long.MAX_VALUE : a + b;
     }
 
-    /** Today and yesterday, by kind. Days are counted on the server's clock. */
     public static final class Days {
         private long day;
         private long[] today;
@@ -111,7 +107,6 @@ public final class DiaryMath {
             return out;
         }
 
-        /** Moves on to a later day. A clock that went back keeps the current day. */
         public void roll(long now) {
             if (now <= day) return;
             yesterday = now == day + 1 ? today : new long[KINDS];

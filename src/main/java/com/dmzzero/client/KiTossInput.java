@@ -8,9 +8,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 
-// dmz's ki sharing chord (ctrl+alt) with a left click instead of a held right click
 public final class KiTossInput {
-    // the server checks the real range from its config
     private static final double PICK_RANGE = 64;
     private static final int RESEND_TICKS = 5;
     private static long lastSent = -100;

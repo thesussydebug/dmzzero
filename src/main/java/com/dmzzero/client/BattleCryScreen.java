@@ -40,8 +40,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// what you shout for each of your techniques, one box per technique, in dragonminez's menu pieces like the settings screen.
-// Done and Escape both keep what you typed, and only the rows you changed go to the server
 public final class BattleCryScreen extends Screen {
     private static final ResourceLocation MENU_BIG = new ResourceLocation("dragonminez", "textures/gui/menu/menubig.png");
     private static final int ROW = 26;
@@ -65,7 +63,6 @@ public final class BattleCryScreen extends Screen {
     private record Technique(String id, String name, Component type, int slot, boolean strike) {
     }
 
-    // what's in the boxes that were typed in, kept through a search and a resize
     private final Map<String, String> typed = new HashMap<>();
     private State state = State.LOADING;
     private List<Technique> techniques = List.of();
@@ -95,7 +92,6 @@ public final class BattleCryScreen extends Screen {
         addRenderableWidget(new PanelButton(width / 2 - DONE_W / 2, doneY, DONE_W, 18, CommonComponents.GUI_DONE, b -> onClose(), CommonComponents.GUI_DONE));
     }
 
-    // added top to bottom, so Tab follows the layout
     private void initList(boolean first) {
         search = new EditBox(font, panelX + 16, panelY + 37, panelW - 32, LINE, Component.translatableWithFallback("gui.dmzzero.cries.search", "Search"));
         search.setBordered(false);
@@ -126,7 +122,6 @@ public final class BattleCryScreen extends Screen {
         return State.NO_TECHNIQUES;
     }
 
-    // evasions and the revive technique have no projectile and no fire event, so nothing calls them out
     private static boolean callsOut(TechniqueData t) {
         return t != null && BattleCryMath.validId(t.getId()) && (t instanceof KiAttackData || t instanceof StrikeAttackData);
     }
@@ -216,7 +211,6 @@ public final class BattleCryScreen extends Screen {
         for (int i = 0; i < Math.min(PREVIEW_LINES, lines.size()); i++) g.drawString(font, lines.get(i), x, y + LINE * (i + 1), color);
     }
 
-    // the technique typed in last, or the first one listed
     private Technique previewed() {
         if (previewed != null) return previewed;
         return techniques.isEmpty() ? null : techniques.get(0);
@@ -227,7 +221,6 @@ public final class BattleCryScreen extends Screen {
         return BattleCryMath.preview(cry == null ? t.name() : cry, t.strike(), Callouts.stackName(minecraft.player), ZeroConfig.CLIENT.chant.get());
     }
 
-    // why nobody will see this one, if so
     private Component note(Technique t) {
         if (!valid(text(t))) return Component.translatableWithFallback("gui.dmzzero.cries.bad", "That's one of the game's own text names. Write it in words.");
         if (t.strike()) {
@@ -249,7 +242,6 @@ public final class BattleCryScreen extends Screen {
 
     @Override
     public void tick() {
-        // the character, the server's settings or the cries themselves can arrive while it's open
         if (currentState() != state) {
             rebuildWidgets();
             return;
@@ -261,7 +253,6 @@ public final class BattleCryScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        // Enter in a box goes on to the next one
         boolean enter = key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER;
         return super.keyPressed(enter && !(deepestFocus() instanceof Button) ? GLFW.GLFW_KEY_DOWN : key, scan, mods);
     }
@@ -271,7 +262,6 @@ public final class BattleCryScreen extends Screen {
         return list.getFocused().getFocused();
     }
 
-    // a click from the list to the search box or Done would leave its box looking focused
     @Override
     public void setFocused(@Nullable GuiEventListener listener) {
         super.setFocused(listener);
@@ -283,7 +273,6 @@ public final class BattleCryScreen extends Screen {
         return false;
     }
 
-    // Done, Escape and anything else that closes the screen
     @Override
     public void removed() {
         List<BattleCryMath.Change> changes = new ArrayList<>();
@@ -361,7 +350,6 @@ public final class BattleCryScreen extends Screen {
             reset.visible = !box.getValue().isEmpty();
         }
 
-        // the button goes away with the cry, so the focus moves to the box it emptied
         private void clear() {
             box.setValue("");
             setFocused(box);
@@ -387,10 +375,8 @@ public final class BattleCryScreen extends Screen {
             reset.render(g, mx, my, partial);
         }
 
-        // the whole row but the reset button is the box's
         @Override
         public boolean mouseClicked(double mx, double my, int button) {
-            // a click on Reset hides the button it would have left focused
             if (!super.mouseClicked(mx, my, button) || !reset.visible) {
                 setFocused(box);
                 box.moveCursorToEnd();
@@ -402,7 +388,6 @@ public final class BattleCryScreen extends Screen {
         public void setFocused(@Nullable GuiEventListener child) {
             super.setFocused(child);
             if (child != null) previewed = technique;
-            // a long cry shows its start until it's typed in; a click has already put the cursor where it landed
             if (child != box) box.moveCursorToStart();
             else if (minecraft.getLastInputType().isKeyboard()) box.moveCursorToEnd();
         }
@@ -418,25 +403,20 @@ public final class BattleCryScreen extends Screen {
         }
     }
 
-    // for the dev autotest
-
     private static BattleCryScreen open() {
         return Minecraft.getInstance().screen instanceof BattleCryScreen s ? s : null;
     }
 
-    /** What the open screen is showing: its state's name, or "closed". */
     static String showing() {
         BattleCryScreen s = open();
         return s == null ? "closed" : s.state.name();
     }
 
-    /** The listed technique ids, top to bottom. */
     static List<String> listed() {
         BattleCryScreen s = open();
         return s == null || s.list == null ? List.of() : s.list.children().stream().map(row -> row.technique.id()).toList();
     }
 
-    /** A point on a technique's Reset button, or null when it has none now. */
     static int[] resetOf(String id) {
         BattleCryScreen s = open();
         if (s == null || s.list == null) return null;

@@ -10,7 +10,6 @@ import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// "more time in the Time Chamber": a wish Shenron and Porunga can grant. dmz's own command wish, like Heal the land
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ChamberWish {
     public static final String NAME = "More time in the Time Chamber";
@@ -20,13 +19,11 @@ public final class ChamberWish {
     private ChamberWish() {
     }
 
-    // a world loads its wish lists before its config, so the wish is added again once the config is in
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         addTo();
     }
 
-    /** Called after dmz loads its wish lists: adds the wish to each dragon that doesn't have it yet. */
     public static void addTo() {
         if (DragonWishRegistry.getServerWishes() == null || !ZeroConfig.SERVER_SPEC.isLoaded() || !ZeroConfig.SERVER.chamberWish.get()
                 || ZeroConfig.SERVER.chamberLimitDays.get() <= 0) return;

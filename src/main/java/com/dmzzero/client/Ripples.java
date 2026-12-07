@@ -35,13 +35,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// charging ki over water sends rings across it, from right under the fighter and tinted by their aura. only on this screen
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class Ripples {
     private static final double RANGE = 64;
     private static final int MAX_RINGS = 32;
     private static final List<Ring> RINGS = new ArrayList<>();
-    // by player id, the ticks until they send their next ring
     private static final Map<Integer, Integer> NEXT = new HashMap<>();
     private static int sent;
 
@@ -52,7 +50,6 @@ public final class Ripples {
         final double x, y, z;
         final float strength, red, green, blue;
         final boolean hover;
-        // which parts of the circle are over open water, looked up once a tick
         final boolean[] wet = new boolean[RippleMath.SEGMENTS];
         int age;
 
@@ -129,10 +126,8 @@ public final class Ripples {
         return true;
     }
 
-    // the water's surface under a fighter's eyes, NaN with none in reach or something solid in between
     private static double surface(ClientLevel level, Player p) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(Mth.floor(p.getX()), Mth.floor(p.getEyeY()), Mth.floor(p.getZ()));
-        // eyes under water: there's no surface to ring
         if (level.getFluidState(pos).is(FluidTags.WATER)) return Double.NaN;
         int depth = Mth.ceil(RippleMath.MAX_HEIGHT + p.getEyeHeight()) + 1;
         for (int i = 0; i < depth; i++, pos.move(0, -1, 0)) {
@@ -166,7 +161,6 @@ public final class Ripples {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
-        // far off, the lift alone is too little for the depth buffer to tell the ring from the water
         RenderSystem.polygonOffset(-1f, -10f);
         RenderSystem.enablePolygonOffset();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -186,7 +180,6 @@ public final class Ripples {
         RenderSystem.disableBlend();
     }
 
-    // a soft band: clear at both edges, brightest along the middle
     private static void draw(BufferBuilder buffer, Matrix4f m, Ring r, float age) {
         float radius = RippleMath.radius(age), half = RippleMath.width(age) / 2, alpha = RippleMath.alpha(age) * r.strength;
         for (int i = 0; i < r.wet.length; i++) {
@@ -213,8 +206,6 @@ public final class Ripples {
         NEXT.clear();
     }
 
-    // for the dev autotest
-
     public static int sent() {
         return sent;
     }
@@ -223,7 +214,6 @@ public final class Ripples {
         return RINGS.size();
     }
 
-    /** How many parts of the newest ring are over water. */
     public static int wetParts() {
         int n = 0;
         if (!RINGS.isEmpty()) for (boolean w : RINGS.get(RINGS.size() - 1).wet) if (w) n++;

@@ -5,7 +5,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
-// per dimension: where nature has already given, so it isn't drained twice in a row
 public final class NatureCooldowns extends SavedData {
     private static final String NAME = "dmzzero_nature";
     private final NatureMath.AreaCooldowns areas;
@@ -29,7 +28,6 @@ public final class NatureCooldowns extends SavedData {
         setDirty();
     }
 
-    // the self-test leaves no resting land behind
     public void forget(BlockPos pos) {
         areas.forget(pos.getX(), pos.getZ());
         setDirty();

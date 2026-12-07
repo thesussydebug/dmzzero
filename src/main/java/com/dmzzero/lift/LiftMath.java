@@ -1,12 +1,9 @@
 package com.dmzzero.lift;
 
-// giving a friend a lift: they ride on your back while you fly
 public final class LiftMath {
     public static final double REACH = 4.0;
-    /** After the crouch-click, how long you have to stand back up and climb on. */
     public static final int WAIT_TICKS = 60;
     public static final int AGREE_TICKS = 200;
-    /** How long the carrier crouches on the ground to set you down. */
     public static final int SET_DOWN_TICKS = 10;
 
     private LiftMath() {
@@ -36,7 +33,6 @@ public final class LiftMath {
         return reason(a, REACH);
     }
 
-    /** "ok", or why not: off, not_party, riding, full, too_far, down, asleep, arena. */
     public static String reason(Ask a, double reach) {
         if (!a.enabled()) return "off";
         if (!a.partner()) return "not_party";

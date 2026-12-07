@@ -44,9 +44,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-// turles planted the tree of might to drain a planet's life. a might tree fruit planted in grass (crouching, so eating one
-// doesn't plant it) grows over a few days into a tree of dmz's own tree of might blocks; grown, it drains the grass around it
-// and hangs a fruit every few days. cut at its base, the whole tree withers and the drained grass heals
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class MightTree {
     private static final ResourceLocation FRUIT = new ResourceLocation("dragonminez", "might_tree_fruit");
@@ -78,7 +75,6 @@ public final class MightTree {
         return block("might_tree_fruit_block");
     }
 
-    /** DMZ's Might Tree Fruit, or empty when DMZ doesn't have it. */
     public static ItemStack fruit(int count) {
         Item item = ForgeRegistries.ITEMS.getValue(FRUIT);
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item, count);
@@ -101,7 +97,6 @@ public final class MightTree {
         BlockPos pos = event.getPos();
         if (!event.getEntity().isShiftKeyDown() || !isFruit(event.getItemStack()) || event.getFace() != Direction.UP) return;
         if (!(event.getLevel() instanceof ServerLevel level)) {
-            // a dmz zero client doesn't start eating the fruit it's planting
             if (soil(event.getLevel().getBlockState(pos)) && event.getLevel().getBlockState(pos.above()).canBeReplaced()
                     && ZeroConfig.read(ZeroConfig.SERVER.mightTree, false)) {
                 event.setCanceled(true);
@@ -115,7 +110,6 @@ public final class MightTree {
         plant(player, level, pos, event.getFace(), event.getItemStack());
     }
 
-    /** Puts a fruit in the ground as a root sprout. "planted", or why not: off, face, soil, blocked, too_many, full. */
     public static String plant(ServerPlayer player, ServerLevel level, BlockPos soil, Direction face, ItemStack stack) {
         if (!ZeroConfig.SERVER.mightTree.get()) return "off";
         if (face != Direction.UP) return "face";
@@ -158,7 +152,6 @@ public final class MightTree {
         TickCost.add(COST, start);
     }
 
-    /** Once a second for each tree in a loaded chunk: wither if cut, grow a stage when it's time, drain, bear fruit. */
     public static void tick(ServerLevel level, long now) {
         MightTreeSave save = MightTreeSave.get(level);
         if (save.size() == 0) {
@@ -172,7 +165,6 @@ public final class MightTree {
             BlockPos base = BlockPos.of(t.base());
             if (!level.isLoaded(base)) continue;
             if (!level.getBlockState(base).is(t.stage() == 0 ? root() : wood())) {
-                // knocked out in a ki fight that the world will heal: wait for it
                 if (HealSave.get(level).queue().pending(t.base())) continue;
                 wither(level, t);
                 save.forget(t.base());
@@ -182,8 +174,6 @@ public final class MightTree {
             if (target > t.stage()) {
                 List<MightTreeMath.Piece> tree = MightTreeMath.blueprint(t.base());
                 List<MightTreeMath.Piece> part = MightTreeMath.part(tree, target);
-                // a piece in an unloaded chunk would be skipped and never come back once the stage is saved, so the tree
-                // waits to grow until all of it is loaded
                 if (!allLoaded(level, base, part)) continue;
                 for (MightTreeMath.Piece p : part) place(level, base, p);
                 t = new MightTreeSave.Tree(t.base(), t.owner(), t.planted(), target, target == MightTreeMath.GROWN ? now : t.lastFruit(), t.drained());
@@ -201,8 +191,6 @@ public final class MightTree {
         }
     }
 
-    // whose ki griefing the drain is: the owner, or with them offline a stand-in under their profile, so dmz still applies
-    // its players' gamerule (it would read the mobs' one for no one) and WorldGuard still sees the owner
     public static net.minecraft.world.entity.player.Player griefer(ServerLevel level, java.util.UUID owner) {
         ServerPlayer online = level.getServer().getPlayerList().getPlayer(owner);
         if (online != null) return online;
@@ -217,7 +205,6 @@ public final class MightTree {
         return true;
     }
 
-    // only into air, plants and the tree's own blocks, never over anything built
     private static void place(ServerLevel level, BlockPos base, MightTreeMath.Piece p) {
         BlockPos pos = base.offset(p.dx(), p.dy(), p.dz());
         if (!level.isLoaded(pos)) return;
@@ -227,7 +214,6 @@ public final class MightTree {
         level.setBlock(pos, b.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
-    /** One grass block near the grown tree turns to coarse dirt. True if one did. */
     public static boolean drainOnce(ServerLevel level, BlockPos base) {
         MightTreeSave save = MightTreeSave.get(level);
         MightTreeSave.Tree t = save.find(base.asLong());
@@ -254,7 +240,6 @@ public final class MightTree {
         return false;
     }
 
-    // the canopy's underside, where fruit hangs
     private static List<BlockPos> underside(BlockPos base) {
         List<MightTreeMath.Piece> tree = MightTreeMath.blueprint(base.asLong());
         Set<String> taken = new HashSet<>();
@@ -284,7 +269,6 @@ public final class MightTree {
         }
     }
 
-    // the whole tree goes, and the grass it drained heals the way ki damage does (or at once, with healing off)
     private static void wither(ServerLevel level, MightTreeSave.Tree t) {
         BlockPos base = BlockPos.of(t.base());
         List<BlockPos> spots = new ArrayList<>(underside(base));

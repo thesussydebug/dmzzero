@@ -51,9 +51,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-// nappa planted six seeds and saibamen climbed out of the ground. dmz's saibamen drop a seed now and then; plant it and one
-// of the six climbs out a minute later. the seed is wheat seeds with a tag, drawn with its own texture through custom
-// model data
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class SaibamanSeeds {
     public static final int MODEL = 8401001;
@@ -88,15 +85,12 @@ public final class SaibamanSeeds {
         return stack.is(Items.WHEAT_SEEDS) && stack.hasTag() && stack.getTag().getCompound(DMZZero.MOD_ID).getBoolean(SEED);
     }
 
-    // both sides cancel, so a dmz zero client never shows wheat sprouting from it; the server sends the real blocks back anyway.
-    // a click that can't plant it only keeps the seed from being used, so chests and doors still open with it in hand
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
         if (!isSeed(event.getItemStack())) return;
         BlockState clicked = event.getLevel().getBlockState(event.getPos());
         if (event.getFace() != Direction.UP || !soil(clicked)) {
             event.setUseItem(Event.Result.DENY);
-            // a composter takes the seed as wheat seeds
             if (clicked.getBlock() instanceof ComposterBlock) event.setUseBlock(Event.Result.DENY);
             return;
         }
@@ -109,7 +103,6 @@ public final class SaibamanSeeds {
         }
     }
 
-    // chickens and parrots would eat it
     @SubscribeEvent
     public static void onUseEntity(PlayerInteractEvent.EntityInteract event) {
         if (!isSeed(event.getItemStack()) || !(event.getTarget() instanceof Chicken || event.getTarget() instanceof Parrot)) return;
@@ -117,7 +110,6 @@ public final class SaibamanSeeds {
         event.setCancellationResult(InteractionResult.FAIL);
     }
 
-    /** Puts a seed in the ground. Returns "planted" or why not: off, face, soil, blocked, too_many, full. */
     public static String plant(ServerPlayer player, ServerLevel level, BlockPos soil, Direction face, ItemStack stack) {
         if (!ZeroConfig.SERVER.saibamanSeeds.get()) return "off";
         if (face != Direction.UP) return "face";
@@ -165,7 +157,6 @@ public final class SaibamanSeeds {
         TickCost.add(COST, start);
     }
 
-    /** Once a second: ripe seeds with someone nearby climb out. Seeds in unloaded chunks wait. */
     public static int grow(ServerLevel level) {
         SproutSave save = SproutSave.get(level);
         if (save.size() == 0) {
@@ -182,7 +173,6 @@ public final class SaibamanSeeds {
                 continue;
             }
             if (!soil(level.getBlockState(soil))) {
-                // dug up before it grew
                 Block.popResource(level, soil.above(), seed(1));
                 save.remove(s);
                 continue;
@@ -198,14 +188,12 @@ public final class SaibamanSeeds {
         return out;
     }
 
-    /** A Saibaman climbs out above the soil. Null if DMZ's entity is missing or wouldn't spawn. */
     public static Entity sprout(ServerLevel level, BlockPos soil, UUID owner) {
         int kind = SproutMath.kind(level.random.nextDouble());
         EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("dragonminez", SproutMath.entityPath(kind)));
         if (type == null) return null;
         Entity e = type.spawn(level, soil.above(), MobSpawnType.MOB_SUMMONED);
         if (e == null) return null;
-        // spawn returns the entity even when a join handler (a claim or arena guard) refused it; then the seed comes back
         if (e.isRemoved() || level.getEntity(e.getUUID()) != e) {
             DMZZero.LOG.info("A Saibaman from a seed at {} wasn't let into the world ({}); the seed pops back out", soil.above(), e.getRemovalReason());
             return null;
@@ -220,7 +208,6 @@ public final class SaibamanSeeds {
         return e;
     }
 
-    // the soil shifts every few seconds, more often near the end
     private static void stir(ServerLevel level, BlockPos soil, long left, long now) {
         if (now % (left < 200 ? 20 : 60) != 0) return;
         if (level.getNearestPlayer(soil.getX() + 0.5, soil.getY() + 1, soil.getZ() + 0.5, STIR_RANGE, false) == null) return;
@@ -265,12 +252,10 @@ public final class SaibamanSeeds {
         player.displayClientMessage(Component.translatableWithFallback(key, english, args), true);
     }
 
-    /** Self-test only: a fixed drop roll, or null for random. */
     public static void setTestRoll(Double roll) {
         testRoll = roll;
     }
 
-    /** Self-test only: grow without a real player nearby (fake players aren't in the level's player list). */
     public static void setTestNoWatcher(boolean on) {
         testNoWatcher = on;
     }

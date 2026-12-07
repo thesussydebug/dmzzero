@@ -12,8 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// wraps the call that draws the clouds. vanilla's clouds, embeddium's (it takes over renderClouds) and dmz's own dimension clouds
-// (forge asks the dimension's effects inside renderClouds) all happen in that call
 @Mixin(LevelRenderer.class)
 public abstract class LevelRendererCloudsMixin {
     private static final String CLOUDS = "Lnet/minecraft/client/renderer/LevelRenderer;renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V";

@@ -10,8 +10,6 @@ import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// "clothing patterns of your choice": a wish Shenron can grant, dmz's own command wish like Heal the land. the command
-// opens the menu (PatternPicks)
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PatternWish {
     public static final String NAME = "Clothing patterns of your choice";
@@ -21,13 +19,11 @@ public final class PatternWish {
     private PatternWish() {
     }
 
-    // a world loads its wish lists before its config, so the wish is added again once the config is in
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         addTo();
     }
 
-    /** Called after dmz loads its wish lists: adds the wish to Shenron's when it isn't there yet. */
     public static void addTo() {
         if (DragonWishRegistry.getServerWishes() == null || !ZeroConfig.SERVER_SPEC.isLoaded() || !ZeroConfig.SERVER.patternWish.get()) return;
         if (ZeroWishes.add(wish(), DRAGON) > 0) DMZZero.LOG.info("Added the clothing pattern wish to Shenron");

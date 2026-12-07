@@ -11,6 +11,7 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import com.dragonminez.server.events.players.KiShareService;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -28,12 +29,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// rides on dmz's own ki sharing: who's giving to whom, once the link has settled
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class KiShare {
     private static final int COST = TickCost.id("ki.share", () -> KiShare.GROUP_TICKS.size());
     private static final double HUM_RANGE = 24;
-    // fake players never make it into dmz's links, the self-test plugs them in here
     private static final Map<ServerPlayer, List<ServerPlayer>> TEST_LINKS = new LinkedHashMap<>();
     private static final Map<UUID, Integer> GROUP_TICKS = new HashMap<>();
     private static int hums;
@@ -68,22 +67,24 @@ public final class KiShare {
             Transfusion.idle(receiver, data);
             return;
         }
-        if (tick % 20 == 0 && ZeroConfig.SERVER.teachKi.get()) teach(receiver, donors);
+        if (tick % SharedConstants.TICKS_PER_SECOND == 0 && ZeroConfig.SERVER.teachKi.get()) teach(receiver, donors);
         group(receiver, donors.size(), tick);
         Transfusion.tick(receiver, data, donors, tick);
     }
 
     public static List<ServerPlayer> donors(ServerPlayer receiver) {
         List<ServerPlayer> out = new ArrayList<>();
-        // isReceiving is dmz's cheap check; settledDonors reads its config and builds a list for every player every tick
-        if (receiver.getServer() != null && KiShareService.isReceiving(receiver.getUUID())) {
-            for (KiShareService.SettledDonor d : KiShareService.settledDonors(receiver.getServer(), receiver.getUUID(), receiver.level().getGameTime())) {
-                out.add(d.player());
-            }
-        }
+        addSettledDonors(receiver, out);
         List<ServerPlayer> test = TEST_LINKS.get(receiver);
         if (test != null) for (ServerPlayer d : test) if (!d.isRemoved() && !out.contains(d)) out.add(d);
         return out;
+    }
+
+    private static void addSettledDonors(ServerPlayer receiver, List<ServerPlayer> out) {
+        if (receiver.getServer() == null || !KiShareService.isReceiving(receiver.getUUID())) return;
+        for (KiShareService.SettledDonor d : KiShareService.settledDonors(receiver.getServer(), receiver.getUUID(), receiver.level().getGameTime())) {
+            out.add(d.player());
+        }
     }
 
     static void teach(ServerPlayer receiver, List<ServerPlayer> donors) {
@@ -102,13 +103,16 @@ public final class KiShare {
         int ticks = GROUP_TICKS.merge(receiver.getUUID(), 1, Integer::sum);
         float progress = StreamMath.groupProgress(ticks);
         ImpactServer.groupShare(receiver, tier, progress, tick);
-        if (ticks % 20 == 1) {
-            hums++;
-            ZeroNetwork.sendAround(receiver.serverLevel(), receiver.position(), HUM_RANGE, new ImpactPulseS2C(receiver.getX(), receiver.getY(), receiver.getZ(),
-                    (0.12f + 0.06f * tier) * (0.4f + 0.6f * progress), (float) HUM_RANGE, 0, 0f, 0f));
-            receiver.serverLevel().playSound(null, receiver.getX(), receiver.getY(), receiver.getZ(), SoundEvents.BEACON_AMBIENT,
-                    SoundSource.PLAYERS, 0.5f + 0.15f * tier, 0.6f + 0.1f * tier);
-        }
+        boolean firstTickOfASecond = ticks % SharedConstants.TICKS_PER_SECOND == 1;
+        if (firstTickOfASecond) hum(receiver, tier, progress);
+    }
+
+    private static void hum(ServerPlayer receiver, int tier, float progress) {
+        hums++;
+        ZeroNetwork.sendAround(receiver.serverLevel(), receiver.position(), HUM_RANGE, new ImpactPulseS2C(receiver.getX(), receiver.getY(), receiver.getZ(),
+                StreamMath.humPulse(tier, progress), (float) HUM_RANGE, 0, 0f, 0f));
+        receiver.serverLevel().playSound(null, receiver.getX(), receiver.getY(), receiver.getZ(), SoundEvents.BEACON_AMBIENT,
+                SoundSource.PLAYERS, 0.5f + 0.15f * tier, 0.6f + 0.1f * tier);
     }
 
     @SubscribeEvent

@@ -1,12 +1,12 @@
 package com.dmzzero.kishare;
 
-// how fast donors fill a knocked-down player back up
 public final class TransfusionMath {
     public static final int MAX_DONORS = 5;
     public static final double TOSS_SECONDS = 2.0;
     public static final String FILLED = "§a";
     public static final String EMPTY = "§7";
     private static final double EPS = 1e-6;
+    private static final double TICKS_PER_SECOND = 20.0;
 
     private TransfusionMath() {
     }
@@ -17,7 +17,7 @@ public final class TransfusionMath {
 
     public static double perTick(int donors, double oneDonorSeconds, int maxDonors) {
         if (donors <= 0) return 0;
-        return Math.min(donors, Math.max(1, maxDonors)) / (oneDonorSeconds * 20.0);
+        return Math.min(donors, Math.max(1, maxDonors)) / (oneDonorSeconds * TICKS_PER_SECOND);
     }
 
     public static double tossBurst(double oneDonorSeconds) {
@@ -33,11 +33,11 @@ public final class TransfusionMath {
         private double value;
         private boolean done;
 
-        // true on the tick it fills
         public boolean add(double amount) {
             if (done) return false;
             value = Math.min(1.0, value + amount);
-            if (value < 1.0 - EPS) return false;
+            boolean notFullYet = value < 1.0 - EPS;
+            if (notFullYet) return false;
             value = 1.0;
             done = true;
             return true;

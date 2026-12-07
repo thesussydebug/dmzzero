@@ -30,12 +30,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// giant forms fight like giants (dmz already gives them reach by size): they stomp when they land, and smaller fighters can't knock them back
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Giants {
     private static final double MIN_FALL = 1.0;
     private static final double STOMP_LIFT = 0.35;
-    // a giant's last knocked-at moment counts this many ticks for who hit it
     private static final int HIT_WINDOW = 2;
     private static final Map<UUID, Long> NEXT_STOMP = new HashMap<>();
     private static int stomps;
@@ -47,7 +45,6 @@ public final class Giants {
     public record Stomp(UUID who, double scale, double radius, int pushed, boolean crater) {
     }
 
-    /** How big this one is: a player's form size from DMZ, anything else by its height. */
     public static double scaleOf(LivingEntity e) {
         if (e instanceof Player p) {
             StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
@@ -67,7 +64,6 @@ public final class Giants {
         stomp(player);
     }
 
-    /** A giant's landing: a shockwave pushes away everyone nearby it may hit, and the ground gives a little. */
     public static Stomp stomp(ServerPlayer player) {
         long now = player.server.getTickCount();
         Long until = NEXT_STOMP.get(player.getUUID());
@@ -99,7 +95,6 @@ public final class Giants {
         return last;
     }
 
-    /** DMZ's heavy knockback on a giant: from someone much smaller it does nothing. */
     public static Vec3 steady(LivingEntity target, Vec3 knock) {
         if (knock == null || !ZeroConfig.SERVER.giants.get() || !ZeroConfig.SERVER.giantSteady.get()) return knock;
         double scale = scaleOf(target);
@@ -115,7 +110,6 @@ public final class Giants {
         return by != null && target.tickCount - target.getLastHurtByMobTimestamp() <= HIT_WINDOW ? by : null;
     }
 
-    // vanilla knockback: a sword, a mob's hit, an explosion's push
     @SubscribeEvent
     public static void onKnockBack(LivingKnockBackEvent event) {
         LivingEntity target = event.getEntity();
@@ -138,7 +132,6 @@ public final class Giants {
         NEXT_STOMP.clear();
     }
 
-    // for the self-test
     public static void ready(UUID who) {
         NEXT_STOMP.remove(who);
     }

@@ -1,8 +1,8 @@
 package com.dmzzero.blast;
 
-public final class ChargeMath {
-    public static final int TICKS_PER_SECOND = 20;
+import net.minecraft.SharedConstants;
 
+public final class ChargeMath {
     private ChargeMath() {
     }
 
@@ -16,7 +16,7 @@ public final class ChargeMath {
     }
 
     public static float kiPerTick(float maxKi, double shareOfMaxPerSecond) {
-        return (float) (Math.max(0, maxKi) * Math.max(0, shareOfMaxPerSecond) / TICKS_PER_SECOND);
+        return (float) (Math.max(0, maxKi) * Math.max(0, shareOfMaxPerSecond) / SharedConstants.TICKS_PER_SECOND);
     }
 
     public static double[] spreadAngles(int balls, double degreesApart) {

@@ -16,12 +16,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Counts the mixin hooks that found their target. Mixin skips a hook with require = 0 that finds nothing, without an
- * error, so a DragonMineZ update can switch part of a feature off unnoticed. Each such miss is logged when its class
- * loads, and {@link HookReport} logs the count once the server has started. Loaded by mixin before the game, so it
- * touches no Minecraft class, and of Forge only the list of mods it found.
- */
 public final class HookPlugin implements IMixinConfigPlugin {
     private static final Logger LOG = LoggerFactory.getLogger("dmzzero");
     private static final Set<String> INJECTORS = Set.of(
@@ -68,7 +62,6 @@ public final class HookPlugin implements IMixinConfigPlugin {
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
     }
 
-    // the config is required, so a throw here would fail the mixin's apply and stop the game: the count is only a report
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         try {
@@ -78,7 +71,6 @@ public final class HookPlugin implements IMixinConfigPlugin {
         }
     }
 
-    // a hook that bound leaves a call to its handler, which mixin copies into the target under a prefixed name
     private static void count(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         int found = 0, ok = 0;
         List<String> missed = new ArrayList<>();
@@ -127,22 +119,18 @@ public final class HookPlugin implements IMixinConfigPlugin {
         return false;
     }
 
-    /** Hooks in the mixins applied so far. */
     public static synchronized int hooks() {
         return hooks;
     }
 
-    /** Of those, the ones that found their target. */
     public static synchronized int bound() {
         return bound;
     }
 
-    /** Mixins applied so far. One that targets a class not loaded yet, or a mod that isn't installed, isn't counted. */
     public static synchronized int applied() {
         return applied;
     }
 
-    /** The hooks that found nothing, as Mixin.handler. */
     public static synchronized List<String> missed() {
         return List.copyOf(MISSED);
     }

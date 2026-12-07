@@ -18,8 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-// whose scouter talk and pings a player doesn't want to hear, kept with their character (uuid to name). its own command and
-// not /sc mute: /sc takes any text, and a "mute" subcommand would swallow messages that start with that word
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ScouterMutes {
     public static final int MAX = 64;
@@ -33,7 +31,6 @@ public final class ScouterMutes {
         return list(persisted).contains(id.toString());
     }
 
-    /** False when the list is full. */
     public static boolean add(CompoundTag persisted, UUID id, String name) {
         CompoundTag mutes = list(persisted);
         if (mutes.size() >= MAX && !mutes.contains(id.toString())) return false;
@@ -42,7 +39,6 @@ public final class ScouterMutes {
         return true;
     }
 
-    /** Unmutes by name, so someone who has logged off can be unmuted too. Returns their name, or null if not muted. */
     public static String remove(CompoundTag persisted, String name) {
         CompoundTag mutes = list(persisted);
         for (String key : mutes.getAllKeys()) {
@@ -74,7 +70,6 @@ public final class ScouterMutes {
         persisted.put(ROOT, root);
     }
 
-    /** Whether this listener has muted this talker on a server that allows it. */
     public static boolean muted(ServerPlayer listener, ServerPlayer talker) {
         return ZeroConfig.SERVER.scouterMute.get() && has(listener.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG), talker.getUUID());
     }
@@ -114,7 +109,6 @@ public final class ScouterMutes {
                                 .executes(ctx -> showList(ctx.getSource().getPlayerOrException())))));
     }
 
-    // online players only: looking an unknown name up would ask mojang from the server thread
     private static int muteByName(ServerPlayer listener, String name) {
         ServerPlayer talker = listener.server.getPlayerList().getPlayerByName(name);
         if (talker == null) return ok(refuse(listener, "mute_offline", "%s isn't online.", name));

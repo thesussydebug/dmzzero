@@ -28,13 +28,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.ToDoubleFunction;
 
-// weaker players feel it when someone far stronger transforms nearby
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PowerSense {
     private static final int COST = TickCost.id("ki.powerSense", () -> PowerSense.PENDING.size());
     private static final String[] COMPASS = {"north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"};
     private static final String[] COMPASS_TEXT = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
-    // a couple of ticks after the form lands, so the battle power counts the new form
     private static final int DELAY = 2;
     private static final List<Pending> PENDING = new ArrayList<>();
 
@@ -50,7 +48,6 @@ public final class PowerSense {
         return distance <= range && sourcePower >= receiverPower * ratio;
     }
 
-    // your rival's rise is felt whatever their strength, and from twice as far
     public static boolean qualifiesRival(double sourcePower, double receiverPower, boolean sourceAndroid,
                                          boolean receiverAndroid, double distance, double range) {
         if (sourceAndroid || receiverAndroid || receiverPower <= 0 || sourcePower <= 0) return false;
@@ -68,14 +65,12 @@ public final class PowerSense {
         return kiSenseLevel > 0 ? base * 2 : base;
     }
 
-    // 0.25 at the threshold, full once a hundred times further past it
     public static float strength(double sourcePower, double receiverPower) {
         double over = sourcePower / Math.max(1e-9, receiverPower) / 1.5;
         double t = Math.max(0, Math.min(1, Math.log10(Math.max(1, over)) / 2));
         return (float) (0.25 + 0.75 * t);
     }
 
-    // minecraft's north is -z
     public static String compass(double dx, double dz) {
         return COMPASS[index(dx, dz)];
     }
@@ -85,7 +80,6 @@ public final class PowerSense {
         return Math.floorMod((int) Math.round(angle / 45.0), 8);
     }
 
-    // degrees from where the player looks, positive to the right
     public static float screenAngle(float playerYaw, double dx, double dz) {
         float target = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float d = (target - playerYaw) % 360f;
@@ -137,7 +131,6 @@ public final class PowerSense {
         int felt = 0;
         for (ServerPlayer receiver : around) {
             if (receiver == source || receiver.isSpectator() || receiver.level() != source.level()) continue;
-            // as with scouters: dmz's divine ki hides a glind from those who can't perceive it, and the anti-ki cloak hides anyone
             if (GlindDivinity.isHiddenFrom(source, receiver) || Scouters.cloaked(source)) continue;
             StatsData other = stats(receiver);
             if (other == null || !other.getStatus().isHasCreatedCharacter()) continue;
@@ -157,7 +150,6 @@ public final class PowerSense {
         return felt;
     }
 
-    // you know someone's ki once you've fought them, while you're in their party, and always your rival's
     static boolean knows(ServerPlayer receiver, ServerPlayer source, boolean rival) {
         if (!ZeroConfig.SERVER.senseNames.get()) return false;
         return rival || KnownKi.knows(receiver, source.getUUID()) || PartyManager.areInSameParty(receiver, source);
@@ -186,18 +178,15 @@ public final class PowerSense {
             message = Component.translatableWithFallback(key, terrifying ? "You feel a terrifying power to the %s!"
                     : "You feel an immense power to the %s.", direction).withStyle(terrifying ? ChatFormatting.RED : ChatFormatting.GOLD);
         }
-        // a scouter shows the reading itself, so its wearer gets the numbers instead of these words
         if (!Scouters.readsSpikes(receiver)) receiver.displayClientMessage(message, true);
     }
 
-    // the last message key sent, read by the self-test
     private static volatile String lastKey = "";
 
     public static String lastKey() {
         return lastKey;
     }
 
-    // dmz scales battle power by the current power release; a player resting at 0% still has a full strength to compare
     public static double fullPower(StatsData data) {
         var resources = data.getResources();
         int release = resources.getPowerRelease();

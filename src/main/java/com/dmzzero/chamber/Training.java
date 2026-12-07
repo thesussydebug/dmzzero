@@ -4,7 +4,10 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.TrainingMath.Beaten;
 import com.dmzzero.chamber.TrainingMath.Id;
+import com.dmzzero.chamber.TrainingMath.QuestPlace;
 import com.dmzzero.compat.DmzUltra;
+import com.dmzzero.mixin.ItemEntityAccess;
+import com.dmzzero.mixin.MobAccess;
 import com.dmzzero.network.TrainingMenuS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.rival.RivalShadows;
@@ -28,7 +31,10 @@ import com.dragonminez.server.world.dimension.HTCDimension;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -74,7 +80,6 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -84,51 +89,49 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
-// training in the time chamber: a menu lists the bosses of the quests you finished and the mobs you've beaten, and puts
-// a training copy in front of you. copies carry dmz's quest tags under a quest key no quest has, so dmz scales them like
-// the quest did and credits no quest. they fight no one but their trainee, drop nothing, and a blow of theirs that would
-// kill you knocks you down instead
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Training {
-    /** Persistent data on a training copy: its owner's UUID. */
     public static final String TAG = "dmzzero_training";
-    private static final String QUEST_KEY = "dmzzero_training";
+    private static final String COPY_QUEST_KEY = "dmzzero_training";
+    private static final String COPY_TEAM = COPY_QUEST_KEY;
+    private static final String SHOOTER_NAME_JSON = "dmzzero_training_shot";
+    private static final String DMZ_QUEST_KI = "dmz_quest_ki";
+    private static final String SPARKING_NAMESPACE = "dmzsparking";
     private static final String ROOT = "dmzzero";
-    // on a blast or arrow a copy fired: the copy's name, as json
-    private static final String SHOT = "dmzzero_training_shot";
     private static final String LOG = "trainingLog";
     private static final int MENU_COOLDOWN = 10;
     private static final int FIGHT_COOLDOWN = 20;
     private static final int AIM_EVERY = 20;
     private static final double AHEAD = 8.0;
     private static final double CLOSE = 3.0;
+    private static final int STANDING_SPOT_SEARCH_HEIGHT = 6;
+    private static final double UNARMED_MELEE = 1.0;
+    private static final long DEATH_REMEMBERED_TICKS = 2L;
+    private static final double LOOT_RADIUS = 4.0;
 
-    // the copies each player has out, so clearing never scans the world; anything with the tag that isn't here is removed
-    private static final Map<UUID, Out> OUT = new HashMap<>();
+    private static final Map<UUID, CopiesOut> COPIES_OUT_BY_TRAINEE = new HashMap<>();
     private static final Map<UUID, Long> LAST_MENU = new HashMap<>();
     private static final Map<UUID, Long> LAST_FIGHT = new HashMap<>();
     private static final Set<UUID> TOLD_ULTRA = new HashSet<>();
-    // where copies died this tick or the last: items and orbs other mods drop there by hand are stopped too
-    private static final List<Fallen> FALLEN = new ArrayList<>();
+    private static final List<Death> RECENT_DEATHS = new ArrayList<>();
     private static int spawned;
     private static int knockouts;
 
     private Training() {
     }
 
-    private record Out(ResourceKey<Level> level, Set<UUID> ids) {
+    private record CopiesOut(ResourceKey<Level> level, Set<UUID> ids) {
     }
 
-    // copy: a training copy fell here; otherwise a real mob or player died next to one, and its loot is its own
-    private record Fallen(ResourceKey<Level> level, Vec3 at, long tick, boolean copy) {
+    private record Death(ResourceKey<Level> level, Vec3 at, long tick, boolean ofCopy) {
     }
 
-    /** One opponent the menu offers. {@code saga} is the id of the saga its quest is in, or null. */
+    private enum Spawn { MADE, FAILED, VANILLA_REMOVES_ON_PEACEFUL }
+
     public record Opponent(Id id, EntityType<?> type, double health, double melee, double ki, int aiTier, boolean noTransform,
                            int variant, int count, String saga, String quest, int times) {
     }
 
-    /** What a fight request came to: "ok", or why not. {@code made} copies came out. */
     public record Result(String reason, int made, Component line) {
     }
 
@@ -144,54 +147,54 @@ public final class Training {
         return !(e instanceof Player) && e.getPersistentData().contains(TAG);
     }
 
-    // ---- what you have fought
-
-    /** DMZ's sagas in story order. */
     public static List<String> storyOrder() {
         Map<String, String> follows = new HashMap<>();
         QuestRegistry.getAllSagas().forEach((id, saga) -> follows.put(id, saga.getRequirements() == null ? null : saga.getRequirements().previousSagaId()));
         return TrainingMath.story(follows);
     }
 
-    /**
-     * The bosses of every quest you finished, each kind and strength once: in story order (by saga, then quest), then
-     * side quests and other quests in the order you finished them.
-     */
     public static List<Opponent> sagaBosses(ServerPlayer player) {
         List<Opponent> out = new ArrayList<>();
         StatsData data = stats(player);
         PlayerQuestData quests = data == null ? null : data.getPlayerQuestData();
         if (quests == null) return out;
-        List<String> order = storyOrder();
-        Map<String, long[]> places = new HashMap<>();
-        for (int s = 0; s < order.size(); s++) {
-            Saga saga = QuestRegistry.getSaga(order.get(s));
-            if (saga == null) continue;
-            List<Quest> list = saga.getQuests();
-            for (int q = 0; q < list.size(); q++) places.put(saga.getId() + ":" + list.get(q).getId(), new long[]{s, q});
-        }
-        List<String> done = new ArrayList<>(quests.getCompletedQuestIds());
-        Map<String, Integer> finished = new HashMap<>();
-        for (int i = 0; i < done.size(); i++) finished.put(done.get(i), i);
-        long last = Long.MAX_VALUE / 4;
-        done.sort(Comparator.<String>comparingLong(q -> places.containsKey(q) ? places.get(q)[0] : last)
-                .thenComparingLong(q -> places.containsKey(q) ? places.get(q)[1] : finished.get(q)));
+        List<String> sagaOrder = storyOrder();
+        Map<String, QuestPlace> places = questPlaces(sagaOrder);
+        List<String> finished = TrainingMath.inStoryOrder(quests.getCompletedQuestIds(), places);
         int most = ZeroConfig.SERVER.trainingMaxOpponents.get();
         Set<String> seen = new HashSet<>();
-        for (String questId : done) {
+        for (String questId : finished) {
             Quest quest = QuestRegistry.getQuest(questId);
             if (quest == null) continue;
-            String saga = places.containsKey(questId) ? order.get((int) places.get(questId)[0]) : null;
-            List<QuestObjective> objectives = quest.getObjectives();
-            for (int i = 0; i < objectives.size(); i++) {
-                if (!(objectives.get(i) instanceof KillObjective kill)) continue;
-                EntityType<?> type = kill.resolveEntityType();
-                if (type == null || !seen.add(ForgeRegistries.ENTITY_TYPES.getKey(type) + "@" + Math.round(kill.getHealth()))) continue;
-                int tier = kill.getAiTier() > 0 ? kill.getAiTier() : AiTierResolver.storyTier(quests.getDifficulty(), type);
-                out.add(new Opponent(new Id(TrainingMath.QUEST, questId, i), type, kill.getHealth(), kill.getMeleeDamage(), kill.getKiDamage(),
-                        tier, !kill.isCanTransform(), kill.getTextureVariant(), Math.max(1, Math.min(kill.getCount(), most)), saga,
-                        quest.getTitle() == null ? "" : quest.getTitle(), 0));
-            }
+            QuestPlace place = places.get(questId);
+            String saga = place != null ? sagaOrder.get(place.saga()) : null;
+            out.addAll(bossesOf(quest, questId, saga, quests, most, seen));
+        }
+        return out;
+    }
+
+    private static Map<String, QuestPlace> questPlaces(List<String> sagaOrder) {
+        Map<String, QuestPlace> places = new HashMap<>();
+        for (int s = 0; s < sagaOrder.size(); s++) {
+            Saga saga = QuestRegistry.getSaga(sagaOrder.get(s));
+            if (saga == null) continue;
+            List<Quest> list = saga.getQuests();
+            for (int q = 0; q < list.size(); q++) places.put(saga.getId() + ":" + list.get(q).getId(), new QuestPlace(s, q));
+        }
+        return places;
+    }
+
+    private static List<Opponent> bossesOf(Quest quest, String questId, String saga, PlayerQuestData quests, int most, Set<String> seen) {
+        List<Opponent> out = new ArrayList<>();
+        List<QuestObjective> objectives = quest.getObjectives();
+        for (int i = 0; i < objectives.size(); i++) {
+            if (!(objectives.get(i) instanceof KillObjective kill)) continue;
+            EntityType<?> type = kill.resolveEntityType();
+            if (type == null || !seen.add(ForgeRegistries.ENTITY_TYPES.getKey(type) + "@" + Math.round(kill.getHealth()))) continue;
+            int tier = kill.getAiTier() > 0 ? kill.getAiTier() : AiTierResolver.storyTier(quests.getDifficulty(), type);
+            out.add(new Opponent(new Id(TrainingMath.QUEST, questId, i), type, kill.getHealth(), kill.getMeleeDamage(), kill.getKiDamage(),
+                    tier, !kill.isCanTransform(), kill.getTextureVariant(), Math.max(1, Math.min(kill.getCount(), most)), saga,
+                    quest.getTitle() == null ? "" : quest.getTitle(), 0));
         }
         return out;
     }
@@ -224,7 +227,6 @@ public final class Training {
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    /** The mobs you've beaten, the strongest of each kind, most recent first. */
     public static List<Opponent> beaten(ServerPlayer player) {
         List<Opponent> out = new ArrayList<>();
         for (Beaten e : log(player)) {
@@ -236,13 +238,15 @@ public final class Training {
         return out;
     }
 
-    /** Whether beating {@code dead} goes in the log: a mob of its own, not a copy, a rival's shadow, a pet or a Sparking fighter. */
     static boolean loggable(LivingEntity dead) {
         if (!(dead instanceof Mob) || isCopy(dead) || dead.getPersistentData().contains(RivalShadows.TAG)) return false;
         if (dead instanceof OwnableEntity pet && pet.getOwnerUUID() != null) return false;
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(dead.getType());
-        // sparking's fighters and companions are people with stats of their own, not a kind of mob a copy could match
-        return id != null && !"dmzsparking".equals(id.getNamespace());
+        return id != null && !isSparkingFighter(id);
+    }
+
+    private static boolean isSparkingFighter(ResourceLocation id) {
+        return SPARKING_NAMESPACE.equals(id.getNamespace());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -252,13 +256,11 @@ public final class Training {
         Entity source = event.getSource().getEntity();
         if (source instanceof Projectile p && p.getOwner() != null) source = p.getOwner();
         if (!(source instanceof ServerPlayer player)) return;
-        double melee = dead.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 1.0 : dead.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        double ki = dead.getPersistentData().contains("dmz_quest_ki") ? dead.getPersistentData().getDouble("dmz_quest_ki") : melee;
+        double melee = dead.getAttribute(Attributes.ATTACK_DAMAGE) == null ? UNARMED_MELEE : dead.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        double ki = dead.getPersistentData().contains(DMZ_QUEST_KI) ? dead.getPersistentData().getDouble(DMZ_QUEST_KI) : melee;
         String id = String.valueOf(ForgeRegistries.ENTITY_TYPES.getKey(dead.getType()));
         saveLog(player, TrainingMath.add(log(player), new Beaten(id, dead.getMaxHealth(), melee, ki, 1)));
     }
-
-    // ---- training copies
 
     public static Opponent find(ServerPlayer player, String idText) {
         Id id = Id.parse(idText);
@@ -269,28 +271,33 @@ public final class Training {
         return null;
     }
 
-    /** The player's copies still out and loaded. */
     public static List<LivingEntity> opponents(ServerPlayer player) {
-        Out out = OUT.get(player.getUUID());
+        CopiesOut out = COPIES_OUT_BY_TRAINEE.get(player.getUUID());
         if (out == null) return List.of();
-        ServerLevel level = player.server.getLevel(out.level());
-        List<LivingEntity> alive = new ArrayList<>();
-        if (level != null) {
-            for (UUID id : out.ids()) {
-                if (level.getEntity(id) instanceof LivingEntity e && e.isAlive()) alive.add(e);
-            }
-        }
-        // a copy in an unloaded chunk drops out here, and the join check removes it when it loads
-        out.ids().removeIf(id -> alive.stream().noneMatch(e -> e.getUUID().equals(id)));
-        if (out.ids().isEmpty()) OUT.remove(player.getUUID());
+        List<LivingEntity> alive = loadedAndAlive(player, out);
+        forgetUnloadedCopies(out, alive);
+        if (out.ids().isEmpty()) COPIES_OUT_BY_TRAINEE.remove(player.getUUID());
         return alive;
     }
 
-    /** Sends the player's copies away. Returns how many went. */
+    private static List<LivingEntity> loadedAndAlive(ServerPlayer player, CopiesOut out) {
+        ServerLevel level = player.server.getLevel(out.level());
+        List<LivingEntity> alive = new ArrayList<>();
+        if (level == null) return alive;
+        for (UUID id : out.ids()) {
+            if (level.getEntity(id) instanceof LivingEntity e && e.isAlive()) alive.add(e);
+        }
+        return alive;
+    }
+
+    private static void forgetUnloadedCopies(CopiesOut out, List<LivingEntity> alive) {
+        out.ids().removeIf(id -> alive.stream().noneMatch(e -> e.getUUID().equals(id)));
+    }
+
     public static int clear(ServerPlayer player) {
         List<LivingEntity> all = opponents(player);
         all.forEach(Entity::discard);
-        OUT.remove(player.getUUID());
+        COPIES_OUT_BY_TRAINEE.remove(player.getUUID());
         return all.size();
     }
 
@@ -298,7 +305,6 @@ public final class Training {
         return new Result(reason, 0, Component.translatableWithFallback(key, english, args).withStyle(ChatFormatting.GRAY));
     }
 
-    /** Why the player can't train right now, or null. */
     static Result blocked(ServerPlayer player) {
         if (DmzUltra.hasChamberTraining()) {
             return refuse("ultra", "message.dmzzero.training.ultra", "This server uses DMZ Ultra's Time Chamber training: press %s in the Time Chamber.",
@@ -325,13 +331,11 @@ public final class Training {
         return false;
     }
 
-    /** Puts as many training copies of the opponent in front of the player as its quest had. */
     public static Result fight(ServerPlayer player, String idText) {
         Opponent o = find(player, idText);
         return fight(player, idText, o == null ? 1 : o.count());
     }
 
-    /** Puts {@code wanted} training copies of the opponent in front of the player, or as many as their limit leaves room for. */
     public static Result fight(ServerPlayer player, String idText, int wanted) {
         Result no = blocked(player);
         if (no != null) return no;
@@ -346,103 +350,126 @@ public final class Training {
             return refuse("full", "message.dmzzero.training.full", "%s training copies are out already. Beat them or send them away first.", most);
         }
         ServerLevel level = player.serverLevel();
-        StatsData data = stats(player);
-        Difficulty difficulty = data == null || data.getPlayerQuestData() == null ? Difficulty.NORMAL : data.getPlayerQuestData().getDifficulty();
-        Out out = OUT.computeIfAbsent(player.getUUID(), k -> new Out(level.dimension(), new LinkedHashSet<>()));
-        if (!out.level().equals(level.dimension())) {
-            clear(player);
-            out = new Out(level.dimension(), new LinkedHashSet<>());
-            OUT.put(player.getUUID(), out);
-        }
+        Difficulty difficulty = questDifficulty(player);
+        CopiesOut out = copiesOutIn(player, level);
         int made = 0;
         boolean peaceful = false;
         int count = Math.min(Math.max(1, wanted), room);
         for (int i = 0; i < count; i++) {
-            Entity e = o.type().create(level);
-            if (!(e instanceof LivingEntity living) || e instanceof Player) {
-                if (e != null) e.discard();
-                continue;
-            }
-            // vanilla removes a monster on its first tick on peaceful, persistent or not
-            if (living instanceof com.dmzzero.mixin.MobAccess m && m.dmzzero$despawnsInPeaceful() && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
-                peaceful = true;
-                e.discard();
-                continue;
-            }
-            BlockPos at = spot(level, player, i, living);
-            living.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, player.getYRot() + 180.0F, 0.0F);
-            mark(living, player, o, difficulty);
-            if (living instanceof Mob mob) {
-                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null, null);
-                mob.setPersistenceRequired();
-                mob.setTarget(player);
-            }
-            out.ids().add(living.getUUID());
-            if (level.addFreshEntity(living)) made++;
-            else out.ids().remove(living.getUUID());
+            Spawn spawn = spawnCopy(level, player, o, difficulty, out, i);
+            if (spawn == Spawn.MADE) made++;
+            else if (spawn == Spawn.VANILLA_REMOVES_ON_PEACEFUL) peaceful = true;
         }
-        if (out.ids().isEmpty()) OUT.remove(player.getUUID());
+        if (out.ids().isEmpty()) COPIES_OUT_BY_TRAINEE.remove(player.getUUID());
         if (made == 0 && peaceful) {
             return refuse("peaceful", "message.dmzzero.training.peaceful", "Monsters can't appear on Peaceful. Raise the difficulty to train against them.");
         }
         if (made == 0) return refuse("no_room", "message.dmzzero.training.no_room", "Your opponent couldn't appear here.");
         spawned += made;
         DMZZero.LOG.info("[Training] {} trains against {} x{} ({} HP).", player.getGameProfile().getName(), o.id().text(), made, Math.round(o.health()));
-        Component name = Component.translatable(o.type().getDescriptionId());
-        Component line = wanted > room && made == room
-                ? Component.translatableWithFallback("message.dmzzero.training.fight_limit", "Training: %s x%s, your limit. Fight!", name, made)
-                : made > 1
-                ? Component.translatableWithFallback("message.dmzzero.training.fight_many", "Training: %s x%s. Fight!", name, made)
-                : Component.translatableWithFallback("message.dmzzero.training.fight", "Training: %s. Fight!", name);
-        return new Result("ok", made, line.copy().withStyle(ChatFormatting.AQUA));
+        return new Result("ok", made, fightLine(o, wanted, room, made).copy().withStyle(ChatFormatting.AQUA));
     }
 
-    private static void mark(LivingEntity living, ServerPlayer player, Opponent o, Difficulty difficulty) {
+    private static Difficulty questDifficulty(ServerPlayer player) {
+        StatsData data = stats(player);
+        return data == null || data.getPlayerQuestData() == null ? Difficulty.NORMAL : data.getPlayerQuestData().getDifficulty();
+    }
+
+    private static CopiesOut copiesOutIn(ServerPlayer player, ServerLevel level) {
+        CopiesOut out = COPIES_OUT_BY_TRAINEE.computeIfAbsent(player.getUUID(), k -> new CopiesOut(level.dimension(), new LinkedHashSet<>()));
+        if (out.level().equals(level.dimension())) return out;
+        clear(player);
+        CopiesOut here = new CopiesOut(level.dimension(), new LinkedHashSet<>());
+        COPIES_OUT_BY_TRAINEE.put(player.getUUID(), here);
+        return here;
+    }
+
+    private static Spawn spawnCopy(ServerLevel level, ServerPlayer player, Opponent o, Difficulty difficulty, CopiesOut out, int index) {
+        Entity e = o.type().create(level);
+        if (!(e instanceof LivingEntity living) || e instanceof Player) {
+            if (e != null) e.discard();
+            return Spawn.FAILED;
+        }
+        if (vanillaRemovesOnPeaceful(living, level)) {
+            e.discard();
+            return Spawn.VANILLA_REMOVES_ON_PEACEFUL;
+        }
+        BlockPos at = spotInFront(level, player, index, living);
+        living.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, player.getYRot() + 180.0F, 0.0F);
+        markAsCopy(living, player, o, difficulty);
+        if (living instanceof Mob mob) {
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null, null);
+            mob.setPersistenceRequired();
+            mob.setTarget(player);
+        }
+        out.ids().add(living.getUUID());
+        if (level.addFreshEntity(living)) return Spawn.MADE;
+        out.ids().remove(living.getUUID());
+        return Spawn.FAILED;
+    }
+
+    private static boolean vanillaRemovesOnPeaceful(LivingEntity living, ServerLevel level) {
+        return living instanceof MobAccess m && m.dmzzero$despawnsInPeaceful() && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL;
+    }
+
+    private static Component fightLine(Opponent o, int wanted, int room, int made) {
+        Component name = Component.translatable(o.type().getDescriptionId());
+        if (wanted > room && made == room) {
+            return Component.translatableWithFallback("message.dmzzero.training.fight_limit", "Training: %s x%s, your limit. Fight!", name, made);
+        }
+        if (made > 1) return Component.translatableWithFallback("message.dmzzero.training.fight_many", "Training: %s x%s. Fight!", name, made);
+        return Component.translatableWithFallback("message.dmzzero.training.fight", "Training: %s. Fight!", name);
+    }
+
+    private static void markAsCopy(LivingEntity living, ServerPlayer player, Opponent o, Difficulty difficulty) {
         CompoundTag p = living.getPersistentData();
         p.putString(TAG, player.getStringUUID());
-        p.putString(QuestService.QUEST_KEY_TAG, QUEST_KEY);
+        p.putString(QuestService.QUEST_KEY_TAG, COPY_QUEST_KEY);
         p.putString(QuestService.QUEST_OWNER_TAG, player.getStringUUID());
-        // one dmz quest team for every copy: dmz's fighters ignore a teammate's blows before any forge event, so a
-        // lethal one can't set off a transformation either
-        p.putString(QuestService.QUEST_TEAM_TAG, QUEST_KEY);
+        p.putString(QuestService.QUEST_TEAM_TAG, COPY_TEAM);
         if (difficulty != Difficulty.NORMAL) p.putString("dmz_difficulty", difficulty.name());
         p.putDouble("dmz_quest_hp", Math.max(1.0, o.health()));
         p.putDouble("dmz_quest_melee", Math.max(0.0, o.melee()));
-        p.putDouble("dmz_quest_ki", Math.max(0.0, o.ki()));
+        p.putDouble(DMZ_QUEST_KI, Math.max(0.0, o.ki()));
         if (o.variant() >= 0) p.putInt("dmz_quest_texture_variant", o.variant());
         p.putInt("dmz_quest_ai_tier", o.aiTier() > 0 ? o.aiTier() : AiTierResolver.storyTier(difficulty, o.type()));
         if (o.noTransform()) p.putBoolean("dmz_quest_no_transform", true);
     }
 
-    // in front of the player, closer when that spot isn't ticking, on the player's own block when neither is loaded
-    private static BlockPos spot(ServerLevel level, ServerPlayer player, int index, LivingEntity body) {
+    private static BlockPos spotInFront(ServerLevel level, ServerPlayer player, int index, LivingEntity body) {
         for (double distance : new double[]{AHEAD, CLOSE}) {
             double[] xz = TrainingMath.inFront(player.getX(), player.getZ(), player.getYRot(), distance, index);
             BlockPos at = BlockPos.containing(xz[0], player.getY(), xz[1]);
-            if (level.isPositionEntityTicking(at)) return ground(level, at, body);
+            if (level.isPositionEntityTicking(at)) return loadedStandingSpotNear(level, at, body);
         }
         return player.blockPosition();
     }
 
-    // standing room above and something solid below, a few blocks up or down; never looks into an unloaded chunk
-    private static BlockPos ground(ServerLevel level, BlockPos at, LivingEntity body) {
+    private static BlockPos loadedStandingSpotNear(ServerLevel level, BlockPos at, LivingEntity body) {
         int height = Math.max(1, (int) Math.ceil(body.getBbHeight()));
-        for (int dy = 0; dy <= 6; dy++) {
+        for (int dy = 0; dy <= STANDING_SPOT_SEARCH_HEIGHT; dy++) {
             for (int sign : new int[]{1, -1}) {
                 BlockPos p = at.above(dy * sign);
-                if (!level.hasChunkAt(p)) continue;
-                boolean room = true;
-                for (int h = 0; h < height && room; h++) room = level.getBlockState(p.above(h)).getCollisionShape(level, p.above(h)).isEmpty();
-                if (room && !level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()) return p;
+                if (level.hasChunkAt(p) && hasRoom(level, p, height) && blocksMovement(level, p.below())) return p;
             }
         }
         return at;
     }
 
-    /** The name of the training copy behind a blow (its own hit, or a blast or projectile it fired), or null when there is none. */
+    private static boolean hasRoom(ServerLevel level, BlockPos feet, int height) {
+        for (int h = 0; h < height; h++) {
+            if (blocksMovement(level, feet.above(h))) return false;
+        }
+        return true;
+    }
+
+    private static boolean blocksMovement(ServerLevel level, BlockPos pos) {
+        return !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
     public static Component trainer(DamageSource source) {
         for (Entity e : new Entity[]{source.getEntity(), source.getDirectEntity()}) {
-            Component name = e instanceof Projectile shot ? shooter(shot) : copyName(e);
+            Component name = e instanceof Projectile shot ? shooterOf(shot) : copyName(e);
             if (name != null) return name;
         }
         return null;
@@ -452,20 +479,21 @@ public final class Training {
         return e instanceof LivingEntity && isCopy(e) ? e.getDisplayName() : null;
     }
 
-    // a projectile can't find its owner once they're gone, so the shot itself remembers. one knocked away has a new owner
-    // and is theirs
-    private static Component shooter(Projectile shot) {
+    private static Component shooterOf(Projectile shot) {
         if (shot.getOwner() != null) return copyName(shot.getOwner());
+        return rememberedShooter(shot);
+    }
+
+    private static Component rememberedShooter(Projectile shot) {
         CompoundTag data = shot.getPersistentData();
-        return data.contains(SHOT) ? Component.Serializer.fromJson(data.getString(SHOT)) : null;
+        return data.contains(SHOOTER_NAME_JSON) ? Component.Serializer.fromJson(data.getString(SHOOTER_NAME_JSON)) : null;
     }
 
-    private static void markShot(Projectile shot) {
+    private static void rememberShooter(Projectile shot) {
         Component name = copyName(shot.getOwner());
-        if (name != null) shot.getPersistentData().putString(SHOT, Component.Serializer.toJson(name));
+        if (name != null) shot.getPersistentData().putString(SHOOTER_NAME_JSON, Component.Serializer.toJson(name));
     }
 
-    // a copy's blow that would kill you knocks you down instead, the way a lost spar ends, and your copies leave
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLoss(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
@@ -473,16 +501,20 @@ public final class Training {
         StatsData data = name == null ? null : stats(player);
         if (data == null) return;
         event.setCanceled(true);
-        player.setHealth(1f);
-        int ticks = Math.max(1, ConfigManager.getCombatConfig().getKnockdownDurationSeconds()) * 20;
-        data.getStatus().setKnockedDown(true);
-        data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_DURATION, ticks);
-        data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_INVULN, ticks);
-        if (player.connection != null) NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
+        knockDown(player, data);
         clear(player);
         knockouts++;
         player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.training.lost", "%s knocked you out. Training's over.", name)
                 .withStyle(ChatFormatting.RED), true);
+    }
+
+    private static void knockDown(ServerPlayer player, StatsData data) {
+        player.setHealth(1f);
+        int ticks = Math.max(1, ConfigManager.getCombatConfig().getKnockdownDurationSeconds()) * SharedConstants.TICKS_PER_SECOND;
+        data.getStatus().setKnockedDown(true);
+        data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_DURATION, ticks);
+        data.getCooldowns().setCooldown(Cooldowns.KNOCKDOWN_INVULN, ticks);
+        if (player.connection != null) NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -490,19 +522,21 @@ public final class Training {
         LivingEntity dead = event.getEntity();
         if (dead.level().isClientSide() || !isCopy(dead)) return;
         long now = dead.level().getGameTime();
-        FALLEN.removeIf(f -> now - f.tick() > 2L);
-        FALLEN.add(new Fallen(dead.level().dimension(), dead.position(), now, true));
+        forgetOldDeaths(now);
+        RECENT_DEATHS.add(new Death(dead.level().dimension(), dead.position(), now, true));
     }
 
-    // a mob or player that really dies right after a copy (one blast, say) drops its loot inside the death; only then is
-    // it worth noting where, and only while a copy's spot is still listed
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRealDeath(LivingDeathEvent event) {
         LivingEntity dead = event.getEntity();
-        if (FALLEN.isEmpty() || event.isCanceled() || dead.level().isClientSide() || isCopy(dead)) return;
+        if (RECENT_DEATHS.isEmpty() || event.isCanceled() || dead.level().isClientSide() || isCopy(dead)) return;
         long now = dead.level().getGameTime();
-        FALLEN.removeIf(f -> now - f.tick() > 2L);
-        if (!FALLEN.isEmpty()) FALLEN.add(new Fallen(dead.level().dimension(), dead.position(), now, false));
+        forgetOldDeaths(now);
+        if (!RECENT_DEATHS.isEmpty()) RECENT_DEATHS.add(new Death(dead.level().dimension(), dead.position(), now, false));
+    }
+
+    private static void forgetOldDeaths(long now) {
+        RECENT_DEATHS.removeIf(d -> now - d.tick() > DEATH_REMEMBERED_TICKS);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -515,50 +549,63 @@ public final class Training {
         if (event.getLevel().isClientSide()) return;
         Entity e = event.getEntity();
         if (e instanceof ItemEntity || e instanceof ExperienceOrb) {
-            if (FALLEN.isEmpty()) return;
-            // an item someone threw or dropped is theirs, not the copy's
-            if (e instanceof com.dmzzero.mixin.ItemEntityAccess item && item.dmzzero$thrower() != null) return;
-            long now = event.getLevel().getGameTime();
-            FALLEN.removeIf(f -> now - f.tick() > 2L);
-            // stopped when the nearest death within 4 blocks is a copy's; a real death as near or nearer keeps it
-            Fallen nearest = null;
-            for (Fallen f : FALLEN) {
-                if (!f.level().equals(event.getLevel().dimension()) || !f.at().closerThan(e.position(), 4.0)) continue;
-                double d = f.at().distanceToSqr(e.position());
-                if (nearest == null || d < nearest.at().distanceToSqr(e.position()) || d == nearest.at().distanceToSqr(e.position()) && !f.copy()) nearest = f;
-            }
-            if (nearest != null && nearest.copy()) event.setCanceled(true);
+            if (isCopyLoot(e, event.getLevel())) event.setCanceled(true);
             return;
         }
         if (e instanceof Projectile shot) {
-            if (!OUT.isEmpty()) markShot(shot);
+            if (!COPIES_OUT_BY_TRAINEE.isEmpty()) rememberShooter(shot);
             return;
         }
         if (!isCopy(e)) {
-            if (!QUEST_KEY.equals(e.getPersistentData().getString(QuestService.QUEST_KEY_TAG))) return;
-            adoptForm(e, event);
+            if (!carriesTrainingQuestKey(e)) return;
+            adoptTransformedForm(e, event);
         }
-        // a copy left over from before a restart, or from a player who has left, has no one to train
-        Out out = OUT.get(ownerOf(e));
-        if (out == null || !out.level().equals(event.getLevel().dimension()) || !out.ids().contains(e.getUUID())) event.setCanceled(true);
+        if (!hasTraineeHere(e, event.getLevel())) event.setCanceled(true);
     }
 
-    // a transforming copy's new form gets dmz's quest tags from the old one but not ours, so it's made a copy here
-    private static void adoptForm(Entity form, EntityJoinLevelEvent event) {
+    private static boolean isCopyLoot(Entity drop, Level level) {
+        if (RECENT_DEATHS.isEmpty() || droppedBySomeone(drop)) return false;
+        forgetOldDeaths(level.getGameTime());
+        Death nearest = nearestDeathPreferringReal(level.dimension(), drop.position());
+        return nearest != null && nearest.ofCopy();
+    }
+
+    private static boolean droppedBySomeone(Entity drop) {
+        return drop instanceof ItemEntityAccess item && item.dmzzero$thrower() != null;
+    }
+
+    private static Death nearestDeathPreferringReal(ResourceKey<Level> dimension, Vec3 at) {
+        Death nearest = null;
+        for (Death d : RECENT_DEATHS) {
+            if (!d.level().equals(dimension) || !d.at().closerThan(at, LOOT_RADIUS)) continue;
+            double distance = d.at().distanceToSqr(at);
+            if (nearest == null || distance < nearest.at().distanceToSqr(at) || distance == nearest.at().distanceToSqr(at) && !d.ofCopy()) nearest = d;
+        }
+        return nearest;
+    }
+
+    private static boolean carriesTrainingQuestKey(Entity e) {
+        return COPY_QUEST_KEY.equals(e.getPersistentData().getString(QuestService.QUEST_KEY_TAG));
+    }
+
+    private static void adoptTransformedForm(Entity form, EntityJoinLevelEvent event) {
         CompoundTag data = form.getPersistentData();
         data.putString(TAG, data.getString(QuestService.QUEST_OWNER_TAG));
-        Out out = OUT.get(ownerOf(form));
+        CopiesOut out = COPIES_OUT_BY_TRAINEE.get(ownerOf(form));
         if (!event.loadedFromDisk() && out != null && out.level().equals(event.getLevel().dimension())) out.ids().add(form.getUUID());
     }
 
-    // copies go for their trainee and no one else, whatever their own ai picks
+    private static boolean hasTraineeHere(Entity copy, Level level) {
+        CopiesOut out = COPIES_OUT_BY_TRAINEE.get(ownerOf(copy));
+        return out != null && out.level().equals(level.dimension()) && out.ids().contains(copy.getUUID());
+    }
+
     @SubscribeEvent
     public static void onChangeTarget(LivingChangeTargetEvent event) {
         LivingEntity next = event.getNewTarget();
         if (next != null && isCopy(event.getEntity()) && !next.getUUID().equals(ownerOf(event.getEntity()))) event.setCanceled(true);
     }
 
-    // and their blows, blasts and arrows don't hurt each other
     @SubscribeEvent
     public static void onAttack(LivingAttackEvent event) {
         if (isCopy(event.getEntity()) && trainer(event.getSource()) != null) event.setCanceled(true);
@@ -567,20 +614,17 @@ public final class Training {
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || event.getServer().getTickCount() % AIM_EVERY != 0) return;
-        for (UUID owner : OUT.keySet()) {
+        for (UUID owner : COPIES_OUT_BY_TRAINEE.keySet()) {
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(owner);
             if (player != null) aim(player);
         }
     }
 
-    /** Turns the player's loaded copies that have let go of them back to them. */
     public static void aim(ServerPlayer player) {
-        Out out = OUT.get(player.getUUID());
-        ServerLevel level = out == null ? null : player.server.getLevel(out.level());
-        if (level == null) return;
-        // not opponents(): that forgets a copy it can't see, and this runs often
-        for (UUID id : out.ids()) {
-            if (level.getEntity(id) instanceof Mob mob && mob.isAlive() && mob.getTarget() != player) mob.setTarget(player);
+        CopiesOut out = COPIES_OUT_BY_TRAINEE.get(player.getUUID());
+        if (out == null) return;
+        for (LivingEntity copy : loadedAndAlive(player, out)) {
+            if (copy instanceof Mob mob && mob.getTarget() != player) mob.setTarget(player);
         }
     }
 
@@ -607,15 +651,19 @@ public final class Training {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         clear(player);
         if (!on() || !event.getTo().equals(HTCDimension.HTC_KEY)) return;
+        player.sendSystemMessage(howToTrain(player));
+    }
+
+    private static Component howToTrain(ServerPlayer player) {
         Component link = Component.translatableWithFallback("message.dmzzero.training.link", "[Training]").withStyle(s -> s
                 .withColor(ChatFormatting.AQUA).withUnderlined(true)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/dmzzero training"))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                         Component.translatableWithFallback("message.dmzzero.training.link_hover", "Refight the bosses and mobs you've beaten"))));
-        player.sendSystemMessage(ZeroNetwork.reachable(player)
+        return ZeroNetwork.reachable(player)
                 ? Component.translatableWithFallback("message.dmzzero.training.enter", "Press %s or click %s to refight a boss or mob you've beaten.",
                         Component.keybind("key.dmzzero.training"), link)
-                : Component.translatableWithFallback("message.dmzzero.training.enter_chat", "Click %s to refight a boss or mob you've beaten.", link));
+                : Component.translatableWithFallback("message.dmzzero.training.enter_chat", "Click %s to refight a boss or mob you've beaten.", link);
     }
 
     @SubscribeEvent
@@ -625,7 +673,6 @@ public final class Training {
         TOLD_ULTRA.remove(player.getUUID());
     }
 
-    /** Sends the player's copies away and forgets their cooldowns. */
     public static void forget(ServerPlayer player) {
         clear(player);
         resetCooldowns(player);
@@ -638,25 +685,26 @@ public final class Training {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
-        OUT.clear();
+        COPIES_OUT_BY_TRAINEE.clear();
         LAST_MENU.clear();
         LAST_FIGHT.clear();
         TOLD_ULTRA.clear();
-        FALLEN.clear();
+        RECENT_DEATHS.clear();
     }
 
-    // ---- the menu
-
-    /** Everything the player can refight, in sections: each saga in story order, side quests, then beaten mobs. */
     public static TrainingMenuS2C menu(ServerPlayer player) {
         List<TrainingMenuS2C.Section> sections = new ArrayList<>();
         for (TrainingMath.Group<Opponent> group : TrainingMath.group(sagaBosses(player), Opponent::saga, storyOrder())) {
             Saga saga = group.saga() == null ? null : QuestRegistry.getSaga(group.saga());
-            String name = saga == null ? "" : saga.getName() == null || saga.getName().isBlank() ? saga.getId() : saga.getName();
-            sections.add(new TrainingMenuS2C.Section(saga == null ? TrainingMenuS2C.SIDE : TrainingMenuS2C.SAGA, name, foes(group.items())));
+            sections.add(new TrainingMenuS2C.Section(saga == null ? TrainingMenuS2C.SIDE : TrainingMenuS2C.SAGA, sagaName(saga), foes(group.items())));
         }
         sections.add(new TrainingMenuS2C.Section(TrainingMenuS2C.MOBS, "", foes(beaten(player))));
         return new TrainingMenuS2C(opponents(player).size(), ZeroConfig.SERVER.trainingMaxOpponents.get(), sections);
+    }
+
+    private static String sagaName(Saga saga) {
+        if (saga == null) return "";
+        return saga.getName() == null || saga.getName().isBlank() ? saga.getId() : saga.getName();
     }
 
     private static List<TrainingMenuS2C.Foe> foes(List<Opponent> list) {
@@ -667,7 +715,6 @@ public final class Training {
         return out;
     }
 
-    /** Opens the menu (in chat for a player without DMZ Zero). Returns "ok" or why not. */
     public static Result open(ServerPlayer player) {
         Result no = blocked(player);
         if (no != null) return no;
@@ -677,7 +724,6 @@ public final class Training {
         return new Result("ok", 0, Component.empty());
     }
 
-    /** The menu as chat lines with clickable [Fight] links; {@code search} works as in the menu's search box. */
     public static List<Component> lines(ServerPlayer player, String search) {
         TrainingMenuS2C menu = menu(player);
         List<Component> out = new ArrayList<>();
@@ -688,13 +734,7 @@ public final class Training {
         for (var section : shown) {
             out.add(TrainingText.header(section.section(), section.foes().size(), readable).copy().withStyle(ChatFormatting.GOLD));
             for (TrainingMenuS2C.Foe f : section.foes()) {
-                // without the menu, the link puts the command in the chat box so you set how many before sending it
-                MutableComponent fight = Component.translatableWithFallback("message.dmzzero.training.fight_link", "[Fight]").withStyle(s -> s
-                        .withColor(ChatFormatting.GREEN)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/dmzzero training fight " + f.count() + " " + f.id()))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatableWithFallback(
-                                "message.dmzzero.training.fight_hover", "Set how many to fight, then press Enter. Up to %s at once.", menu.max()))));
-                out.add(Component.literal(" ").append(fight).append(" ").append(TrainingText.line(f, readable)));
+                out.add(Component.literal(" ").append(fightLink(f, menu.max())).append(" ").append(TrainingText.line(f, readable)));
             }
         }
         if (shown.isEmpty()) {
@@ -704,7 +744,13 @@ public final class Training {
         return out;
     }
 
-    // ---- commands
+    private static MutableComponent fightLink(TrainingMenuS2C.Foe f, int max) {
+        return Component.translatableWithFallback("message.dmzzero.training.fight_link", "[Fight]").withStyle(s -> s
+                .withColor(ChatFormatting.GREEN)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/dmzzero training fight " + f.count() + " " + f.id()))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatableWithFallback(
+                        "message.dmzzero.training.fight_hover", "Set how many to fight, then press Enter. Up to %s at once.", max))));
+    }
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -713,32 +759,41 @@ public final class Training {
 
     static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(Commands.literal("dmzzero").then(Commands.literal("training")
-                .executes(c -> {
-                    ServerPlayer player = c.getSource().getPlayerOrException();
-                    Result r = open(player);
-                    if (tellsWhyNot(player, r)) c.getSource().sendFailure(r.line());
-                    return "ok".equals(r.reason()) ? 1 : 0;
-                })
+                .executes(Training::openFromCommand)
                 .then(Commands.literal("fight").then(Commands.argument("count", IntegerArgumentType.integer(1))
-                        .then(Commands.argument("id", StringArgumentType.greedyString()).executes(c -> {
-                            ServerPlayer player = c.getSource().getPlayerOrException();
-                            Result r = fight(player, StringArgumentType.getString(c, "id"), IntegerArgumentType.getInteger(c, "count"));
-                            player.displayClientMessage(r.line(), true);
-                            return r.made();
-                        }))))
-                .then(Commands.literal("clear").executes(c -> {
-                    ServerPlayer player = c.getSource().getPlayerOrException();
-                    int n = clear(player);
-                    player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.training.cleared",
-                            "Sent %s training copies away.", n).withStyle(ChatFormatting.GRAY), true);
-                    // a menu left open shows the empty arena
-                    if (ZeroNetwork.reachable(player) && blocked(player) == null) ZeroNetwork.send(player, menu(player));
-                    return n;
-                }))
+                        .then(Commands.argument("id", StringArgumentType.greedyString()).executes(Training::fightFromCommand))))
+                .then(Commands.literal("clear").executes(Training::clearFromCommand))
                 .then(Commands.literal("list")
                         .executes(c -> list(c.getSource(), ""))
                         .then(Commands.argument("search", StringArgumentType.greedyString())
                                 .executes(c -> list(c.getSource(), StringArgumentType.getString(c, "search")))))));
+    }
+
+    private static int openFromCommand(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Result r = open(player);
+        if (tellsWhyNot(player, r)) c.getSource().sendFailure(r.line());
+        return "ok".equals(r.reason()) ? 1 : 0;
+    }
+
+    private static int fightFromCommand(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        Result r = fight(player, StringArgumentType.getString(c, "id"), IntegerArgumentType.getInteger(c, "count"));
+        player.displayClientMessage(r.line(), true);
+        return r.made();
+    }
+
+    private static int clearFromCommand(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
+        ServerPlayer player = c.getSource().getPlayerOrException();
+        int n = clear(player);
+        player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.training.cleared",
+                "Sent %s training copies away.", n).withStyle(ChatFormatting.GRAY), true);
+        refreshMenuLeftOpen(player);
+        return n;
+    }
+
+    private static void refreshMenuLeftOpen(ServerPlayer player) {
+        if (ZeroNetwork.reachable(player) && blocked(player) == null) ZeroNetwork.send(player, menu(player));
     }
 
     private static boolean tellsWhyNot(ServerPlayer player, Result r) {
@@ -746,7 +801,7 @@ public final class Training {
         return !"ultra".equals(r.reason()) || TOLD_ULTRA.add(player.getUUID());
     }
 
-    private static int list(CommandSourceStack source, String search) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int list(CommandSourceStack source, String search) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         Result no = blocked(player);
         if (no != null) {
@@ -758,7 +813,6 @@ public final class Training {
         return lines.size();
     }
 
-    /** For /dmzzero status and the self-test: copies made and knockouts since the server started. */
     public static int spawned() {
         return spawned;
     }
@@ -767,8 +821,7 @@ public final class Training {
         return knockouts;
     }
 
-    /** For the self-test: how many players have copies out. */
     static int tracked() {
-        return OUT.size();
+        return COPIES_OUT_BY_TRAINEE.size();
     }
 }

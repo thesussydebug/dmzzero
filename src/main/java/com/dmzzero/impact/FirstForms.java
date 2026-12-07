@@ -8,7 +8,6 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Locale;
 
-// forms a character has reached, so the first time can be made a moment
 public final class FirstForms {
     private static final String ROOT = "dmzzero";
     private static final String FORMS = "forms";
@@ -20,9 +19,9 @@ public final class FirstForms {
         return (stack ? "s:" : "f:") + lower(group) + ":" + lower(form);
     }
 
-    // mastery above zero means the character was in this form before dmz zero kept track
     public static boolean isFirst(CompoundTag persisted, String key, double masteryBefore) {
-        return masteryBefore <= 0 && !seen(persisted, key);
+        boolean noMasteryYet = masteryBefore <= 0;
+        return noMasteryYet && !seen(persisted, key);
     }
 
     public static boolean seen(CompoundTag persisted, String key) {

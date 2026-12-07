@@ -26,15 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// on joining, one chat line names what of yours became ready since you left: senzu, saibaman seeds, trees of might, and
-// ripe senzu also get a line over the hotbar. the world's clock stands still while a server is stopped (and in singleplayer
-// while you're out), so only time it ran counts
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class AwayNotice {
     private static final String ROOT = "dmzzero";
     private static final String LEFT_AT = "gardenLeftAt";
     private static final String K = "message.dmzzero.away.";
-    // a joining player still sees the loading screen for a moment, and a hotbar line only lasts 3 seconds
     private static final int HARVEST_DELAY = 100;
     private static final Map<UUID, Integer> HARVEST_DUE = new HashMap<>();
     private static final int COST = TickCost.id("world.garden", HARVEST_DUE::size);
@@ -61,7 +57,6 @@ public final class AwayNotice {
             if (server.getTickCount() < due.getValue()) continue;
             it.remove();
             ServerPlayer player = server.getPlayerList().getPlayer(due.getKey());
-            // asked again, in case they've picked it since joining
             Component harvest = player == null ? null : harvest(player);
             if (harvest != null) player.displayClientMessage(harvest, true);
         }
@@ -74,7 +69,6 @@ public final class AwayNotice {
         testMax = null;
     }
 
-    /** Self-test only: awayNoticeMax in memory, since Forge reloads a written server.toml mid-test. Null goes back to the config. */
     public static void setTestMax(Integer max) {
         testMax = max;
     }
@@ -90,7 +84,6 @@ public final class AwayNotice {
         noteLeft(player);
     }
 
-    // a stopping server drops its players without a logout event; this runs before it saves them
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         event.getServer().getPlayerList().getPlayers().forEach(AwayNotice::noteLeft);
@@ -104,7 +97,6 @@ public final class AwayNotice {
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    /** The chat line for this player, or null when nothing of theirs became ready since they last left. */
     public static Component notice(ServerPlayer player) {
         List<Component> ready = ready(player).stream().map(AwayNotice::phrase).toList();
         if (ready.isEmpty()) return null;
@@ -114,13 +106,11 @@ public final class AwayNotice {
         return line("header", "While you were away: %s.", list).withStyle(ChatFormatting.GREEN);
     }
 
-    /** The line over the hotbar, or null when none of this player's senzu ripened while they were away. */
     public static Component harvest(ServerPlayer player) {
         return ready(player).stream().anyMatch(g -> g.kind() == Growth.Kind.BUSH)
                 ? line("harvest", "Your senzu(s) are ready to harvest.") : null;
     }
 
-    // what became ready since they last left and still waits, earliest first
     private static List<Growth> ready(ServerPlayer player) {
         if (!ZeroConfig.SERVER.awayNotice.get()) return List.of();
         CompoundTag root = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT);

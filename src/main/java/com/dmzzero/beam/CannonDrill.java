@@ -26,39 +26,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// piccolo's special beam cannon bores through what it hits instead of bursting on it. dmz's laser already hurts everyone
-// along its length; when it reaches a block it calls explodeAndDie, and the mixin there asks this class first
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class CannonDrill {
     private static final Map<UUID, Integer> USED = new HashMap<>();
     private static final int COST = TickCost.id("beams.cannon", USED::size);
-    // the hit point sits on the block's face; this puts the walk's start inside the block
-    private static final double NUDGE = 1.0E-3;
+    private static final double FACE_NUDGE = 1.0E-3;
     private static int drilled;
 
     private CannonDrill() {
     }
 
-    /** True when the beam bored on through, so DMZ's explosion is skipped and the beam keeps growing next tick. */
     public static boolean onBlockHit(KiLaserEntity laser, Vec3 hit) {
         if (!(laser.level() instanceof ServerLevel level) || !ZeroConfig.SERVER.cannonDrill.get()) return false;
         if (!DrillMath.drills(laser.getTechniqueId()) || !(laser.getOwner() instanceof ServerPlayer player)) return false;
         if (!ImpactWorld.destructionAllowed(player)) return false;
         long start = TickCost.start();
         try {
-            int used = USED.getOrDefault(laser.getUUID(), 0);
-            int left = ZeroConfig.SERVER.cannonDepth.get() - used;
-            if (left <= 0) return false;
-            Vec3 dir = Vec3.directionFromRotation(laser.getFixedPitch(), laser.getFixedYaw());
-            int n = bore(level, player, hit.add(dir.scale(NUDGE)), dir, left);
-            if (n > 0) USED.put(laser.getUUID(), used + n);
-            return n > 0;
+            return boreOn(level, player, laser, hit);
         } finally {
             TickCost.add(COST, start);
         }
     }
 
-    /** Breaks up to max blocks along the line, through one solid run only. Stops at the first block that won't give. */
+    private static boolean boreOn(ServerLevel level, ServerPlayer player, KiLaserEntity laser, Vec3 hit) {
+        int used = USED.getOrDefault(laser.getUUID(), 0);
+        int left = ZeroConfig.SERVER.cannonDepth.get() - used;
+        if (left <= 0) return false;
+        Vec3 dir = Vec3.directionFromRotation(laser.getFixedPitch(), laser.getFixedYaw());
+        int n = bore(level, player, hit.add(dir.scale(FACE_NUDGE)), dir, left);
+        if (n > 0) USED.put(laser.getUUID(), used + n);
+        return n > 0;
+    }
+
     public static int bore(ServerLevel level, ServerPlayer player, Vec3 from, Vec3 dir, int max) {
         double hardest = ZeroConfig.SERVER.cannonHardness.get();
         List<int[]> cells = DrillMath.cells(from.x, from.y, from.z, dir.x, dir.y, dir.z, DrillMath.MAX_CELLS);
@@ -70,22 +69,29 @@ public final class CannonDrill {
             if (!level.isLoaded(pos)) break;
             BlockState state = level.getBlockState(pos);
             if (state.getCollisionShape(level, pos).isEmpty()) {
-                // the beam already passes through air, plants and water; reaching open space ends this tunnel
-                if (n > 0) break;
+                boolean tunnelReachedOpenSpace = n > 0;
+                if (tunnelReachedOpenSpace) break;
                 continue;
             }
-            if (state.hasBlockEntity() || !DrillMath.breaks(state.getDestroySpeed(level, pos), hardest)
-                    || !MainGameRules.canKiGrief(level, pos, player)) break;
+            if (!gives(level, pos, state, hardest, player)) break;
             BlockPos at = pos.immutable();
             DoubleBlocks.takeOther(level, at, state, true, player.getUUID());
             if (!WorldHealing.breakBlock(level, at, state, true, player)) break;
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,
-                    6, 0.25, 0.25, 0.25, 0.05);
-            if (n == 0) level.playSound(null, at, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0f, 0.6f);
+            showCrumble(level, at, state, n == 0);
             n++;
         }
         drilled += n;
         return n;
+    }
+
+    private static boolean gives(ServerLevel level, BlockPos pos, BlockState state, double hardest, ServerPlayer player) {
+        return !state.hasBlockEntity() && DrillMath.breaks(state.getDestroySpeed(level, pos), hardest) && MainGameRules.canKiGrief(level, pos, player);
+    }
+
+    private static void showCrumble(ServerLevel level, BlockPos at, BlockState state, boolean firstBlock) {
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5,
+                6, 0.25, 0.25, 0.25, 0.05);
+        if (firstBlock) level.playSound(null, at, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0f, 0.6f);
     }
 
     @SubscribeEvent

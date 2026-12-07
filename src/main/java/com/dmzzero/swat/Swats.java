@@ -31,24 +31,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// punch an incoming ki ball at the right moment and it flies off where you look. it's yours then, so it can hit whoever fired it
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Swats {
     static final double CONE_DEG = 60;
     static final double MIN_SPEED = 0.8;
-    // a ball this close and coming at you, punched too early or too late, counts as a miss
     private static final double MISS_RANGE = 8;
     private static final int AFTER_SWAT_TICKS = 4;
     private static final double JOLT_RANGE = 16;
     private static final Map<UUID, Long> LOCKED_UNTIL = new HashMap<>();
-    // a client can send swing packets at any rate, so each player's swings are looked at once a tick
     private static final Map<UUID, Long> LAST_SWING = new HashMap<>();
     private static int swats;
     private static int misses;
     private static int caught;
     private static Swat last;
 
-    /** What the last swat did, for the self-test. */
     public record Swat(UUID by, UUID was, int ball, Vec3 velocity) {
     }
 
@@ -98,7 +94,6 @@ public final class Swats {
                 LOCKED_UNTIL.put(p.getUUID(), now + AFTER_SWAT_TICKS);
                 return;
             }
-            // swung at a ball coming in, but not in time: open for a moment
             if (incoming) {
                 misses++;
                 LOCKED_UNTIL.put(p.getUUID(), now + ZeroConfig.SERVER.swatMissTicks.get());
@@ -109,12 +104,10 @@ public final class Swats {
         LOCKED_UNTIL.put(p.getUUID(), now + AFTER_SWAT_TICKS);
     }
 
-    // knocked down, stunned or frozen fighters can't swat
     static boolean free(Status s) {
         return !s.isKnockedDown() && !s.isStunned() && !s.isStunEffect() && !s.isMatchFrozen();
     }
 
-    // a ki ball in flight that isn't yours and isn't one of dmz's special ones
     static boolean swattable(KiBlastEntity b, ServerPlayer p) {
         if (b.isRemoved() || !b.isFiring() || b.isControllable() || b.isParked() || b.isChargingGenki()) return false;
         int render = b.getKiRenderType();
@@ -146,7 +139,6 @@ public final class Swats {
         ZeroNetwork.sendAround(level, at, JOLT_RANGE, new ImpactPulseS2C(at.x, at.y, at.z, 0.2f, (float) JOLT_RANGE, 0, 0f, 0f));
     }
 
-    // gohan caught bullets as the great saiyaman: the same moment as a swat catches an arrow, and a player's arrow comes back as an item
     static boolean catchArrow(ServerLevel level, ServerPlayer p, V eye, V look, double reach) {
         Vec3 e = new Vec3(eye.x(), eye.y(), eye.z());
         List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, new AABB(e, e).inflate(reach + 1),
@@ -210,7 +202,6 @@ public final class Swats {
         return last;
     }
 
-    /** The self-test swings again straight away. */
     public static void unlock(UUID player) {
         LOCKED_UNTIL.remove(player);
         LAST_SWING.remove(player);

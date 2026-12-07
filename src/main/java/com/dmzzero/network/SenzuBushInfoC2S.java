@@ -8,7 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// Jade over a senzu bush: how long has it got, and whose is it
 public record SenzuBushInfoC2S(BlockPos pos) {
 
     public static void encode(SenzuBushInfoC2S msg, FriendlyByteBuf buf) {

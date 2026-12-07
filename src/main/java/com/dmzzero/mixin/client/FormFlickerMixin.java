@@ -22,7 +22,6 @@ public abstract class FormFlickerMixin {
         ImpactClient.colorStats = stats;
     }
 
-    // only the blend toward the next form, the revert fade stays smooth
     @Redirect(method = "color", at = @At(value = "INVOKE",
             target = "Lcom/dragonminez/common/stats/FormTransition$Charge;factor()F"), require = 0)
     private static float dmzzero$flicker(FormTransition.Charge charge) {

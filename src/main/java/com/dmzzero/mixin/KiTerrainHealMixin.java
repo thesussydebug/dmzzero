@@ -17,14 +17,11 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.UUID;
 
-// dmz's craters, cuts and ki spheres all carve the ground here, a few hundred blocks a tick; each one is remembered so it can heal,
-// with the player whose attack it was
 @Mixin(targets = "com.dragonminez.common.combat.util.KiTerrainDestruction$Job", remap = false)
 public abstract class KiTerrainHealMixin {
     @Shadow
     @Final
     private MainGameRules.KiGriefGate gate;
-    // looked up with the first block, since a job carves for many ticks and the shooter may log off meanwhile
     @Unique
     private UUID dmzzero$by;
     @Unique

@@ -23,10 +23,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-// goku lives for stronger opponents: beating something with more battle power than you pays extra TP on top of dmz's own
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Underdog {
-    // killer and victim, for beating the same player again
     private static final Map<String, Long> LAST = new HashMap<>();
     private static int paid;
     private static int lastTp;
@@ -42,13 +40,11 @@ public final class Underdog {
         reward(killer, victim);
     }
 
-    /** Pays the bonus for beating victim, and returns the TP paid. */
     public static int reward(ServerPlayer killer, LivingEntity victim) {
         double theirs = CreaturePower.of(victim);
         if (theirs <= 0) return 0;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, killer).orElse(null);
         if (data == null || !data.getStatus().isHasCreatedCharacter()) return 0;
-        // your full power, so lowering your power release can't make everything look stronger
         double ratio = UnderdogMath.ratio(theirs, PowerSense.fullPower(data));
         double share = UnderdogMath.share(ratio, ZeroConfig.SERVER.underdogMinRatio.get(), ZeroConfig.SERVER.underdogPerRatio.get(),
                 ZeroConfig.SERVER.underdogMax.get());
@@ -77,7 +73,6 @@ public final class Underdog {
         return gained;
     }
 
-    // kept across logouts, or relogging would skip the wait; old pairs are dropped as new ones come in
     private static void remember(String key, long now) {
         long keep = ZeroConfig.SERVER.underdogCooldown.get() * 1200L;
         LAST.values().removeIf(t -> now - t >= keep);

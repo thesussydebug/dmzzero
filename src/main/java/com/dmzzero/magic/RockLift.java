@@ -57,9 +57,6 @@ import static com.dmzzero.magic.SpellKit.sparkle;
 import static com.dmzzero.magic.SpellKit.stats;
 import static com.dmzzero.magic.SpellKit.v;
 
-// a glind spell: tear a block out of the ground, hold it in front of you, throw it. keep the key down and more blocks
-// tear out around the first and join it as a ball. each rock is a vanilla falling block with its gravity off, steered at
-// the start of each tick so it never lands and places itself; it crumbles instead
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class RockLift implements Spell {
     public static final RockLift SPELL = new RockLift();
@@ -78,7 +75,6 @@ public final class RockLift implements Spell {
     private static double lastShare;
     private static double charged;
     private static String lastEnd = "";
-    // the self-test's fake players aren't entities in the world, so it names who stands where
     private static volatile List<Player> testStanding;
 
     private RockLift() {
@@ -98,7 +94,6 @@ public final class RockLift implements Spell {
         }
     }
 
-    // one lift: the first rock and every block that joined it while the key was down
     static final class Cluster {
         final ServerPlayer caster;
         final ServerLevel level;
@@ -117,7 +112,6 @@ public final class RockLift implements Spell {
         }
     }
 
-    // one throw: each mob is hit once, harder the more rocks flew together
     static final class Throw {
         final ServerPlayer caster;
         final ServerLevel level;
@@ -161,7 +155,6 @@ public final class RockLift implements Spell {
         return HOLDS.containsKey(caster.getUUID());
     }
 
-    /** Letting go of the key stops more blocks joining. The self-test calls it straight. */
     @Override
     public void release(ServerPlayer caster) {
         Cluster c = HOLDS.get(caster.getUUID());
@@ -186,7 +179,6 @@ public final class RockLift implements Spell {
         return hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
     }
 
-    /** "ok" when this block can be torn out by the caster, or why not. */
     public static String check(ServerPlayer caster, BlockPos pos) {
         if (!Spells.on(SPELL.id())) return "off";
         ServerLevel level = caster.serverLevel();
@@ -196,7 +188,6 @@ public final class RockLift implements Spell {
         return tearable(level, pos, caster) ? "ok" : "stuck";
     }
 
-    // the block rules every rock follows, the first one and the ones that join it
     private static boolean tearable(ServerLevel level, BlockPos pos, ServerPlayer caster) {
         if (!level.isLoaded(pos) || !level.isLoaded(pos.above())) return false;
         BlockState state = level.getBlockState(pos);
@@ -207,7 +198,6 @@ public final class RockLift implements Spell {
         return MainGameRules.canKiGrief(level, pos, caster);
     }
 
-    /** Tears the block at pos out and holds it, the first rock of a cluster. The self-test calls it straight. */
     public static String lift(ServerPlayer caster, StatsData data, BlockPos pos) {
         String why = check(caster, pos);
         if ("off".equals(why)) return why;
@@ -237,10 +227,8 @@ public final class RockLift implements Spell {
         return new Rock(block, state, slot);
     }
 
-    // while the key is down, one more block every clusterTicks: the nearest one to the first hole that can come out
     private static void grow(Cluster c, StatsData data) {
         int max = most(data);
-        // full for this form; a stronger one makes room for more while the key is held
         if (c.rocks.size() >= max || c.rocks.size() >= RockMath.wanted(c.age, max, ZeroConfig.SERVER.rockClusterTicks.get())) return;
         BlockPos pos = next(c);
         if (pos == null) {
@@ -262,7 +250,6 @@ public final class RockLift implements Spell {
         }
     }
 
-    /** Most rocks this caster's cluster holds right now: more for each tier of the form they're in. */
     public static int most(StatsData data) {
         ImpactProfile form = data == null ? ImpactProfiles.BASE : ImpactLookup.current(data);
         int tier = form == ImpactProfiles.BASE ? 0 : form.tier();
@@ -272,7 +259,6 @@ public final class RockLift implements Spell {
 
     private static BlockPos next(Cluster c) {
         if (!ImpactWorld.destructionAllowed(c.caster)) return null;
-        // never the ground someone stands on
         List<Player> standing = new ArrayList<>(c.level.getEntitiesOfClass(Player.class, new AABB(c.origin).inflate(RockMath.DEPTH + 6), p -> !p.isSpectator()));
         List<Player> test = testStanding;
         if (test != null) standing.addAll(test);
@@ -314,7 +300,6 @@ public final class RockLift implements Spell {
         return "thrown";
     }
 
-    // before the level ticks, so a rock that would touch something this tick crumbles first and never places itself
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.START || HOLDS.isEmpty() && FLYING.isEmpty()) return;
@@ -323,7 +308,6 @@ public final class RockLift implements Spell {
         TickCost.add(COST, start);
     }
 
-    /** One tick of every held and thrown rock. The self-test steps it by hand. */
     public static void step() {
         if (!HOLDS.isEmpty()) {
             Iterator<Cluster> it = HOLDS.values().iterator();
@@ -341,7 +325,6 @@ public final class RockLift implements Spell {
         if (!FLYING.isEmpty()) FLYING.removeIf(RockLift::fly);
     }
 
-    // null to keep holding, else why it ends
     private static String keep(Cluster c) {
         ServerPlayer caster = c.caster;
         StatsData data = stats(caster);
@@ -361,7 +344,6 @@ public final class RockLift implements Spell {
         int span = 0;
         for (Rock r : c.rocks) span = Math.max(span, r.slot + 1);
         List<RockMath.Off> slots = RockMath.slots(span);
-        // the ball floats further out as it grows, so its near side stays where a single rock would
         V middle = TelekinesisMath.holdPoint(v(caster.getEyePosition()), v(caster.getViewVector(1f)),
                 ZeroConfig.SERVER.tkHoldDistance.get() + RockMath.radius(span), 0.5);
         int sparkles = c.rocks.size() > 4 ? 1 : 4;
@@ -373,7 +355,6 @@ public final class RockLift implements Spell {
         return null;
     }
 
-    // a share of max ki, counted so the self-test can check the charges; dmz works max ki out fresh on every call
     private static boolean charge(ServerPlayer caster, StatsData data, double share) {
         if (!pay(caster, data, SpellMath.cost(data.getMaxEnergy(), share))) return false;
         charged += share;
@@ -384,7 +365,6 @@ public final class RockLift implements Spell {
         r.age++;
         V pull = TelekinesisMath.pull(v(r.block.position()), point, 0.35, 1.2);
         Vec3 move = new Vec3(pull.x(), pull.y(), pull.z());
-        // never into a block: try the vertical part, then the flat part, and a fresh rock still in its hole rises out
         if (!free(level, r, move)) {
             Vec3 vertical = new Vec3(0, move.y, 0), flat = new Vec3(move.x, 0, move.z), rise = new Vec3(0, 0.15, 0);
             move = free(level, r, vertical) ? vertical : free(level, r, flat) ? flat : r.age < 20 && free(level, r, rise) ? rise : Vec3.ZERO;
@@ -398,7 +378,6 @@ public final class RockLift implements Spell {
         return level.noCollision(r.block, r.block.getBoundingBox().move(move));
     }
 
-    // true when this thrown rock is done
     private static boolean fly(Rock r) {
         FallingBlockEntity b = r.block;
         Throw t = r.from;
@@ -431,7 +410,6 @@ public final class RockLift implements Spell {
         return false;
     }
 
-    // twenty rocks landing in one tick make one crash, not twenty
     private static boolean quiet(Throw t) {
         long tick = t.level.getGameTime();
         if (t.soundTick == tick) return true;
@@ -501,7 +479,6 @@ public final class RockLift implements Spell {
         });
     }
 
-    // rocks still in the air would be saved with the world, gravity off
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         clearRocks();
@@ -522,26 +499,22 @@ public final class RockLift implements Spell {
         FLYING.clear();
     }
 
-    /** Self-test only: crumble every rock and forget the cooldowns. */
     public static void clearAll() {
         clearRocks();
         COOLDOWNS.clear();
         testStanding = null;
     }
 
-    /** Self-test only: fake players to count as standing on the ground. Null clears it. */
     public static void setTestStanding(List<Player> players) {
         testStanding = players;
     }
 
-    /** The first rock of the caster's cluster, or null. */
     public static FallingBlockEntity held(ServerPlayer caster) {
         Cluster c = HOLDS.get(caster.getUUID());
         if (c == null) return null;
         return c.rocks.stream().min(Comparator.comparingInt(r -> r.slot)).map(r -> r.block).orElse(null);
     }
 
-    /** Every rock the caster holds. */
     public static List<FallingBlockEntity> heldRocks(ServerPlayer caster) {
         Cluster c = HOLDS.get(caster.getUUID());
         return c == null ? List.of() : c.rocks.stream().map(r -> r.block).toList();
@@ -572,12 +545,10 @@ public final class RockLift implements Spell {
         return lastHit;
     }
 
-    /** Every share of max ki rock lift has charged. */
     public static double charged() {
         return charged;
     }
 
-    /** How many times one rock's hit the last hit was. */
     public static double lastShare() {
         return lastShare;
     }

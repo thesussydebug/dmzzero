@@ -3,19 +3,18 @@ package com.dmzzero.beam;
 import java.util.ArrayList;
 import java.util.List;
 
-// the special beam cannon bores a one-block tunnel along its own line
 public final class DrillMath {
     public static final int MAX_CELLS = 64;
+    private static final String PLAYER_CANNON = "makkanko";
+    private static final String SAGA_CANNON = "makkankosanpo";
 
     private DrillMath() {
     }
 
-    /** DMZ's player Special Beam Cannon is "makkanko"; its saga fighters' version is named "makkankosanpo". */
     public static boolean drills(String techniqueId) {
-        return "makkanko".equals(techniqueId) || "makkankosanpo".equals(techniqueId);
+        return PLAYER_CANNON.equals(techniqueId) || SAGA_CANNON.equals(techniqueId);
     }
 
-    /** The block cells a ray from (x, y, z) passes through, in order, up to max. A voxel walk, so no corner is skipped. */
     public static List<int[]> cells(double x, double y, double z, double dx, double dy, double dz, int max) {
         List<int[]> out = new ArrayList<>();
         int n = Math.min(max, MAX_CELLS);
@@ -41,9 +40,9 @@ public final class DrillMath {
         return out;
     }
 
-    /** A block gives way when it has a hardness at all (bedrock has none) and no more than the limit. */
     public static boolean breaks(float hardness, double maxHardness) {
-        return Float.isFinite(hardness) && hardness >= 0 && hardness <= maxHardness;
+        boolean hasHardness = Float.isFinite(hardness) && hardness >= 0;
+        return hasHardness && hardness <= maxHardness;
     }
 
     private static double step(double d) {

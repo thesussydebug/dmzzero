@@ -4,8 +4,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
-// what a bottomless bag holds: one entry per kind of bean with an int amount, newest first, at most MAX beans in all.
-// dmz's own bag saves its beans as item stacks, whose count is a single byte
 public final class BeanStore {
     public static final int MAX = Integer.MAX_VALUE;
     private static final String BEANS = "beans";
@@ -33,7 +31,6 @@ public final class BeanStore {
         return (int) Math.min(sum, MAX);
     }
 
-    /** Puts in as many of this bean as fit and returns how many that was. That kind moves to the front. */
     public static int add(CompoundTag bag, CompoundTag bean, int offered) {
         int fits = Math.min(Math.max(0, offered), MAX - total(bag));
         if (fits == 0) return 0;
@@ -54,7 +51,6 @@ public final class BeanStore {
         return fits;
     }
 
-    /** Takes up to count beans out of the entry at index and returns how many came out. */
     public static int remove(CompoundTag bag, int index, int count) {
         ListTag list = beans(bag);
         if (index < 0 || index >= list.size()) return 0;

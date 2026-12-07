@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-// overhaul reorders the hexagon but still draws it through this method
 @Mixin(value = CharacterStatsScreen.class, remap = false)
 public abstract class StatsScreenHexagonMixin {
     @Shadow

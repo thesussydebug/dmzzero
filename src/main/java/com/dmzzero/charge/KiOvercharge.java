@@ -22,21 +22,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-// dmz's ki overcharge is the surge: keep charging at full ki, the burst arms, then the surge lasts a while. with the ki
-// boost skill your ki charges past full through both, 12.5% a level by default, and afterwards the extra fades back.
-// only the server's cap is raised (StatsDataKiOverchargeMixin); dmz zero clients get their ki above full for the hud
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class KiOvercharge {
     public static final String SKILL = "kiboost";
     private static final int COST = TickCost.id("ki.overcharge", () -> KiOvercharge.FADING.size() + KiOvercharge.CHARGED.size());
     private static final int EVERY = 4;
-    // the cap while the extra fades, only for the StatsData it was measured on (a respawn makes a new one)
     private static final Map<UUID, Fade> FADING = new ConcurrentHashMap<>();
-    // ki at the last check while charging in an overcharge
     private static final Map<UUID, Float> CHARGED = new ConcurrentHashMap<>();
-    // the ki above full last sent to each player's hud
     private static final Map<UUID, Float> SENT = new ConcurrentHashMap<>();
-    // the StatsData whose max ki is being read without the overcharge, server thread only
     private static StatsData raw;
 
     private record Fade(StatsData data, float ceiling) {
@@ -49,14 +42,12 @@ public final class KiOvercharge {
         return status != null && (status.isKiBurstArmed() || status.isSurgeActive());
     }
 
-    /** This player's share past full during an overcharge, in percent, from their Ki Boost level and the settings. */
     public static double extraPercent(StatsData data) {
         if (!ZeroConfig.SERVER.overcharge.get()) return 0.0;
         return OverchargeMath.extraPercent(data.getSkills().getSkillLevel(SKILL), ZeroConfig.SERVER.overchargePerLevel.get(),
                 ZeroConfig.SERVER.overchargeMax.get());
     }
 
-    /** What StatsData.getMaxEnergy returns: raised on the server during an overcharge and while the extra fades. */
     public static float capacity(StatsData data, float max) {
         if (data == null || data == raw) return max;
         Player player = data.getPlayer();
@@ -67,7 +58,18 @@ public final class KiOvercharge {
         return f != null && f.data() == data && f.ceiling() > max ? f.ceiling() : max;
     }
 
-    /** The max ki without the overcharge. */
+    public static float fillPast(ServerPlayer player, StatsData data, float wanted) {
+        float normal = normalMax(data);
+        float next = Math.min(wanted, OverchargeMath.capacity(normal, extraPercent(data), true));
+        if (next > normal) {
+            Fade f = FADING.get(player.getUUID());
+            float ceiling = f != null && f.data() == data ? Math.max(f.ceiling(), next) : next;
+            FADING.put(player.getUUID(), new Fade(data, ceiling));
+        }
+        data.getResources().setCurrentEnergy(next);
+        return data.getResources().getCurrentEnergy();
+    }
+
     public static float normalMax(StatsData data) {
         StatsData before = raw;
         raw = data;
@@ -86,7 +88,6 @@ public final class KiOvercharge {
         TickCost.add(COST, start);
     }
 
-    /** One check of a player's overcharge: the fill while charging, or the fade after. Public for the self-test. */
     public static void step(ServerPlayer player) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         UUID id = player.getUUID();
@@ -122,7 +123,6 @@ public final class KiOvercharge {
             tellHud(player, current, normal);
             return;
         }
-        // the whole extra of this player's level fades in the fade time, or at least the share it actually reached
         double share = Math.max(extraPercent(data), (ceiling - normal) / normal * 100.0);
         float perTick = OverchargeMath.fadePerTick(normal, share, ZeroConfig.SERVER.overchargeFadeSeconds.get());
         float next = OverchargeMath.fade(ceiling, current, normal, perTick >= Float.MAX_VALUE / EVERY ? Float.MAX_VALUE : perTick * EVERY);
@@ -136,7 +136,6 @@ public final class KiOvercharge {
         tellHud(player, current, normal);
     }
 
-    // dmz clamps the client's ki to its normal full, so a dmz zero client hears the real value while it's above
     private static void tellHud(ServerPlayer player, float current, float normal) {
         UUID id = player.getUUID();
         Float sent = SENT.get(id);
@@ -166,7 +165,6 @@ public final class KiOvercharge {
         SENT.clear();
     }
 
-    /** For the self-test: forgets the player's fade, charge and hud state. */
     public static void forget(ServerPlayer player) {
         FADING.remove(player.getUUID());
         CHARGED.remove(player.getUUID());

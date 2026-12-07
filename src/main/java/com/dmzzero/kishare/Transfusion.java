@@ -28,10 +28,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// ki poured into a knocked-down player gets them back up
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Transfusion {
     private static final int BAR = 20;
+    private static final int BAR_EVERY_TICKS = 5;
     private static final Map<UUID, TransfusionMath.Progress> PROGRESS = new HashMap<>();
     private static int revives;
     private static String lastPath = "";
@@ -50,10 +50,10 @@ public final class Transfusion {
             PROGRESS.remove(receiver.getUUID());
             return;
         }
-        add(receiver, data, TransfusionMath.perTick(donors.size(), seconds(), ZeroConfig.SERVER.maxDonors.get()), donors, tick % 5 == 0);
+        double amount = TransfusionMath.perTick(donors.size(), seconds(), ZeroConfig.SERVER.maxDonors.get());
+        add(receiver, data, amount, donors, tick % BAR_EVERY_TICKS == 0);
     }
 
-    // a ki toss caught while down
     public static boolean burst(ServerPlayer receiver, StatsData data, ServerPlayer from) {
         if (!ZeroConfig.SERVER.transfusion.get() || !data.getStatus().isKnockedDown()) return false;
         add(receiver, data, TransfusionMath.tossBurst(seconds()), List.of(from), true);
@@ -85,27 +85,38 @@ public final class Transfusion {
     private static void complete(ServerPlayer receiver, StatsData data, List<ServerPlayer> donors) {
         BossRevive boss = bossRevive(receiver);
         if (boss == BossRevive.NO_LIVES || boss == BossRevive.FAILED) {
-            Component why = boss == BossRevive.NO_LIVES
-                    ? Component.translatableWithFallback("message.dmzzero.transfusion.no_lives", "%s has no revives left in this fight.", receiver.getGameProfile().getName())
-                    : Component.translatableWithFallback("message.dmzzero.transfusion.failed", "The transfusion couldn't reach %s.", receiver.getGameProfile().getName());
-            receiver.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
-            for (ServerPlayer donor : donors) donor.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+            tellCouldNotRevive(receiver, donors, boss);
             return;
         }
         if (boss == BossRevive.REVIVED) {
             lastPath = "worldboss";
         } else {
-            boolean baba = data.getCooldowns().hasCooldown(Cooldowns.BABA_KNOCKOUT);
-            CombatEvent.releaseKnockdown(receiver, data);
-            if (receiver.hasEffect(MainEffects.KNOCKOUT.get())) receiver.removeEffect(MainEffects.KNOCKOUT.get());
-            if (baba) receiver.removeEffect(MobEffects.GLOWING);
-            float health = (float) (receiver.getMaxHealth() * ZeroConfig.SERVER.transfusionHealth.get());
-            if (receiver.getHealth() < health) receiver.setHealth(health);
+            standUpFromKnockdown(receiver, data);
             revives++;
             lastPath = "knockdown";
         }
         PROGRESS.remove(receiver.getUUID());
+        celebrate(receiver, donors);
+    }
 
+    private static void tellCouldNotRevive(ServerPlayer receiver, List<ServerPlayer> donors, BossRevive boss) {
+        Component why = boss == BossRevive.NO_LIVES
+                ? Component.translatableWithFallback("message.dmzzero.transfusion.no_lives", "%s has no revives left in this fight.", receiver.getGameProfile().getName())
+                : Component.translatableWithFallback("message.dmzzero.transfusion.failed", "The transfusion couldn't reach %s.", receiver.getGameProfile().getName());
+        receiver.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+        for (ServerPlayer donor : donors) donor.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+    }
+
+    private static void standUpFromKnockdown(ServerPlayer receiver, StatsData data) {
+        boolean babaMadeThemGlow = data.getCooldowns().hasCooldown(Cooldowns.BABA_KNOCKOUT);
+        CombatEvent.releaseKnockdown(receiver, data);
+        if (receiver.hasEffect(MainEffects.KNOCKOUT.get())) receiver.removeEffect(MainEffects.KNOCKOUT.get());
+        if (babaMadeThemGlow) receiver.removeEffect(MobEffects.GLOWING);
+        float health = (float) (receiver.getMaxHealth() * ZeroConfig.SERVER.transfusionHealth.get());
+        if (receiver.getHealth() < health) receiver.setHealth(health);
+    }
+
+    private static void celebrate(ServerPlayer receiver, List<ServerPlayer> donors) {
         ServerLevel level = receiver.serverLevel();
         level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, receiver.getX(), receiver.getY() + 1, receiver.getZ(), 40, 0.4, 0.8, 0.4, 0.35);
         level.sendParticles(ParticleTypes.END_ROD, receiver.getX(), receiver.getY() + 1, receiver.getZ(), 16, 0.3, 0.6, 0.3, 0.05);
@@ -120,12 +131,11 @@ public final class Transfusion {
                 receiver.getGameProfile().getName(), lastPath);
     }
 
-    // world boss knockouts last until a teammate revives you; dmz's revive is private, so reach it the long way
     public static BossRevive bossRevive(ServerPlayer target) {
         WorldBossSession session = WorldBossManager.activeFor(target);
         if (session == null || !session.isKnockedOut(target.getUUID())) return BossRevive.NOT_BOSS;
         try {
-            Hook hook = Hook.get();
+            DmzPrivateBossRevive hook = DmzPrivateBossRevive.get();
             Object participant = ((Map<?, ?>) hook.participants.get(session)).get(target.getUUID());
             if (participant == null) return BossRevive.FAILED;
             if (hook.livesLeft.getInt(participant) <= 0) return BossRevive.NO_LIVES;
@@ -139,7 +149,7 @@ public final class Transfusion {
 
     public static boolean bossHookReady() {
         try {
-            Hook.get();
+            DmzPrivateBossRevive.get();
             return true;
         } catch (ReflectiveOperationException e) {
             DMZZero.LOG.warn("World boss revive hook not found", e);
@@ -147,10 +157,10 @@ public final class Transfusion {
         }
     }
 
-    private record Hook(Field participants, Field livesLeft, Method revive) {
-        private static Hook hook;
+    private record DmzPrivateBossRevive(Field participants, Field livesLeft, Method revive) {
+        private static DmzPrivateBossRevive hook;
 
-        static Hook get() throws ReflectiveOperationException {
+        static DmzPrivateBossRevive get() throws ReflectiveOperationException {
             if (hook != null) return hook;
             Class<?> participant = Class.forName("com.dragonminez.server.world.worldboss.WorldBossSession$Participant");
             Field participants = WorldBossSession.class.getDeclaredField("participants");
@@ -159,7 +169,7 @@ public final class Transfusion {
             participants.setAccessible(true);
             lives.setAccessible(true);
             revive.setAccessible(true);
-            hook = new Hook(participants, lives, revive);
+            hook = new DmzPrivateBossRevive(participants, lives, revive);
             return hook;
         }
     }

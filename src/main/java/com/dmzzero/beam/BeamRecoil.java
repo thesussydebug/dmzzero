@@ -12,14 +12,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// firing a beam pushes you back the way it didn't go: the beam jump, and the tournament ring-out save
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class BeamRecoil {
+    private static final double NEGLIGIBLE_PUSH = 0.02;
 
     private BeamRecoil() {
     }
 
-    // dmz posts this on the server once a charged ki attack has really gone off
     @SubscribeEvent
     public static void onKiFire(DMZEvent.KiAttackFireEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer p) || !ZeroConfig.SERVER.beamRecoil.get()) return;
@@ -31,14 +30,16 @@ public final class BeamRecoil {
     public static V recoil(ServerPlayer p, String kiType, float size, float defaultSize, float charge) {
         double strength = RecoilMath.strength(kiType, size, defaultSize, charge, ZeroConfig.SERVER.recoilStrength.get());
         Vec3 look = p.getLookAngle();
-        // dmz counts you as flying only off the ground, so standing is standing either way
-        V push = RecoilMath.push(new V(look.x, look.y, look.z), strength, p.onGround());
-        if (push.length() < 0.02) return push;
-        Vec3 motion = new Vec3(push.x(), push.y(), push.z());
-        // dmz's own knockback keeps a flying player's flight in step; the recoil itself never counts as being sent flying by a hit
-        Smashes.quietly(() -> KnockbackHelper.apply(p, motion));
+        boolean onGround = p.onGround();
+        V push = RecoilMath.push(new V(look.x, look.y, look.z), strength, onGround);
+        if (push.length() < NEGLIGIBLE_PUSH) return push;
+        kickBack(p, new Vec3(push.x(), push.y(), push.z()));
         p.hurtMarked = true;
         if (push.y() > 0) p.resetFallDistance();
         return push;
+    }
+
+    private static void kickBack(ServerPlayer p, Vec3 motion) {
+        Smashes.quietly(() -> KnockbackHelper.apply(p, motion));
     }
 }

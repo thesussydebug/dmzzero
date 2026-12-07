@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// a beam reaching someone much stronger who is blocking it is knocked up into the sky instead of hitting
 @Mixin(value = AbstractKiProjectile.class, remap = false)
 public abstract class BeamDeflectMixin {
     @Inject(method = "applyBeamHit", at = @At("HEAD"), cancellable = true, require = 0)

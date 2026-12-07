@@ -21,11 +21,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.StringJoiner;
 
-// a player reported dmz's charge pose dropping to standing a second into charging, which neither dmz alone nor the dev
-// game reproduces; when your own character is charging but dmz's player controller shows anything but a charge pose
-// for half a second, this writes one line with everything dmz's animation code decides on to latest.log. the same goes
-// for a technique: once its held "_cast" pose has shown, losing it before release is written down too, with the charge
-// (past 100% is overcharging) and the last animation packet dmz sent about you
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class ChargePoseWatch {
     private static final int GRACE = 10;
@@ -56,7 +51,6 @@ public final class ChargePoseWatch {
         if (p == null || mc.isPaused() || !on()) return;
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
         technique(mc, p, d);
-        // dmz draws the body in first person too (DMZPOVPlayerRenderer), so every camera counts; the line says which
         boolean watching = d != null && d.getStatus().isChargingKi();
         if (!watching) {
             chargingTicks = wrongTicks = 0;
@@ -95,7 +89,6 @@ public final class ChargePoseWatch {
         return techniqueReports;
     }
 
-    // ClientPacketHandlerAnimationMixin: what dmz last told this client to play or stop on its own player
     public static void packet(java.util.UUID player, String type, int arg, String name) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !mc.player.getUUID().equals(player)) return;
@@ -118,7 +111,6 @@ public final class ChargePoseWatch {
         castTicks++;
         Object held = field(p, "currentKiAnim");
         String kiAnim = held instanceof String s ? s : null;
-        // a laser has no cast pose, so only a charge that showed one can lose it
         if (kiAnim != null && kiAnim.endsWith("_cast")) {
             castAnim = kiAnim;
             if (controllers(p).contains(":" + kiAnim)) {
@@ -139,7 +131,6 @@ public final class ChargePoseWatch {
         }
     }
 
-    // the dev autotest's forced loss mustn't wait out the once-a-minute limit
     static void forgetLastReport() {
         lastReport = 0;
     }
@@ -160,7 +151,6 @@ public final class ChargePoseWatch {
         return s.toString();
     }
 
-    // every controller on the player and what it plays, in the order geckolib applies them
     private static String controllers(AbstractClientPlayer p) {
         if (!(p instanceof GeoAnimatable geo)) return "not geo";
         try {
@@ -183,7 +173,6 @@ public final class ChargePoseWatch {
             AnimationController<?> c = manager.getAnimationControllers().get(controller);
             if (c == null) return "none";
             AnimationProcessor.QueuedAnimation q = c.getCurrentAnimation();
-            // a stopped controller keeps its last animation, but no longer plays it
             if (q == null || c.getAnimationState() == AnimationController.State.STOPPED) return "stopped" + (q == null ? "" : ":" + q.animation().name());
             return q.animation().name();
         } catch (Exception e) {
@@ -191,7 +180,6 @@ public final class ChargePoseWatch {
         }
     }
 
-    // dmz keeps its animation state in mixin fields merged into the player class
     private static Object field(AbstractClientPlayer p, String suffix) {
         Field f = FIELDS.computeIfAbsent(suffix, k -> {
             for (Class<?> c = p.getClass(); c != null; c = c.getSuperclass()) {

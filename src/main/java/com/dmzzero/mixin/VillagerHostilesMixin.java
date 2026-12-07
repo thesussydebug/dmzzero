@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// villagers see an evil fighter coming the way they see a zombie, and run; enough panicking villagers call a golem
 @Mixin(VillagerHostilesSensor.class)
 public abstract class VillagerHostilesMixin {
     @Inject(method = "isMatchingEntity", at = @At("HEAD"), cancellable = true)

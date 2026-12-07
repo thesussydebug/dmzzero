@@ -11,12 +11,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-// the rules of a null realm free-for-all, without the world around it
 public final class BattleMath {
     public static final int MIN_FIGHTERS = 2;
     public static final int RING_OUT_DROP = 2;
     public static final int SLOT_SPACING = 4096;
     public static final double START_SHARE = 0.7;
+    public static final int SCORE_PLAYED = 0;
+    public static final int SCORE_WINS = 1;
+    public static final int SCORE_KOS = 2;
+    private static final int FIRST_PLACE = 1;
     private static final String ROOT = "dmzzero";
     private static final String BATTLES = "battles";
 
@@ -36,7 +39,6 @@ public final class BattleMath {
     private BattleMath() {
     }
 
-    // an open battle waiting for people to join
     public static final class Lobby {
         public final UUID opener;
         public final long opened;
@@ -85,7 +87,6 @@ public final class BattleMath {
         }
     }
 
-    // everyone against everyone; the last one standing wins
     public static final class Fight {
         private final List<UUID> fighters;
         private final Countdown countdown;
@@ -151,22 +152,22 @@ public final class BattleMath {
             return kos.getOrDefault(id, 0);
         }
 
-        // decided once: one or nobody left, or time up with everyone still standing drawing
         public Result result(long now) {
-            if (result != null) return result;
-            List<UUID> left = standing();
-            if (left.size() <= 1) {
-                result = new Result(left.isEmpty() ? null : left.get(0), false, left);
-            } else if (fighting(now) && now - countdown.end() >= limit) {
-                result = new Result(null, true, left);
-            }
+            if (result == null) result = decide(now);
             return result;
         }
 
-        // first out is last place; everyone still standing shares first
+        private Result decide(long now) {
+            List<UUID> left = standing();
+            if (left.size() <= 1) return new Result(left.isEmpty() ? null : left.get(0), false, left);
+            boolean timeUp = fighting(now) && now - countdown.end() >= limit;
+            return timeUp ? new Result(null, true, left) : null;
+        }
+
         public int place(UUID id) {
-            int i = order.indexOf(id);
-            return i < 0 ? 1 : fighters.size() - i;
+            int outPosition = order.indexOf(id);
+            boolean stillStanding = outPosition < 0;
+            return stillStanding ? FIRST_PLACE : fighters.size() - outPosition;
         }
     }
 
@@ -178,19 +179,18 @@ public final class BattleMath {
         return inDisc(dx, dz, radius) && !inDisc(dx, dz, radius - 1);
     }
 
-    // standY is the height you stand at on the stage
     public static boolean ringOut(double y, int standY) {
         return y < standY - RING_OUT_DROP;
     }
 
-    // evenly round the stage, each one facing the middle
     public static List<Spot> spread(int n, double radius) {
         List<Spot> spots = new ArrayList<>();
         double r = radius * START_SHARE;
         for (int i = 0; i < n; i++) {
             double a = 2 * Math.PI * i / n;
             double x = Math.cos(a) * r, z = Math.sin(a) * r;
-            spots.add(new Spot(x, z, (float) Math.toDegrees(Math.atan2(x, -z))));
+            float yawFacingTheMiddle = (float) Math.toDegrees(Math.atan2(x, -z));
+            spots.add(new Spot(x, z, yawFacingTheMiddle));
         }
         return spots;
     }
@@ -205,7 +205,6 @@ public final class BattleMath {
         return slot * SLOT_SPACING;
     }
 
-    /** How many chunks from the chunk at blockX a square must reach to hold every block within reach of it, on x and on z around 0. */
     public static int chunkReach(int blockX, int reach) {
         int c = blockX >> 4;
         return Math.max(Math.max(c - ((blockX - reach) >> 4), ((blockX + reach) >> 4) - c), Math.max(-((-reach) >> 4), reach >> 4));
@@ -221,10 +220,13 @@ public final class BattleMath {
         persisted.put(ROOT, root);
     }
 
-    // played, wins, knockouts
     public static int[] score(CompoundTag persisted) {
         CompoundTag battles = persisted.getCompound(ROOT).getCompound(BATTLES);
-        return new int[]{battles.getInt("played"), battles.getInt("wins"), battles.getInt("kos")};
+        int[] score = new int[3];
+        score[SCORE_PLAYED] = battles.getInt("played");
+        score[SCORE_WINS] = battles.getInt("wins");
+        score[SCORE_KOS] = battles.getInt("kos");
+        return score;
     }
 
     public static String ordinal(int n) {

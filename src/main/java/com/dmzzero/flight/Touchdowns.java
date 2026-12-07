@@ -18,6 +18,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
@@ -34,12 +36,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-// taking off fast throws up a ring of dust and blows the grass flat; a hard landing throws one up with a thud.
-// the particles and sounds are vanilla's and dmz's, so players without dmz zero see and hear them too
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Touchdowns {
     private static final int MAX_FLATTENED = 12;
     private static final double GROUND_GAP = 0.06;
+    private static final double GROUND_PROBE_DEPTH = 0.2;
+    private static final double FLATTENED_SHARE_OF_RING = 0.8;
+    private static final float HARD_LANDING = 0.75f;
     private static final Map<UUID, Feet> FEET = new HashMap<>();
     private static int takeoffs;
     private static int landings;
@@ -53,13 +56,14 @@ public final class Touchdowns {
         return ZeroConfig.SERVER.takeoffs.get() || ZeroConfig.SERVER.landings.get();
     }
 
-    // the on-ground flag comes from the client's packets, and the server's own tick of a dmz flyer (no gravity) clears it
-    // before the end of the tick; a block right under the feet is what the server can check itself
     public static boolean grounded(ServerPlayer player) {
-        return player.onGround() || !player.level().noCollision(player, player.getBoundingBox().move(0, -GROUND_GAP, 0));
+        return player.onGround() || standsOnBlock(player);
     }
 
-    // the self-test moves fake players through here by hand
+    private static boolean standsOnBlock(ServerPlayer player) {
+        return !player.level().noCollision(player, player.getBoundingBox().move(0, -GROUND_GAP, 0));
+    }
+
     public static Event step(ServerPlayer player, Vec3 at, boolean onGround, boolean flySkill, long now) {
         if (!player.isAlive() || !TouchdownMath.tracks(player.isSpectator(), player.isPassenger(), player.isInWater(), player.getAbilities().flying, flySkill)) {
             FEET.remove(player.getUUID());
@@ -80,10 +84,10 @@ public final class Touchdowns {
         ServerLevel level = player.serverLevel();
         takeoffs++;
         lastAt = ground;
-        ring(level, ground, strength, groundUnder(level, ground));
+        dustRing(level, ground, strength, groundUnder(level, ground));
         level.playSound(null, ground.x, ground.y, ground.z, MainSounds.ZANZOKEN.get(), SoundSource.PLAYERS, 0.4f + 0.4f * strength, 0.8f);
         if (ImpactWorld.destructionAllowed(player)) {
-            double radius = TouchdownMath.ringRadius(strength) * 0.8;
+            double radius = TouchdownMath.ringRadius(strength) * FLATTENED_SHARE_OF_RING;
             int n = flatten(level, player, ground, radius);
             flattened += n;
             DMZZero.LOG.debug("takeoff by {} at {}: strength {}, blew away {} within {}", player.getGameProfile().getName(), ground,
@@ -96,17 +100,16 @@ public final class Touchdowns {
         landings++;
         lastAt = at;
         BlockState under = groundUnder(level, at);
-        ring(level, at, strength, under);
+        dustRing(level, at, strength, under);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.7f + 0.5f * strength, 0.7f);
         if (!under.isAir()) {
-            level.playSound(null, at.x, at.y, at.z, under.getSoundType(level, BlockPos.containing(at.x, at.y - 0.2, at.z), player).getFallSound(),
+            level.playSound(null, at.x, at.y, at.z, under.getSoundType(level, groundProbe(at), player).getFallSound(),
                     SoundSource.PLAYERS, 0.8f + 0.4f * strength, 0.6f);
         }
-        if (strength >= 0.75f) level.playSound(null, at.x, at.y, at.z, MainSounds.KI_EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, 0.35f * strength, 0.7f);
+        if (strength >= HARD_LANDING) level.playSound(null, at.x, at.y, at.z, MainSounds.KI_EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, 0.35f * strength, 0.7f);
     }
 
-    // dust rolling outward along the ground, with bits of whatever was stood on
-    private static void ring(ServerLevel level, Vec3 at, float strength, BlockState under) {
+    private static void dustRing(ServerLevel level, Vec3 at, float strength, BlockState under) {
         double reach = TouchdownMath.ringRadius(strength);
         int n = 14 + Math.round(18 * strength);
         double out = reach / 9.0;
@@ -116,21 +119,34 @@ public final class Touchdowns {
             level.sendParticles(MainParticles.DUST.get(), at.x + cos * 0.5, at.y + 0.1, at.z + sin * 0.5, 0, cos * out, 0.015, sin * out, 1.0);
             if (i % 3 == 0) level.sendParticles(ParticleTypes.POOF, at.x + cos * 0.7, at.y + 0.15, at.z + sin * 0.7, 0, cos * out * 0.6, 0.02, sin * out * 0.6, 1.0);
         }
-        if (!under.isAir() && under.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE) {
+        if (!under.isAir() && under.getRenderShape() != RenderShape.INVISIBLE) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, under), at.x, at.y + 0.1, at.z, 6 + Math.round(14 * strength), reach * 0.3, 0.05, reach * 0.3, 0.15);
         }
     }
 
-    private static BlockState groundUnder(ServerLevel level, Vec3 at) {
-        BlockPos pos = BlockPos.containing(at.x, at.y - 0.2, at.z);
-        return level.isLoaded(pos) ? level.getBlockState(pos) : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    private static BlockPos groundProbe(Vec3 at) {
+        return BlockPos.containing(at.x, at.y - GROUND_PROBE_DEPTH, at.z);
     }
 
-    // grass, flowers and snow in a circle at foot height, closest first. two-block plants are left alone: healing puts back one block
+    private static BlockState groundUnder(ServerLevel level, Vec3 at) {
+        BlockPos pos = groundProbe(at);
+        return level.isLoaded(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
+    }
+
     static int flatten(ServerLevel level, ServerPlayer player, Vec3 ground, double radius) {
+        int n = 0;
+        for (BlockPos p : blownAwayClosestFirst(level, BlockPos.containing(ground), radius)) {
+            if (n >= MAX_FLATTENED) break;
+            BlockState state = level.getBlockState(p);
+            if (!MainGameRules.canKiGrief(level, p, player)) continue;
+            if (WorldHealing.breakBlock(level, p, state, false, player)) n++;
+        }
+        return n;
+    }
+
+    private static List<BlockPos> blownAwayClosestFirst(ServerLevel level, BlockPos center, double radius) {
         int r = Mth.ceil(radius);
         double r2 = radius * radius;
-        BlockPos center = BlockPos.containing(ground);
         List<BlockPos> found = new ArrayList<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {
@@ -141,19 +157,13 @@ public final class Touchdowns {
             }
         }
         found.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
-        int n = 0;
-        for (BlockPos p : found) {
-            if (n >= MAX_FLATTENED) break;
-            BlockState state = level.getBlockState(p);
-            if (!MainGameRules.canKiGrief(level, p, player)) continue;
-            if (WorldHealing.breakBlock(level, p, state, false, player)) n++;
-        }
-        return n;
+        return found;
     }
 
     static boolean blowsAway(BlockState state) {
         if (!ImpactWorld.fragile(state) || state.is(Tags.Blocks.GLASS) || state.is(Tags.Blocks.GLASS_PANES)) return false;
-        return !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && !state.is(BlockTags.LEAVES);
+        boolean tallPlant = state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
+        return !tallPlant && !state.is(BlockTags.LEAVES);
     }
 
     @SubscribeEvent

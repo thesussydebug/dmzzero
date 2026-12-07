@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** The on/off settings in a config (how many, which are off) and every setting that differs from its default. */
 public record SettingsSummary(int switches, List<String> off, List<Changed> changed) {
     public record Changed(String path, String value, String fallback) {
     }

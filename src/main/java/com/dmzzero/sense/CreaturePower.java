@@ -10,8 +10,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.registries.ForgeRegistries;
 
-// a creature's battle power and aura color. dmz's LivingEntityMixin gives every living entity IBattlePower, vanilla mobs
-// included; DBSagasEntity is checked too in case that mixin ever goes
 public final class CreaturePower {
 
     private CreaturePower() {
@@ -32,7 +30,6 @@ public final class CreaturePower {
         return 0xFFFFFF;
     }
 
-    /** Androids and machines give off no ki. */
     public static boolean hidden(LivingEntity e) {
         ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
         return id != null && CreatureKi.hidden(id.getNamespace(), id.getPath());

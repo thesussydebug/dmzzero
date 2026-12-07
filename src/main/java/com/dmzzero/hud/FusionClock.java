@@ -1,9 +1,10 @@
 package com.dmzzero.hud;
 
+import net.minecraft.SharedConstants;
+
 import java.util.Locale;
 
 public final class FusionClock {
-    private static final int TICKS_PER_SECOND = 20;
     private int seen = -1;
     private long seenAt;
     private int longest;
@@ -36,7 +37,7 @@ public final class FusionClock {
     }
 
     public static String text(int ticks) {
-        int seconds = Math.max(0, (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND);
+        int seconds = Math.max(0, (ticks + SharedConstants.TICKS_PER_SECOND - 1) / SharedConstants.TICKS_PER_SECOND);
         return seconds / 60 + ":" + String.format(Locale.ROOT, "%02d", seconds % 60);
     }
 }

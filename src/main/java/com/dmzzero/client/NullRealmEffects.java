@@ -14,7 +14,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
-// the null realm's sky: nothing at all, just the white of its fog
 public final class NullRealmEffects extends DimensionSpecialEffects {
     public static final ResourceLocation ID = new ResourceLocation(DMZZero.MOD_ID, "null_realm");
 

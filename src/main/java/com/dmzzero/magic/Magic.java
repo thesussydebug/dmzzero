@@ -21,8 +21,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// a glind's spells: dmz zero's client sends a press of dmz's Action key (cast the picked spell) or Second Function
-// (pick the next) in Racial mode. the pick is kept in PlayerPersisted.dmzzero.spell
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Magic {
     private static final String ROOT = "dmzzero";
@@ -36,12 +34,10 @@ public final class Magic {
     private Magic() {
     }
 
-    /** Glind magic and at least one spell switched on, read the server's way on either side. */
     public static boolean on() {
         return ZeroConfig.read(ZeroConfig.SERVER.glindMagic, false) && Spells.anyOn();
     }
 
-    /** The same things that stop DMZ's own actions: knocked down, stunned, locked in a strike or a match. */
     public static boolean canCast(ServerPlayer player, StatsData data) {
         if (data == null || !player.isAlive() || player.isSpectator() || !data.getStatus().isHasCreatedCharacter()) return false;
         if (player.hasEffect(MainEffects.STUN.get())) return false;
@@ -49,14 +45,11 @@ public final class Magic {
         return !s.isKnockedDown() && !s.isStunned() && !s.isStrikeLocked() && !s.isMatchFrozen() && !s.isInGodRitual();
     }
 
-    /** The spell packet: SpellMath.CAST or NEXT from a key press. "ok", or why not. */
     public static String request(ServerPlayer player, int action) {
         return request(player, SpellKit.stats(player), action, player.server.getTickCount());
     }
 
-    /** The self-test passes its own tick, since the server's doesn't move while it runs. */
     public static String request(ServerPlayer player, StatsData data, int action, long now) {
-        // a release only ever stops something, so it counts even after leaving Racial mode
         if (action == SpellMath.RELEASE) return release(player);
         if (data == null || data.getStatus().getSelectedAction() != ActionMode.RACIAL) return "not_racial";
         if (RacialRegistry.forPlayer(data).filter(a -> a instanceof GlindMagic).isEmpty()) return "off";
@@ -69,7 +62,6 @@ public final class Magic {
         return next(player) == null ? "none" : "ok";
     }
 
-    /** Casts the picked spell. "ok", or why not. */
     public static String cast(ServerPlayer player, StatsData data, long now) {
         casts++;
         lastReason = attempt(player, data, now);
@@ -93,7 +85,6 @@ public final class Magic {
         return why;
     }
 
-    /** The Action key went up: the picked spell stops whatever holding it does. */
     public static String release(ServerPlayer player) {
         if (!on()) return "off";
         Spell spell = Spells.get(selected(player));
@@ -102,7 +93,6 @@ public final class Magic {
         return "ok";
     }
 
-    /** Picks the next spell. The id picked, or null with none on. */
     public static String next(ServerPlayer player) {
         if (!on()) return null;
         String current = selected(player);
@@ -171,7 +161,6 @@ public final class Magic {
         return lastReason;
     }
 
-    /** The self-test: forget the last press and the saved pick. */
     public static void forget(ServerPlayer player) {
         LAST_CAST.remove(player.getUUID());
         LAST_SWITCH.remove(player.getUUID());

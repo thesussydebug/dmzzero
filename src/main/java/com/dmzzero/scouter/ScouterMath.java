@@ -9,18 +9,17 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-// the rules of the scouter network, without the world around it
 public final class ScouterMath {
     public static final int SPIKE_WINDOW = 60;
     public static final int HEAR_AGAIN = 600;
     public static final int PING_COOLDOWN = 40;
+    public static final double SIDE_DEADBAND = 0.15;
     private static final int FORGET_AFTER = 200;
     private static final String[] POINTS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
     private ScouterMath() {
     }
 
-    // the four scouter colours are four frequencies
     public enum Channel {
         RED(0xFF5555), BLUE(0x55AAFF), GREEN(0x55FF55), PURPLE(0xC77DFF);
 
@@ -49,7 +48,6 @@ public final class ScouterMath {
     private record Sample(long at, double bp) {
     }
 
-    // a reading that jumps by ratio within three seconds; once it's said, the new level is the baseline
     public static final class SpikeWatch {
         private final Map<UUID, Deque<Sample>> history = new HashMap<>();
 
@@ -84,7 +82,6 @@ public final class ScouterMath {
         }
     }
 
-    // one alert per wearer per target every thirty seconds
     public static final class Heard {
         private record Key(UUID wearer, UUID target) {
         }
@@ -133,19 +130,35 @@ public final class ScouterMath {
         }
     }
 
-    // north is towards -z in minecraft
     public static String compass(double dx, double dz) {
         double angle = Math.toDegrees(Math.atan2(dx, -dz));
         int index = Math.floorMod((int) Math.round(angle / 45.0), 8);
         return POINTS[index];
     }
 
-    // a position from the client: NaN would get past every range check
     public static boolean finite(double x, double y, double z) {
         return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z);
     }
 
     public static String reading(double bp) {
         return String.format(Locale.US, "%,d", Math.max(0L, Math.round(bp)));
+    }
+
+    public static String charge(String technique, float percent) {
+        return technique + " " + Math.max(0, Math.round(percent)) + "%";
+    }
+
+    public static String clash(String first, float firstShare, String second, boolean firstOnRight) {
+        int ahead = Math.max(0, Math.min(100, Math.round(firstShare * 100f)));
+        String a = first + " " + ahead + "%", b = second + " " + (100 - ahead) + "%";
+        return firstOnRight ? b + " · " + a : a + " · " + b;
+    }
+
+    public static boolean firstOnRight(double across, double length, boolean wasOnRight) {
+        if (!(length > 0) || !Double.isFinite(across)) return wasOnRight;
+        double side = across / length;
+        if (side > SIDE_DEADBAND) return false;
+        if (side < -SIDE_DEADBAND) return true;
+        return wasOnRight;
     }
 }

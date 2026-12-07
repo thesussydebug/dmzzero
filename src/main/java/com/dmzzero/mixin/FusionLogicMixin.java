@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// before dmz clears who was fused with whom
 @Mixin(value = FusionLogic.class, remap = false)
 public abstract class FusionLogicMixin {
     @Inject(method = "endFusion", at = @At("HEAD"), require = 0)

@@ -3,6 +3,7 @@ package com.dmzzero.rival;
 import com.dmzzero.DMZZero;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.form.FightMastery;
 import com.dmzzero.sense.KnownKi;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.config.ConfigManager;
@@ -36,11 +37,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-// whoever last beat you is your rival; beating them back is worth a title and a kill's worth of tp again
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class Rivals {
     private static final int COST = TickCost.id("growth.rivals", () -> Rivals.DOWN.size() + Rivals.HITTERS.size() + Rivals.SNAPSHOT_AT.size());
-    private static final long SNAPSHOT_EVERY = 600;
+    private static final long SNAPSHOT_EVERY_TICKS = 600;
+    private static final long MS_PER_MINUTE = 60_000L;
+    private static final double FULL_POWER_RELEASE_PERCENT = 100.0;
+    private static final int GREY_AURA = 0x9F9F9F;
     private static final KnockdownWatch WATCH = new KnockdownWatch();
     private static final Set<UUID> DOWN = new HashSet<>();
     private static final Map<UUID, ServerPlayer> HITTERS = new HashMap<>();
@@ -54,7 +57,6 @@ public final class Rivals {
     private Rivals() {
     }
 
-    // canceled deaths too: that's dmz knocking a player out instead of killing them
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onDeath(LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer victim)) return;
@@ -62,14 +64,12 @@ public final class Rivals {
         if (winner != null && winner != victim) beaten(victim, winner);
     }
 
-    // fighting someone is how you come to know their ki
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDamage(LivingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer victim) || event.getAmount() <= 0) return;
         ServerPlayer attacker = attacker(event.getSource());
         if (attacker == null || attacker == victim) return;
-        KnownKi.learn(victim, attacker);
-        KnownKi.learn(attacker, victim);
+        learnEachOthersKi(victim, attacker);
         long now = victim.server.getTickCount();
         WATCH.hit(victim.getUUID(), attacker.getUUID(), now);
         HITTERS.put(victim.getUUID(), attacker);
@@ -77,15 +77,19 @@ public final class Rivals {
         snapshotIfRival(attacker, victim, now);
     }
 
-    // friendly fist and party knockdowns fire no death event: watch for the knockdown itself
+    private static void learnEachOthersKi(ServerPlayer a, ServerPlayer b) {
+        KnownKi.learn(a, b);
+        KnownKi.learn(b, a);
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         long start = TickCost.start();
-        serverTick(event);
+        watchKnockdowns(event);
         TickCost.add(COST, start);
     }
 
-    private static void serverTick(TickEvent.ServerTickEvent event) {
+    private static void watchKnockdowns(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         long now = event.getServer().getTickCount();
         for (ServerPlayer p : event.getServer().getPlayerList().getPlayers()) knockdownCheck(p, now);
@@ -101,6 +105,10 @@ public final class Rivals {
             return;
         }
         DOWN.add(p.getUUID());
+        creditKnockdown(p, now);
+    }
+
+    private static void creditKnockdown(ServerPlayer p, long now) {
         UUID by = WATCH.knockedDown(p.getUUID(), now);
         ServerPlayer winner = by == null ? null : HITTERS.get(p.getUUID());
         HITTERS.remove(p.getUUID());
@@ -128,11 +136,10 @@ public final class Rivals {
         SNAPSHOT_AT.clear();
     }
 
-    // what the shadow of your rival will be built from, refreshed every so often while you trade blows
     static void snapshotIfRival(ServerPlayer owner, ServerPlayer rival, long now) {
         if (!ZeroConfig.SERVER.rivals.get() || !rival.getUUID().equals(rivalOf(owner))) return;
         Long last = SNAPSHOT_AT.get(owner.getUUID());
-        if (last != null && now - last < SNAPSHOT_EVERY) return;
+        if (last != null && now - last < SNAPSHOT_EVERY_TICKS) return;
         if (snapshot(owner, rival)) SNAPSHOT_AT.put(owner.getUUID(), now);
     }
 
@@ -141,10 +148,10 @@ public final class Rivals {
         if (data == null) return false;
         int release = data.getResources().getPowerRelease();
         if (release <= 0) return false;
-        double full = 100.0 / release;
+        double toFullPower = FULL_POWER_RELEASE_PERCENT / release;
         RivalData.Snapshot s = new RivalData.Snapshot(rival.getMaxHealth(), data.getDefenseLegacyUnits(),
-                Math.round(data.getBattlePowerExact() * full), data.getMeleeDamage() * full, data.getKiDamage() * full,
-                StreamMath.hex(data.getCharacter().getActiveAuraColor(), 0x9F9F9F), System.currentTimeMillis());
+                Math.round(data.getBattlePowerExact() * toFullPower), data.getMeleeDamage() * toFullPower, data.getKiDamage() * toFullPower,
+                StreamMath.hex(data.getCharacter().getActiveAuraColor(), GREY_AURA), System.currentTimeMillis());
         CompoundTag persisted = RivalData.persisted(owner);
         if (!RivalData.snapshot(persisted, rival.getUUID(), s)) return false;
         RivalData.save(owner, persisted);
@@ -172,14 +179,28 @@ public final class Rivals {
 
     public static Result beaten(ServerPlayer victim, ServerPlayer winner) {
         if (!ZeroConfig.SERVER.rivals.get() || !hasCharacter(victim) || !hasCharacter(winner)) return null;
-        // a knockdown, the canceled death behind it and a duel's end are all the same beating
         if (!WATCH.firstBeating(victim.getUUID(), victim.server.getTickCount())) return null;
-        long now = System.currentTimeMillis();
-        KnownKi.learn(victim, winner);
-        KnownKi.learn(winner, victim);
+        long nowMs = System.currentTimeMillis();
+        learnEachOthersKi(victim, winner);
+        boolean fresh = recordLoss(victim, winner, nowMs);
+        CompoundTag won = RivalData.persisted(winner);
+        RivalData.Win win = RivalData.won(won, victim.getUUID(), nowMs, ZeroConfig.SERVER.rivalCooldown.get() * MS_PER_MINUTE);
+        RivalData.save(winner, won);
+        snapshot(victim, winner);
+        if (win != RivalData.Win.NOT_RIVAL) snapshot(winner, victim);
+        int tp = 0;
+        if (win == RivalData.Win.BONUS) {
+            tp = celebrateRivalBonus(winner, victim, won);
+        } else if (win != RivalData.Win.NOT_RIVAL) {
+            winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.won_again", "You beat your rival %s again. (%s)",
+                    name(victim), score(won)).withStyle(ChatFormatting.GOLD));
+        }
+        return new Result(fresh, win, tp);
+    }
 
+    private static boolean recordLoss(ServerPlayer victim, ServerPlayer winner, long nowMs) {
         CompoundTag lost = RivalData.persisted(victim);
-        boolean fresh = RivalData.beatenBy(lost, winner.getUUID(), winner.getGameProfile().getName(), now);
+        boolean fresh = RivalData.beatenBy(lost, winner.getUUID(), winner.getGameProfile().getName(), nowMs);
         RivalData.save(victim, lost);
         if (fresh) {
             victim.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.new", "%s is now your rival.",
@@ -188,35 +209,26 @@ public final class Rivals {
             victim.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.lost_again", "%s beat you again. (%s)",
                     name(winner), score(lost)).withStyle(ChatFormatting.RED));
         }
-
-        CompoundTag won = RivalData.persisted(winner);
-        RivalData.Win win = RivalData.won(won, victim.getUUID(), now, ZeroConfig.SERVER.rivalCooldown.get() * 60_000L);
-        RivalData.save(winner, won);
-        snapshot(victim, winner);
-        if (win != RivalData.Win.NOT_RIVAL) snapshot(winner, victim);
-        int tp = 0;
-        if (win == RivalData.Win.BONUS) {
-            bonuses++;
-            tp = reward(winner, victim);
-            com.dmzzero.form.FightMastery.award(winner, com.dmzzero.form.FightMastery.Win.RIVAL);
-            Titles.show(winner,
-                    Component.translatableWithFallback("title.dmzzero.rival.defeated", "Rival Defeated").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                    Component.translatableWithFallback("title.dmzzero.rival.defeated.sub", "%s  +%s TP", victim.getGameProfile().getName(), tp),
-                    10, 60, 20);
-            winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.won", "You beat your rival %s! +%s TP (%s)",
-                    name(victim), tp, score(won)).withStyle(ChatFormatting.GOLD));
-            winner.serverLevel().playSound(null, winner.getX(), winner.getY(), winner.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
-                    SoundSource.PLAYERS, 0.8f, 1.0f);
-            DMZZero.LOG.info("{} beat their rival {} for {} TP", winner.getGameProfile().getName(), victim.getGameProfile().getName(), tp);
-        } else if (win != RivalData.Win.NOT_RIVAL) {
-            winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.won_again", "You beat your rival %s again. (%s)",
-                    name(victim), score(won)).withStyle(ChatFormatting.GOLD));
-        }
-        return new Result(fresh, win, tp);
+        return fresh;
     }
 
-    // what dmz pays for the kill, boosted the way dmz boosts it, then potential on top through dmz's own tp event
-    static int reward(ServerPlayer winner, ServerPlayer victim) {
+    private static int celebrateRivalBonus(ServerPlayer winner, ServerPlayer victim, CompoundTag won) {
+        bonuses++;
+        int tp = payKillTp(winner, victim);
+        FightMastery.award(winner, FightMastery.Win.RIVAL);
+        Titles.show(winner,
+                Component.translatableWithFallback("title.dmzzero.rival.defeated", "Rival Defeated").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
+                Component.translatableWithFallback("title.dmzzero.rival.defeated.sub", "%s  +%s TP", victim.getGameProfile().getName(), tp),
+                10, 60, 20);
+        winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.won", "You beat your rival %s! +%s TP (%s)",
+                name(victim), tp, score(won)).withStyle(ChatFormatting.GOLD));
+        winner.serverLevel().playSound(null, winner.getX(), winner.getY(), winner.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
+                SoundSource.PLAYERS, 0.8f, 1.0f);
+        DMZZero.LOG.info("{} beat their rival {} for {} TP", winner.getGameProfile().getName(), victim.getGameProfile().getName(), tp);
+        return tp;
+    }
+
+    static int payKillTp(ServerPlayer winner, ServerPlayer victim) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, winner).orElse(null);
         double share = ZeroConfig.SERVER.rivalBonus.get();
         if (data == null || share <= 0) return 0;
@@ -247,7 +259,6 @@ public final class Rivals {
         return bonuses;
     }
 
-    // tests beat the same player several times in one tick
     public static void freshFight(ServerPlayer victim) {
         WATCH.forget(victim.getUUID());
     }

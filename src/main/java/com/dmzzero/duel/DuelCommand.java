@@ -7,7 +7,6 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-// /dmzzero duel <player>, accept/decline <player>, off/on, record [player]
 public final class DuelCommand {
 
     private DuelCommand() {
@@ -38,11 +37,12 @@ public final class DuelCommand {
 
     private static int record(CommandSourceStack src, ServerPlayer player) {
         int[] s = Duels.score(player);
+        int won = s[DuelMath.SCORE_WINS], lost = s[DuelMath.SCORE_LOSSES], drawn = s[DuelMath.SCORE_DRAWS];
         boolean self = src.getEntity() == player;
         src.sendSuccess(() -> self
-                ? Component.translatableWithFallback("command.dmzzero.duel.record", "Duels: %s won, %s lost, %s drawn.", s[0], s[1], s[2])
+                ? Component.translatableWithFallback("command.dmzzero.duel.record", "Duels: %s won, %s lost, %s drawn.", won, lost, drawn)
                 : Component.translatableWithFallback("command.dmzzero.duel.record_other", "%s's duels: %s won, %s lost, %s drawn.",
-                player.getGameProfile().getName(), s[0], s[1], s[2]), false);
+                player.getGameProfile().getName(), won, lost, drawn), false);
         return 1;
     }
 }

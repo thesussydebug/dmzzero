@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// a far stronger power just rose at this spot
 public record PowerSenseS2C(double x, double y, double z, int color, float strength) {
 
     public static void encode(PowerSenseS2C msg, FriendlyByteBuf buf) {

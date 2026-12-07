@@ -11,7 +11,6 @@ public final class PassiveEvents {
     private PassiveEvents() {
     }
 
-    // dmz's class passives scale this same amount, so the bonuses stack the way theirs do
     @SubscribeEvent
     public static void onStaminaRegen(DMZEvent.StaminaRegenEvent event) {
         double multiplier = TenaciousBody.multiplier(event.getStatsData());

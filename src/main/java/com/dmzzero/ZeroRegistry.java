@@ -25,8 +25,6 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-// dmz zero's blocks, items and creative tab. forge turns away a client that lacks a registered block or item, so every
-// player needs dmz zero to join a server that runs it
 public final class ZeroRegistry {
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, DMZZero.MOD_ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, DMZZero.MOD_ID);
@@ -36,7 +34,6 @@ public final class ZeroRegistry {
     private static final DeferredRegister<Codec<? extends IGlobalLootModifier>> LOOT_MODIFIERS =
             DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, DMZZero.MOD_ID);
 
-    // no loot table: SenzuGarden gives the bean back, and only to a player who dug the bush up
     public static final RegistryObject<Block> SENZU_BUSH = BLOCKS.register("senzu_bush",
             () -> new SenzuBushBlock(BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).noCollission().noLootTable()
                     .sound(SoundType.SWEET_BERRY_BUSH).pushReaction(PushReaction.DESTROY)));
@@ -48,7 +45,6 @@ public final class ZeroRegistry {
             () -> new CapsuleCaseItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<MenuType<CapsuleCaseMenu>> CAPSULE_CASE_MENU = MENUS.register("capsule_case",
             () -> IForgeMenuType.create(CapsuleCaseMenu::onClient));
-    // only there to be drawn as the tab's icon; no tab lists it
     private static final RegistryObject<Item> TAB_ICON = ITEMS.register("tab_icon", () -> new Item(new Item.Properties()));
 
     static {

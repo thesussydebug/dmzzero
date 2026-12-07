@@ -8,7 +8,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// Take in the clothing pattern menu. PatternPicks.request checks it
 public record PatternPickC2S(ResourceLocation pattern) {
 
     public static void encode(PatternPickC2S msg, FriendlyByteBuf buf) {

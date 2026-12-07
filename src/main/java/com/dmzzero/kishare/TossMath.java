@@ -4,12 +4,14 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-// a thrown ball of ki: how much it carries and how it finds its catcher
 public final class TossMath {
     public static final double SPEED = 1.2;
     public static final double CATCH = 1.2;
     public static final int LIFE = 60;
     private static final double STEER = 0.35;
+    private static final double ARRIVED = 1e-9;
+    public static final float FULL_CHARGE = 100f;
+    private static final float OVERCHARGE_SPAN = 75f;
 
     private TossMath() {
     }
@@ -21,6 +23,25 @@ public final class TossMath {
 
     public static boolean caught(double distance, double radius) {
         return distance <= radius;
+    }
+
+    public static float chargeAfter(float percent, float ki, double fullPrice, float limit) {
+        if (!(ki > 0f) || !(fullPrice > 0) || !(percent < limit)) return percent;
+        return Math.min(limit, percentAt(costShare(percent) + ki / fullPrice));
+    }
+
+    public static float price(float from, float to, double fullPrice) {
+        return (float) Math.max(0.0, (costShare(to) - costShare(from)) * fullPrice);
+    }
+
+    static double costShare(float percent) {
+        if (percent <= FULL_CHARGE) return Math.max(0f, percent) / FULL_CHARGE;
+        return 1.0 + (percent - FULL_CHARGE) / OVERCHARGE_SPAN;
+    }
+
+    static float percentAt(double share) {
+        if (share <= 1.0) return (float) (Math.max(0.0, share) * FULL_CHARGE);
+        return (float) (FULL_CHARGE + (share - 1.0) * OVERCHARGE_SPAN);
     }
 
     public static final class Orb {
@@ -36,21 +57,20 @@ public final class TossMath {
             this.vz = vz;
         }
 
-        // steers toward the target, slowing down so it never flies past it
         public void step(double tx, double ty, double tz, double speed) {
             double dx = tx - x, dy = ty - y, dz = tz - z;
             double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d < 1e-9) return;
+            if (d < ARRIVED) return;
             double want = Math.min(speed, d) / d;
             vx += (dx * want - vx) * STEER;
             vy += (dy * want - vy) * STEER;
             vz += (dz * want - vz) * STEER;
             double v = Math.sqrt(vx * vx + vy * vy + vz * vz);
-            double cap = Math.min(speed, d);
-            if (v > cap) {
-                vx *= cap / v;
-                vy *= cap / v;
-                vz *= cap / v;
+            double neverPastTheTarget = Math.min(speed, d);
+            if (v > neverPastTheTarget) {
+                vx *= neverPastTheTarget / v;
+                vy *= neverPastTheTarget / v;
+                vz *= neverPastTheTarget / v;
             }
             x += vx;
             y += vy;
@@ -66,7 +86,6 @@ public final class TossMath {
     public static final class Cooldowns {
         private final Map<UUID, Long> until = new HashMap<>();
 
-        // a cooldown outlives a logout, so relogging doesn't skip it; the ones that have run out go when a new one starts
         public void start(UUID id, long now, long ticks) {
             until.values().removeIf(end -> end <= now);
             until.put(id, now + ticks);

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 public final class ConfigMigration {
-    public static final int CURRENT = 1;
+    public static final int CURRENT = 2;
     static final String BEFORE_VERSIONS = "DMZ Zero 0.18.1 or older";
 
     public static final List<Step> SERVER = List.of();

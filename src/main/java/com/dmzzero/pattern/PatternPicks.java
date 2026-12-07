@@ -1,5 +1,6 @@
 package com.dmzzero.pattern;
 
+import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.kishare.TossMath;
@@ -12,10 +13,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -35,8 +33,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// the clothing pattern wish's picks: kept in PlayerPersisted.dmzzero.patternPicks until used, taken from a menu
-// (PatternScreen) or by command. both are client input, so pick checks everything again
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PatternPicks {
     private static final int WAIT_TICKS = 2;
@@ -45,14 +41,12 @@ public final class PatternPicks {
     private static final TossMath.Cooldowns WAITS = new TossMath.Cooldowns();
     private static List<Item> patterns;
 
-    /** What became of a pick: "ok", or why not, and the line the player reads. */
     public record Result(String reason, Component line) {
     }
 
     private PatternPicks() {
     }
 
-    /** Every DMZ clothing pattern, by item id, on either side. The item registry doesn't change while the game runs. */
     public static List<Item> patterns() {
         List<Item> known = patterns;
         if (known != null) return known;
@@ -80,7 +74,6 @@ public final class PatternPicks {
         data.put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
-    /** The wish: adds the configured picks and opens the menu. The new number of picks. */
     public static int grant(ServerPlayer p) {
         int granted = ZeroConfig.SERVER.patternPicks.get();
         setPicks(p, PatternMath.addPicks(picks(p), granted));
@@ -90,7 +83,6 @@ public final class PatternPicks {
         return picks(p);
     }
 
-    /** Opens the menu. "ok", or why not. */
     public static String open(ServerPlayer p) {
         Result no = blocked(p);
         if (no != null) {
@@ -101,7 +93,6 @@ public final class PatternPicks {
         return "ok";
     }
 
-    /** A Take in the menu, answered to the menu. "wait" when the last one was a moment ago, which gets no answer. */
     public static String request(ServerPlayer p, ResourceLocation id) {
         long now = p.getServer().getTickCount();
         if (WAITS.remaining(p.getUUID(), now) > 0) return "wait";
@@ -111,7 +102,6 @@ public final class PatternPicks {
         return result.reason();
     }
 
-    /** Gives the pattern and uses a pick, if the player may have it. */
     public static Result pick(ServerPlayer p, ResourceLocation id) {
         Result no = blocked(p);
         Item item = id == null ? null : ForgeRegistries.ITEMS.getValue(id);
@@ -130,18 +120,11 @@ public final class PatternPicks {
         return new Result("ok", got);
     }
 
-    // why this player can't pick anything now, or null
     private static Result blocked(ServerPlayer p) {
         if (!ZeroConfig.SERVER.patternWish.get()) return refusal("off", "The clothing pattern wish is off on this server.");
         if (p.isDeadOrDying() || p.isSpectator()) return refusal("cannot", "You can't take a pattern right now.");
         if (picks(p) <= 0) return refusal("no_picks", "You have no clothing pattern picks. Shenron can grant some.");
         return null;
-    }
-
-    private static Component button(Component text, String command, Component hover) {
-        return text.copy().withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
     }
 
     private static Result refusal(String why, String english) {
@@ -163,7 +146,6 @@ public final class PatternPicks {
                         .executes(c -> ZeroConfig.SERVER.patternWish.get() ? grant(c.getSource().getPlayerOrException()) : 0))));
     }
 
-    // picks left over from a wish wait for the player; a reminder when they come back
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || !ZeroConfig.SERVER.patternWish.get()) return;
@@ -171,7 +153,7 @@ public final class PatternPicks {
         if (left <= 0) return;
         p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.pattern.reminder",
                 "You still have %s clothing pattern picks from Shenron. Type /dmzzero pattern to use them.", left).withStyle(ChatFormatting.GOLD).append(" ")
-                .append(button(Component.translatableWithFallback("message.dmzzero.pattern.open", "[Pick]"), "/dmzzero pattern",
+                .append(ChatButtons.bold(Component.translatableWithFallback("message.dmzzero.pattern.open", "[Pick]"), ChatFormatting.GREEN, "/dmzzero pattern",
                         Component.translatableWithFallback("message.dmzzero.pattern.open_hover", "Show the patterns"))));
     }
 

@@ -7,7 +7,6 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-// ctrl+alt+left-click on a player: throw them some ki
 public record KiTossC2S(int targetId) {
 
     public static void encode(KiTossC2S msg, FriendlyByteBuf buf) {

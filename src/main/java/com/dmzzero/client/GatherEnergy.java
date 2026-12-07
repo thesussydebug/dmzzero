@@ -24,17 +24,18 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// overcharging a technique pulls ki specks and dust in toward the hands, the way the air bends in before a big attack.
-// they are dmz's own beam particles in the technique's colour; the charge comes from its synced stats. your screen only
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class GatherEnergy {
     private static final double RANGE = 48;
     private static final int FLIGHT_TICKS = 10;
     private static final int MAX_FIGHTERS = 8;
-    // the share of its speed each of dmz's particles keeps every tick
     private static final double STREAK_DRAG = 0.95;
     private static final double SPARK_DRAG = 0.9;
     private static final double DUST_DRAG = 0.93;
+    private static final float FIRST_PERSON_SPECK_SIZE = 0.4f;
+    private static final float TRAIL_MIN_SCALE = 0.15f;
+    private static final float TRAIL_SCALE_PER_STRENGTH = 0.2f;
+    private static final float DUST_SCALE = 0.4f;
     private static final float[] WHITE = {1f, 1f, 1f};
     private static int specks;
 
@@ -75,11 +76,9 @@ public final class GatherEnergy {
         AbstractKiProjectile ball = Callouts.charging(p);
         Vec3 at = ball != null ? orbCentre(ball)
                 : p.getEyePosition().add(p.getLookAngle().scale(0.7)).add(0, -0.4, 0);
-        // the colour dmz gives its own beams' particles
         float[] colour = ball != null ? ball.getRgbColorBorder() : WHITE;
         V hands = new V(at.x, at.y, at.z);
-        // specks pass right by the camera in your own first person view, where full size would cover the screen
-        float size = p == mc.player && mc.options.getCameraType().isFirstPerson() ? 0.4f : 1f;
+        float size = p == mc.player && mc.options.getCameraType().isFirstPerson() ? FIRST_PERSON_SPECK_SIZE : 1f;
         RandomSource random = level.random;
         int n = GatherMath.specks(strength);
         for (int i = 0; i < n; i++) {
@@ -94,11 +93,9 @@ public final class GatherEnergy {
                 shed.setKiColor(colour[0], colour[1], colour[2]);
             } else if (speck instanceof KiTrailParticle trail) {
                 trail.setKiColor(colour[0], colour[1], colour[2]);
-                // dmz's ki texture fills under half its square, so a smaller one all but vanishes
-                trail.setKiScale(0.15f + 0.2f * strength);
+                trail.setKiScale(TRAIL_MIN_SCALE + TRAIL_SCALE_PER_STRENGTH * strength);
             } else {
-                // at its own size dmz's dust reads as smoke clouds that hide the specks
-                speck.scale(0.4f);
+                speck.scale(DUST_SCALE);
             }
             speck.scale(size);
             V vel = GatherMath.velocity(from, hands, FLIGHT_TICKS, streak ? STREAK_DRAG : dust ? DUST_DRAG : SPARK_DRAG);
@@ -108,14 +105,11 @@ public final class GatherEnergy {
         }
     }
 
-    // KiWaveRenderer draws a wave's charge orb at the entity's origin, while KiProjectileRenderer lifts a ball by half its
-    // hitbox. a wave's hitbox grows with its size, so lifting it too sent the specks blocks above a big wave's orb
     private static Vec3 orbCentre(AbstractKiProjectile ball) {
         if (ball instanceof KiWaveEntity) return ball.position();
         return ball.position().add(0, ball.getBbHeight() * 0.5, 0);
     }
 
-    // for the dev autotest
     public static int specks() {
         return specks;
     }

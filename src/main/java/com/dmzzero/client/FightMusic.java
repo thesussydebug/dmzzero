@@ -16,16 +16,12 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-// duels and null realm battles play one of dmz's music discs, the one picked in the client settings. minecraft's own
-// music keeps quiet meanwhile
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
 public final class FightMusic {
     private static final int FADE_IN = 20;
     private static final int FADE_OUT = 40;
-    // a track that didn't start (no sound device, a resource reload) is tried again after this long
-    private static final int RETRY = 40;
-    // the settings screen's preview waits for the arrows to rest on a track
-    private static final int PREVIEW_DELAY = 6;
+    private static final int RETRY_START_TICKS = 40;
+    private static final int PREVIEW_SETTLE_TICKS = 6;
     private static boolean fighting;
     private static FightTrack setting;
     private static FightTrack track;
@@ -37,16 +33,14 @@ public final class FightMusic {
     private FightMusic() {
     }
 
-    /** FightMusicS2C: your fight began or is over. */
     public static void fighting(boolean now) {
         if (now && !fighting) pick();
         fighting = now;
     }
 
-    /** The settings screen landed on this track: outside a fight it plays until the screen closes. */
     static void preview(FightTrack wanted) {
         preview = wanted;
-        previewIn = PREVIEW_DELAY;
+        previewIn = PREVIEW_SETTLE_TICKS;
     }
 
     static void stopPreview() {
@@ -69,7 +63,6 @@ public final class FightMusic {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (retryIn > 0) retryIn--;
-        // before the pause check: the settings screen pauses singleplayer, and the preview has to play there
         if (preview != null && !fighting) {
             if (previewIn > 0 && --previewIn == 0) {
                 silence();
@@ -89,7 +82,7 @@ public final class FightMusic {
     }
 
     private static void play(Minecraft mc, FightTrack which, int fadeIn) {
-        retryIn = RETRY;
+        retryIn = RETRY_START_TICKS;
         mc.getMusicManager().stopPlaying();
         playing = new Playing(which, fadeIn);
         mc.getSoundManager().play(playing);
@@ -114,13 +107,10 @@ public final class FightMusic {
         silence();
     }
 
-    // for the dev autotest
-
     public static boolean inFight() {
         return fighting;
     }
 
-    /** The track that can be heard right now, or null. */
     public static FightTrack heard() {
         return playing != null && Minecraft.getInstance().getSoundManager().isActive(playing) ? playing.track : null;
     }

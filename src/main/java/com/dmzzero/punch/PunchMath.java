@@ -2,17 +2,14 @@ package com.dmzzero.punch;
 
 import java.util.Locale;
 
-// the punch machine remembers your best hit and your best total over a short window
 public final class PunchMath {
 
     private PunchMath() {
     }
 
-    /** Hits on one machine since start, in server ticks. */
     public record Window(int machine, long start, double sum) {
     }
 
-    /** Adds a hit. A hit on another machine, or after the window closed, starts a new one. */
     public static Window add(Window w, int machine, long now, double damage, int windowTicks) {
         if (!Double.isFinite(damage) || damage <= 0) return w;
         if (w == null || w.machine() != machine || closed(w, now, windowTicks)) return new Window(machine, now, damage);
