@@ -3,6 +3,7 @@ package com.dmzzero.pattern;
 import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.network.PatternMenuS2C;
 import com.dmzzero.network.ZeroNetwork;
@@ -137,12 +138,12 @@ public final class PatternPicks {
     }
 
     static void register(CommandDispatcher<CommandSourceStack> d) {
-        d.register(Commands.literal("dmzzero").then(Commands.literal("pattern")
+        d.register(ZeroCommand.root().then(ZeroCommand.PATTERN.node()
                 .executes(c -> "ok".equals(open(c.getSource().getPlayerOrException())) ? 1 : 0)
                 .then(Commands.literal("pick").then(Commands.argument("pattern", ResourceLocationArgument.id())
                         .suggests((c, b) -> SharedSuggestionProvider.suggestResource(patterns().stream().map(ForgeRegistries.ITEMS::getKey), b))
                         .executes(c -> "ok".equals(pick(c.getSource().getPlayerOrException(), ResourceLocationArgument.getId(c, "pattern")).reason()) ? 1 : 0)))
-                .then(Commands.literal("wish").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("wish").requires(ZeroCommand.PATTERN_WISH::allowed)
                         .executes(c -> ZeroConfig.SERVER.patternWish.get() ? grant(c.getSource().getPlayerOrException()) : 0))));
     }
 

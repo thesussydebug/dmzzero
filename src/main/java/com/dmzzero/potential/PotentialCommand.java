@@ -1,5 +1,6 @@
 package com.dmzzero.potential;
 
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -15,11 +16,11 @@ public final class PotentialCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("potential")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.POTENTIAL.node()
                         .executes(ctx -> show(ctx.getSource(), ctx.getSource().getPlayerOrException(), true))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.POTENTIAL_OTHERS::allowed)
                                 .executes(ctx -> show(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), false))
                                 .then(Commands.literal("set")
                                         .then(Commands.argument("value", IntegerArgumentType.integer(Potential.MIN, Potential.MAX))

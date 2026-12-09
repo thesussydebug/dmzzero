@@ -1,5 +1,6 @@
 package com.dmzzero.realm;
 
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,8 +14,8 @@ public final class BattleCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("battle")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.BATTLE.node()
                         .then(Commands.literal("open").executes(ctx -> ok(Battles.open(ctx.getSource().getPlayerOrException()))))
                         .then(Commands.literal("join").executes(ctx -> ok(Battles.join(ctx.getSource().getPlayerOrException()))))
                         .then(Commands.literal("start").executes(ctx -> ok(Battles.startNow(ctx.getSource().getPlayerOrException()))))

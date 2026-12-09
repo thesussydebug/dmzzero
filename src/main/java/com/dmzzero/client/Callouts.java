@@ -47,6 +47,7 @@ public final class Callouts {
     private static final List<Pending> PENDING = new ArrayList<>();
     private static final Map<Integer, Callout> SHOWN = new LinkedHashMap<>();
     private static final List<String> RECENT = new ArrayList<>();
+    private static int said;
     private static int ticks;
 
     private Callouts() {
@@ -237,6 +238,7 @@ public final class Callouts {
         c.age = 0;
         c.lastShout = ticks;
         RECENT.add(text);
+        said++;
         if (RECENT.size() > 20) RECENT.remove(0);
     }
 
@@ -291,6 +293,10 @@ public final class Callouts {
 
     public static List<String> recent() {
         return List.copyOf(RECENT);
+    }
+
+    public static int said() {
+        return said;
     }
 
     public static String shownOver(Entity e) {

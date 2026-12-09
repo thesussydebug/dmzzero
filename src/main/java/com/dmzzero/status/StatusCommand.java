@@ -3,7 +3,10 @@ package com.dmzzero.status;
 import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
+import com.dmzzero.compat.DmzUltra;
 import com.dmzzero.network.ZeroNetwork;
+import com.dmzzero.potential.PotentialChoice;
 import com.dmzzero.settings.SettingsText;
 import com.dmzzero.settings.SettingsTree;
 import com.mojang.brigadier.context.CommandContext;
@@ -36,13 +39,13 @@ public final class StatusCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("status")
-                        .requires(src -> src.hasPermission(permission()))
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(ZeroCommand.STATUS.node()
                         .executes(ctx -> send(ctx, src -> summary(src.getServer(), src.isPlayer())))
                         .then(Commands.literal("players").executes(ctx -> send(ctx, src -> players(src.getServer()))))
                         .then(Commands.literal("settings").executes(ctx -> send(ctx, src -> settings())))
-                        .then(Commands.literal("ticks").executes(ctx -> send(ctx, src -> ticks(src.getServer()))))));
+                        .then(Commands.literal("ticks").executes(ctx -> send(ctx, src -> ticks(src.getServer()))))
+                        .then(Commands.literal("conflicts").executes(ctx -> send(ctx, src -> conflicts(src.getServer()))))));
     }
 
     public static int permission() {
@@ -68,7 +71,8 @@ public final class StatusCommand {
     public static List<Component> summary(MinecraftServer server, boolean chat) {
         List<Component> out = new ArrayList<>();
         out.add(t("title", "DMZ Zero %s, network protocol %s", version(DMZZero.MOD_ID), ZeroNetwork.protocol()).withStyle(ChatFormatting.GOLD));
-        out.add(t("mods", "Mods: DragonMineZ %s, Sparking %s, Overhaul %s", version("dragonminez"), version("dmzsparking"), version("dmzrevamp")));
+        out.add(t("mods", "Mods: DragonMineZ %s, Sparking %s, Overhaul %s", version("dragonminez"), version("dmzsparking"), version("dmzrevamp"))
+                .append(page("conflicts", chat)));
         out.add(hooks());
         List<ServerPlayer> players = server.getPlayerList().getPlayers();
         long withMod = players.stream().filter(ZeroNetwork::reachable).count();
@@ -121,6 +125,27 @@ public final class StatusCommand {
             if (count > 0 && !listed.contains(name)) out.add(t("heldOnly", "  %s: %s in memory", label(name), count));
         });
         return out;
+    }
+
+    public static List<Component> conflicts(MinecraftServer server) {
+        List<Component> out = new ArrayList<>();
+        ModConflicts.Facts facts = facts();
+        boolean dedicated = server.isDedicatedServer();
+        for (ModConflicts.Mod mod : ModConflicts.checked(dedicated)) {
+            if (!ModList.get().isLoaded(mod.id())) continue;
+            out.add(Component.literal(mod.name() + " ").append(version(mod.id())));
+            for (ModConflicts.Conflict c : mod.conflicts().apply(facts)) {
+                out.add(Component.literal("  ").append(t("conflict." + c.key(), c.english())));
+            }
+        }
+        if (out.isEmpty()) out.add(t("noConflicts", "No conflicts with the mods installed here"));
+        if (dedicated) out.add(t("clientConflicts", "Not visible from the server: %s", StatusText.names(ModConflicts.clientNames())));
+        return out;
+    }
+
+    private static ModConflicts.Facts facts() {
+        return new ModConflicts.Facts(DmzUltra.hasPotential(), PotentialChoice.usesUltras(), ZeroConfig.SERVER.moonDestroyable.get(),
+                ZeroConfig.SERVER.moonWithPlus.get());
     }
 
     private static MutableComponent hooks() {

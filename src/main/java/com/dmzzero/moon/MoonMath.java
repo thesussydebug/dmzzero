@@ -36,6 +36,14 @@ public final class MoonMath {
         return Math.floorMod(phase, 8) != NEW_MOON;
     }
 
+    public static boolean destroyable(boolean on, boolean plus, boolean withPlus) {
+        return on && (!plus || withPlus);
+    }
+
+    public static boolean oozaru(String form) {
+        return "oozaru".equalsIgnoreCase(form) || "goldenoozaru".equalsIgnoreCase(form);
+    }
+
     public static boolean destroys(String kiType) {
         if (kiType == null) return false;
         return switch (kiType) {

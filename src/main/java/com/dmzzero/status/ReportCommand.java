@@ -1,6 +1,7 @@
 package com.dmzzero.status;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.command.ZeroCommand;
 import com.google.gson.JsonObject;
 import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
@@ -18,16 +19,14 @@ import java.time.LocalDateTime;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class ReportCommand {
-    private static final int OPS = 2;
 
     private ReportCommand() {
     }
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("debug")
-                        .requires(src -> src.hasPermission(OPS))
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(ZeroCommand.DEBUG.node()
                         .then(Commands.literal("report").executes(ctx -> report(ctx.getSource())))));
     }
 

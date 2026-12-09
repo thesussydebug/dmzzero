@@ -160,6 +160,17 @@ public final class DuelMath {
             return true;
         }
 
+        public UUID latest(UUID to, long now) {
+            UUID from = null;
+            long newest = Long.MIN_VALUE;
+            for (Map.Entry<Pair, Long> e : open.entrySet()) {
+                if (!e.getKey().to.equals(to) || now - e.getValue() >= windowTicks.getAsInt() || e.getValue() < newest) continue;
+                newest = e.getValue();
+                from = e.getKey().from;
+            }
+            return from;
+        }
+
         public void withdraw(UUID from) {
             open.keySet().removeIf(p -> p.from.equals(from));
         }

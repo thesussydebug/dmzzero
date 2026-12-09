@@ -1,6 +1,7 @@
 package com.dmzzero.impact;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dragonminez.common.init.MainGameRules;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -17,8 +18,8 @@ public final class ImpactCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("destruction")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.DESTRUCTION.node()
                         .executes(ctx -> show(ctx.getSource()))
                         .then(Commands.literal("on").executes(ctx -> set(ctx.getSource(), true)))
                         .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false)))));

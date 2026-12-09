@@ -47,6 +47,18 @@ public final class KiLightMath {
         return out;
     }
 
+    public static float[] within(float[] sources, double x, double y, double z, double range) {
+        int n = sources.length / AuraLight.STRIDE, kept = 0;
+        float[] out = new float[sources.length];
+        for (int i = 0; i < n; i++) {
+            int k = i * AuraLight.STRIDE;
+            double dx = sources[k] - x, dy = sources[k + 1] - y, dz = sources[k + 2] - z;
+            if (dx * dx + dy * dy + dz * dz > range * range) continue;
+            System.arraycopy(sources, k, out, kept++ * AuraLight.STRIDE, AuraLight.STRIDE);
+        }
+        return kept == n ? sources : Arrays.copyOf(out, kept * AuraLight.STRIDE);
+    }
+
     public static float[] nearest(float[] sources, double x, double y, double z, int max) {
         int n = sources.length / AuraLight.STRIDE;
         if (n <= max) return sources;

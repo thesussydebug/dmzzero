@@ -2,6 +2,7 @@ package com.dmzzero.technique;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.network.TechniqueSetsS2C;
 import com.dmzzero.network.ZeroNetwork;
@@ -70,7 +71,7 @@ public final class TechniqueSets {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero").then(Commands.literal("techniques")
+        event.getDispatcher().register(ZeroCommand.root().then(ZeroCommand.TECHNIQUES.node()
                 .executes(ctx -> list(ctx.getSource().getPlayerOrException()))
                 .then(Commands.literal("next").executes(ctx -> code(next(ctx.getSource().getPlayerOrException()), "used")))
                 .then(Commands.literal("save").then(Commands.argument("name", StringArgumentType.word())
@@ -231,13 +232,17 @@ public final class TechniqueSets {
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
+    public static void sync(ServerPlayer player) {
+        sync(player, Component.empty());
+    }
+
     private static void sync(ServerPlayer player, Component news) {
         ZeroNetwork.send(player, new TechniqueSetsS2C(TechniqueSetMath.shared(persisted(player)), news));
     }
 
     private static String tell(ServerPlayer player, boolean overHotbar, Answer answer) {
         player.displayClientMessage(answer.line(), overHotbar);
-        if (CHANGES.contains(answer.code())) sync(player, Component.empty());
+        if (CHANGES.contains(answer.code())) sync(player);
         return answer.code();
     }
 
@@ -271,7 +276,7 @@ public final class TechniqueSets {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) sync(player, Component.empty());
+        if (event.getEntity() instanceof ServerPlayer player) sync(player);
     }
 
     @SubscribeEvent

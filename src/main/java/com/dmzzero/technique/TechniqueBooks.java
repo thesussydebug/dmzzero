@@ -2,6 +2,7 @@ package com.dmzzero.technique;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.kishare.TossMath;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.network.S2C.ProgressionSyncS2C;
@@ -42,7 +43,7 @@ public final class TechniqueBooks {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero").then(Commands.literal("techniques")
+        event.getDispatcher().register(ZeroCommand.root().then(ZeroCommand.TECHNIQUES.node()
                 .then(Commands.literal("write").then(Commands.argument("technique", StringArgumentType.greedyString())
                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(choices(ctx.getSource().getPlayerOrException()), builder))
                         .executes(ctx -> code(write(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "technique")), "written"))))

@@ -1,5 +1,7 @@
 package com.dmzzero;
 
+import com.dmzzero.command.CommandText;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.blast.BlastColor;
 import com.dmzzero.blast.BlastHold;
@@ -130,6 +132,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue backups;
         public final ForgeConfigSpec.IntValue backupKeep;
         public final ForgeConfigSpec.IntValue backupMinutes;
+        public final ForgeConfigSpec.BooleanValue characterTransfers;
         public final ForgeConfigSpec.BooleanValue runningDust;
         public final ForgeConfigSpec.DoubleValue runningSpeed;
         public final ForgeConfigSpec.BooleanValue lightFeet;
@@ -227,6 +230,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue beamMaxCombined;
         public final ForgeConfigSpec.DoubleValue beamDamageShare;
         public final ForgeConfigSpec.DoubleValue beamSizeShare;
+        public final ForgeConfigSpec.DoubleValue beamKillShare;
         public final ForgeConfigSpec.BooleanValue beamRecoil;
         public final ForgeConfigSpec.DoubleValue recoilStrength;
         public final ForgeConfigSpec.BooleanValue smash;
@@ -234,10 +238,14 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue smashDestruction;
         public final ForgeConfigSpec.BooleanValue techniqueNames;
         public final ForgeConfigSpec.BooleanValue moonDestroyable;
+        public final ForgeConfigSpec.BooleanValue moonWithPlus;
         public final ForgeConfigSpec.IntValue moonReturnDays;
         public final ForgeConfigSpec.BooleanValue moonWish;
         public final ForgeConfigSpec.BooleanValue moonOnlyByWish;
         public final ForgeConfigSpec.BooleanValue moonRevertsOozaru;
+        public final ForgeConfigSpec.BooleanValue moonDayReverts;
+        public final ForgeConfigSpec.BooleanValue moonGoldenNeedsMoon;
+        public final ForgeConfigSpec.BooleanValue moonGoldenByMoon;
         public final ForgeConfigSpec.BooleanValue moonOozaruAnyMoon;
         public final ForgeConfigSpec.DoubleValue moonOozaruLookDegrees;
         public final ForgeConfigSpec.BooleanValue soundFar;
@@ -318,6 +326,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue watchMax;
         public final ForgeConfigSpec.IntValue newsRange;
         public final ForgeConfigSpec.IntValue statusPermission;
+        public final Map<ZeroCommand, ForgeConfigSpec.IntValue> commandLevels = new EnumMap<>(ZeroCommand.class);
         public final ForgeConfigSpec.BooleanValue statusTiming;
         public final ForgeConfigSpec.IntValue statusSeconds;
         public final ForgeConfigSpec.BooleanValue leaves;
@@ -465,11 +474,17 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue piglinGoodsChance;
         public final ForgeConfigSpec.BooleanValue snifferFinds;
         public final ForgeConfigSpec.DoubleValue snifferFindsChance;
+        public final ForgeConfigSpec.BooleanValue chestFinds;
+        public final ForgeConfigSpec.DoubleValue dungeonChests;
+        public final ForgeConfigSpec.DoubleValue mineshaftChests;
+        public final ForgeConfigSpec.DoubleValue shipwreckChests;
+        public final ForgeConfigSpec.DoubleValue buriedTreasureChests;
         public final ForgeConfigSpec.BooleanValue meditationRest;
         public final ForgeConfigSpec.DoubleValue meditationNights;
         public final ForgeConfigSpec.BooleanValue sleepRefill;
         public final ForgeConfigSpec.BooleanValue senzuKeptInBackpacks;
         public final ForgeConfigSpec.BooleanValue senzuAutoStore;
+        public final ForgeConfigSpec.BooleanValue senzuRefill;
         public final ForgeConfigSpec.BooleanValue senzuBottomlessBag;
         public final ForgeConfigSpec.BooleanValue cropHarvest;
         public final ForgeConfigSpec.BooleanValue compost;
@@ -759,6 +774,8 @@ public final class ZeroConfig {
                     .defineInRange("damageShare", 1.0, 0.0, 5.0);
             beamSizeShare = b.comment("Share of each joining beam's size the combined beam gains.")
                     .defineInRange("sizeShare", 0.5, 0.0, 5.0);
+            beamKillShare = b.comment("When a combined beam kills, each player whose beam joined it gets this share of DragonMineZ's kill TP. 0 turns it off.")
+                    .defineInRange("killShare", 0.5, 0.0, 1.0);
             b.pop();
 
             b.push("recoil");
@@ -1126,6 +1143,8 @@ public final class ZeroConfig {
             b.push("moon");
             moonDestroyable = b.comment("Ki attacks fired at the moon through open sky destroy it. No Oozaru by moonlight until it returns.")
                     .define("destroyable", true);
+            moonWithPlus = b.comment("Ki attacks destroy the moon next to DragonMine Z Plus as well. Plus draws its own Moon, so it stays in the sky.")
+                    .define("withPlus", false);
             moonReturnDays = b.comment("In-game days until a destroyed moon returns. One day is 20 minutes.")
                     .defineInRange("returnDays", 3, 1, 100);
             moonWish = b.comment("While a moon is gone, Shenron and Porunga can grant Bring back the moon.")
@@ -1134,9 +1153,15 @@ public final class ZeroConfig {
                     .define("onlyByWish", false);
             moonRevertsOozaru = b.comment("Destroying the moon reverts Oozaru in that dimension, unless a Fake Moon is near them.")
                     .define("revertsOozaru", true);
+            moonDayReverts = b.comment("Saiyans who went Oozaru at night shrink back to normal when the day comes, unless a Fake Moon is near them.")
+                    .define("dayRevertsOozaru", true);
+            moonGoldenNeedsMoon = b.comment("Golden Oozaru needs the moon too: looking at it at night, or a Fake Moon within 200 blocks.")
+                    .define("goldenNeedsMoon", true);
+            moonGoldenByMoon = b.comment("An Oozaru with Golden Oozaru next turns Golden by looking at the moon, the way Oozaru starts, with no key.")
+                    .define("goldenByMoon", true);
             moonOozaruAnyMoon = b.comment("Every moon but the new moon lets a Saiyan go Oozaru. Off: the full moon only, 1 night in 8, as in DragonMineZ.")
                     .define("oozaruAnyMoon", true);
-            moonOozaruLookDegrees = b.comment("How far off the moon you can look to start the Oozaru charge. Straight up always counts. 0 leaves only that.")
+            moonOozaruLookDegrees = b.comment("How far off the moon you can look to start the Oozaru charge. 0 is DragonMineZ's rule: looking straight up.")
                     .defineInRange("oozaruLookDegrees", 18.0, 0.0, 45.0);
             b.pop();
 
@@ -1373,6 +1398,8 @@ public final class ZeroConfig {
             b.push("senzuBag");
             senzuAutoStore = b.comment("Senzu you pick up go into a Senzu Bag you carry. Each player: /dmzzero senzustore off.")
                     .define("autoStore", true);
+            senzuRefill = b.comment("When you eat the last senzu in your hand, the next one of that kind comes out of a Senzu Bag you carry.")
+                    .define("refill", true);
             senzuBottomlessBag = b.comment("The Bottomless Senzu Bag (creative tab) works. Off, it does nothing and keeps its beans.")
                     .define("bottomless", true);
             senzuKeptInBackpacks = b.comment("With Sophisticated Backpacks installed: its Feeding Upgrade doesn't feed you senzu.")
@@ -1410,6 +1437,19 @@ public final class ZeroConfig {
                     .define("enabled", true);
             snifferFindsChance = b.comment("Chance that a dig finds something of DragonMineZ's.")
                     .defineInRange("chance", 0.5, 0.0, 1.0);
+            b.pop();
+
+            b.push("chests");
+            chestFinds = b.comment("Some vanilla structure chests also hold 2 to 4 DragonMineZ capsules, senzu beans or other goods.")
+                    .define("enabled", true);
+            dungeonChests = b.comment("Chance for a dungeon chest. 0 leaves them alone.")
+                    .defineInRange("dungeons", 0.5, 0.0, 1.0);
+            mineshaftChests = b.comment("Chance for a mineshaft chest. 0 leaves them alone.")
+                    .defineInRange("mineshafts", 0.25, 0.0, 1.0);
+            shipwreckChests = b.comment("Chance for a shipwreck's treasure chest. 0 leaves them alone.")
+                    .defineInRange("shipwrecks", 0.5, 0.0, 1.0);
+            buriedTreasureChests = b.comment("Chance for a buried treasure chest. 0 leaves them alone.")
+                    .defineInRange("buriedTreasure", 1.0, 0.0, 1.0);
             b.pop();
 
             b.push("phantoms");
@@ -1547,6 +1587,14 @@ public final class ZeroConfig {
                     .defineInRange("seconds", 60, 5, 600);
             b.pop();
 
+            b.push("commands");
+            for (ZeroCommand c : ZeroCommand.values()) {
+                if (!c.configured()) continue;
+                commandLevels.put(c, b.comment(CommandText.comment(c.summary(), c.ops()))
+                        .defineInRange(c.key(), c.minLevel(), c.minLevel(), ZeroCommand.MOST));
+            }
+            b.pop();
+
             b.push("backups");
             backups = b.comment("Keeps copies of each player's DragonMineZ character. Ops restore one with /dmzzero backup.")
                     .define("enabled", true);
@@ -1554,6 +1602,11 @@ public final class ZeroConfig {
                     .defineInRange("keep", 5, 1, 50);
             backupMinutes = b.comment("Minutes between two copies while a player is online.")
                     .defineInRange("minutes", 60, 5, 1440);
+            b.pop();
+
+            b.push("characters");
+            characterTransfers = b.comment("Ops can export a player to a file, import one, and reset parts of a player's DMZ Zero data.")
+                    .define("enabled", true);
             b.pop();
             b.pop();
         }
@@ -1596,6 +1649,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue partyPotential;
         public final ForgeConfigSpec.BooleanValue jeiMasters;
         public final ForgeConfigSpec.BooleanValue jeiWishes;
+        public final ForgeConfigSpec.BooleanValue perServer;
+        public final ForgeConfigSpec.IntValue frameTarget;
         public final ForgeConfigSpec.BooleanValue auraTint;
         public final ForgeConfigSpec.BooleanValue pingLabels;
         public final ForgeConfigSpec.BooleanValue chargeLabels;
@@ -1609,11 +1664,13 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue auraBreathing;
         public final ForgeConfigSpec.BooleanValue lightningLight;
         public final ForgeConfigSpec.BooleanValue explosionLight;
+        public final ForgeConfigSpec.IntValue lightRange;
         public final ForgeConfigSpec.BooleanValue debugLines;
         public final ForgeConfigSpec.BooleanValue beamWake;
         public final ForgeConfigSpec.BooleanValue kiTrails;
         public final ForgeConfigSpec.BooleanValue nimbusTrails;
         public final ForgeConfigSpec.BooleanValue missingServerLine;
+        public final ForgeConfigSpec.BooleanValue keyClashes;
         public final ForgeConfigSpec.BooleanValue techniqueSetName;
         public final ForgeConfigSpec.BooleanValue kiBlast;
         public final ForgeConfigSpec.EnumValue<BlastTap> kiBlastTap;
@@ -1703,6 +1760,8 @@ public final class ZeroConfig {
                     .define("lightning", true);
             explosionLight = b.comment("A ki blast's explosion lights up the area for a moment. Your screen only.")
                     .define("explosions", true);
+            lightRange = b.comment("How far away, in blocks, auras and ki light up the world. Less is lighter on a slow computer. Your screen only.")
+                    .defineInRange("range", 96, 16, 96);
             b.pop();
 
             b.push("blast");
@@ -1800,6 +1859,8 @@ public final class ZeroConfig {
                     .define("debugLines", true);
             missingServerLine = b.comment("Say in chat when the server you join doesn't have DMZ Zero.")
                     .define("missingServerLine", true);
+            keyClashes = b.comment("When you join a world, say in chat if one of DMZ Zero's keys is on the same key as another key in Controls.")
+                    .define("keyClashes", true);
             techniqueSetName = b.comment("Show the name of the technique set in your slots in the bottom left corner.")
                     .define("techniqueSetName", true);
             b.pop();
@@ -1825,6 +1886,13 @@ public final class ZeroConfig {
                     .define("jeiMasters", true);
             jeiWishes = b.comment("List each dragon's wishes in JEI, with the items they give.")
                     .define("jeiWishes", true);
+            perServer = b.comment("Keep a separate copy of these settings for each server you join, and one for singleplayer.")
+                    .define("perServer", false);
+            b.pop();
+
+            b.push("performance");
+            frameTarget = b.comment("Below this many frames a second, DMZ Zero's own ki light and particles thin out until it recovers. 0 never does.")
+                    .defineInRange("frameTarget", 30, 0, 240);
             b.pop();
 
             b.push("debug");

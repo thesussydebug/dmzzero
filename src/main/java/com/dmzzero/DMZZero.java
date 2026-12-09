@@ -32,6 +32,7 @@ public final class DMZZero {
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ServerSettings::onReload);
         if (FMLEnvironment.dist == Dist.CLIENT && ModList.get().isLoaded("appleskin")) com.dmzzero.client.AppleSkinCompat.register();
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.SettingsScreen.register();
+        if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.PerServer.register();
     }
 
     private void setup(FMLCommonSetupEvent event) {

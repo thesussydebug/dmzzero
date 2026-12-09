@@ -1,6 +1,7 @@
 package com.dmzzero.diary;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.diary.DiaryMath.Days;
 import com.dmzzero.diary.DiaryMath.Kind;
 import com.mojang.brigadier.CommandDispatcher;
@@ -22,11 +23,11 @@ public final class DiaryCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("today")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.TODAY.node()
                         .executes(ctx -> show(ctx.getSource(), ctx.getSource().getPlayerOrException(), true))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.TODAY_OTHERS::allowed)
                                 .executes(ctx -> show(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), false)))));
     }
 

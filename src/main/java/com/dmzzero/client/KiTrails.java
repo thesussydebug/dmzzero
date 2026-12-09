@@ -94,7 +94,7 @@ public final class KiTrails {
     }
 
     private static void draw(ClientLevel level) {
-        int budget = BUDGET;
+        int budget = Thinning.half(BUDGET);
         for (Trailed t : TRAILS.values()) {
             for (TrailMath.Point p : t.trail.points()) {
                 if (budget <= 0) return;

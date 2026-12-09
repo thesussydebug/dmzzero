@@ -2,9 +2,9 @@ package com.dmzzero.garden;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.scouter.Scouters;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -24,8 +24,8 @@ public final class GardenCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("garden").executes(ctx -> show(ctx.getSource().getPlayerOrException()))));
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(ZeroCommand.GARDEN.node().executes(ctx -> show(ctx.getSource().getPlayerOrException()))));
     }
 
     private static int show(ServerPlayer player) {

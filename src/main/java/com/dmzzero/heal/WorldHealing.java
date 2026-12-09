@@ -2,6 +2,7 @@ package com.dmzzero.heal;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.network.HealShowS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.NullRealm;
@@ -65,7 +66,6 @@ public final class WorldHealing {
     private static final int MAX_BLOCKS_BELOW_FIRST = 64;
     private static final long NANOS_PER_MILLI = 1_000_000;
     private static final int POOF_ONE_IN = 3;
-    private static final int OP_LEVEL = 2;
     private static final List<HealQueue.Entry> COLUMN = new ArrayList<>();
     private static long nanosThisTick;
     private static int busyThisTick;
@@ -441,8 +441,8 @@ public final class WorldHealing {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("heal")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.HEAL.node()
                         .executes(ctx -> status(ctx.getSource()))
                         .then(opOnly("now")
                                 .executes(ctx -> now(ctx.getSource())))
@@ -464,7 +464,7 @@ public final class WorldHealing {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> opOnly(String literal) {
-        return Commands.literal(literal).requires(src -> src.hasPermission(OP_LEVEL));
+        return Commands.literal(literal).requires(ZeroCommand.HEAL_OPS::allowed);
     }
 
     private static int player(CommandSourceStack src, Collection<GameProfile> players) {

@@ -53,11 +53,12 @@ public final class TrainingScreen extends SearchListScreen {
                 s -> TrainingText.header(s, s.foes().size(), READABLE).getString(),
                 f -> TrainingText.line(f, READABLE).getString(), query);
         boolean blank = query == null || query.isBlank();
-        if (blank && menu.sections().stream().noneMatch(s -> s.kind() != TrainingMenuS2C.MOBS)) {
-            out.add(new Row(Component.translatableWithFallback("gui.dmzzero.training.no_bosses", "No saga bosses yet"),
-                    Component.translatableWithFallback("gui.dmzzero.training.no_bosses_hint", "Finish saga quests to fight their bosses here."), null, true));
-        }
+        boolean noBosses = menu.sections().stream().noneMatch(s -> s.kind() == TrainingMenuS2C.SAGA || s.kind() == TrainingMenuS2C.SIDE);
         for (var s : shown) {
+            if (blank && noBosses && s.section().kind() == TrainingMenuS2C.MOBS) {
+                out.add(new Row(Component.translatableWithFallback("gui.dmzzero.training.no_bosses", "No saga bosses yet"),
+                        Component.translatableWithFallback("gui.dmzzero.training.no_bosses_hint", "Finish saga quests to fight their bosses here."), null, true));
+            }
             out.add(new Row(TrainingText.header(s.section(), s.foes().size(), READABLE), Component.empty(), null, true));
             for (TrainingMenuS2C.Foe f : s.foes()) out.add(new Row(TrainingText.name(f), TrainingText.detail(f, READABLE), f, false));
             if (blank && s.foes().isEmpty() && s.section().kind() == TrainingMenuS2C.MOBS) {

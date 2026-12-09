@@ -18,6 +18,7 @@ public final class TrainingText {
         return switch (s.kind()) {
             case TrainingMenuS2C.SAGA -> Component.translatableWithFallback("gui.dmzzero.training.saga", "%s: bosses (%s)", readKeyOrText.apply(s.name()), n);
             case TrainingMenuS2C.SIDE -> Component.translatableWithFallback("gui.dmzzero.training.side", "Side quests: bosses (%s)", n);
+            case TrainingMenuS2C.LAST -> Component.translatableWithFallback("gui.dmzzero.training.last", "Last fought");
             default -> Component.translatableWithFallback("gui.dmzzero.training.mobs", "Mobs you've beaten (%s)", n);
         };
     }

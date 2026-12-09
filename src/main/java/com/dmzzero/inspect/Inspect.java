@@ -3,6 +3,7 @@ package com.dmzzero.inspect;
 import com.dmzzero.DMZZero;
 import com.dmzzero.callout.BattleCryMath;
 import com.dmzzero.chamber.ChamberDepths;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.diet.DietMath;
 import com.dmzzero.diet.Diets;
 import com.dmzzero.duel.DuelMath;
@@ -62,9 +63,8 @@ public final class Inspect {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("inspect")
-                        .requires(src -> src.hasPermission(2))
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.INSPECT.node()
                         .then(Commands.argument("player", GameProfileArgument.gameProfile())
                                 .executes(ctx -> inspect(ctx.getSource(), GameProfileArgument.getGameProfiles(ctx, "player"))))));
     }

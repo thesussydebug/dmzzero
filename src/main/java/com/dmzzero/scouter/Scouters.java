@@ -2,6 +2,7 @@ package com.dmzzero.scouter;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.network.ScouterPingS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.scouter.ScouterMath.Channel;
@@ -97,7 +98,7 @@ public final class Scouters {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("sc")
+        event.getDispatcher().register(ZeroCommand.SCOUTER_CHAT.node()
                 .then(Commands.argument("message", StringArgumentType.greedyString())
                         .executes(ctx -> say(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "message")).equals("ok") ? 1 : 0)));
     }

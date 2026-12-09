@@ -1,6 +1,7 @@
 package com.dmzzero.backup;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -26,7 +27,6 @@ import java.util.List;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class BackupCommand {
-    private static final int OPS = 2;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private BackupCommand() {
@@ -34,7 +34,7 @@ public final class BackupCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero").then(Commands.literal("backup").requires(src -> src.hasPermission(OPS))
+        event.getDispatcher().register(ZeroCommand.root().then(ZeroCommand.BACKUP.node()
                 .then(Commands.literal("list").then(Commands.argument("player", EntityArgument.player())
                         .executes(ctx -> list(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
                 .then(Commands.literal("now").then(Commands.argument("player", EntityArgument.player())

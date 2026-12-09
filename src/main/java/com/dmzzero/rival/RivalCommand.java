@@ -1,5 +1,6 @@
 package com.dmzzero.rival;
 
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
@@ -16,15 +17,15 @@ public final class RivalCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("rival")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.RIVAL.node()
                         .executes(ctx -> show(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.literal("clear")
                                 .executes(ctx -> clear(ctx.getSource(), ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("shadow")
                                 .executes(ctx -> "ok".equals(RivalShadows.summon(ctx.getSource().getPlayerOrException())) ? 1 : 0))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.RIVAL_OTHERS::allowed)
                                 .executes(ctx -> show(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))
                                 .then(Commands.literal("clear").executes(ctx -> clear(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))));
     }

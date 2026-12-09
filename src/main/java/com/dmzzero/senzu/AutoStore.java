@@ -2,6 +2,7 @@ package com.dmzzero.senzu;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.mixin.ItemEntityAccess;
 import com.dragonminez.common.init.item.consumables.SenzuBagItem;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -38,8 +39,8 @@ public final class AutoStore {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("senzustore")
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(ZeroCommand.SENZU_STORE.node()
                         .then(Commands.literal("on").executes(ctx -> set(ctx.getSource(), true)))
                         .then(Commands.literal("off").executes(ctx -> set(ctx.getSource(), false)))));
     }

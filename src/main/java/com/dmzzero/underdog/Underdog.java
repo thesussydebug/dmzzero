@@ -1,12 +1,10 @@
 package com.dmzzero.underdog;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.KillTp;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.sense.CreaturePower;
 import com.dmzzero.sense.PowerSense;
-import com.dragonminez.common.config.ConfigManager;
-import com.dragonminez.common.config.TpSource;
-import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
@@ -56,14 +54,9 @@ public final class Underdog {
             Long last = LAST.get(key);
             if (last != null && now - last < ZeroConfig.SERVER.underdogCooldown.get() * 1200L) return 0;
         }
-        var gameplay = ConfigManager.getServerConfig().getGameplay();
-        int kill = (int) Math.round(gameplay.getTpPerHit() + victim.getMaxHealth() * gameplay.getTpHealthRatio());
-        int tp = UnderdogMath.tp(kill, share);
+        int tp = UnderdogMath.tp((int) Math.round(KillTp.of(victim)), share);
         if (tp <= 0) return 0;
-        double before = data.getResources().getTrainingPointsExact();
-        data.getResources().addBoostedTrainingPoints(data.applyTpBoosts(TpSource.KILL, tp));
-        StatsDeltaSync.markDirty(killer);
-        int gained = (int) Math.round(data.getResources().getTrainingPointsExact() - before);
+        int gained = KillTp.pay(killer, data, tp);
         if (key != null) remember(key, now);
         paid++;
         lastTp = gained;

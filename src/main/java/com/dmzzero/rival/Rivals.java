@@ -1,15 +1,13 @@
 package com.dmzzero.rival;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.KillTp;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.form.FightMastery;
 import com.dmzzero.sense.KnownKi;
 import com.dmzzero.status.TickCost;
-import com.dragonminez.common.config.ConfigManager;
-import com.dragonminez.common.config.TpSource;
 import com.dragonminez.common.init.entities.ki.AbstractKiProjectile;
-import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
@@ -232,13 +230,9 @@ public final class Rivals {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, winner).orElse(null);
         double share = ZeroConfig.SERVER.rivalBonus.get();
         if (data == null || share <= 0) return 0;
-        var gameplay = ConfigManager.getServerConfig().getGameplay();
-        int kill = (int) Math.round((gameplay.getTpPerHit() + victim.getMaxHealth() * gameplay.getTpHealthRatio()) * share);
+        int kill = (int) Math.round(KillTp.of(victim) * share);
         if (kill <= 0) return 0;
-        double before = data.getResources().getTrainingPointsExact();
-        data.getResources().addBoostedTrainingPoints(data.applyTpBoosts(TpSource.KILL, kill));
-        StatsDeltaSync.markDirty(winner);
-        return (int) Math.round(data.getResources().getTrainingPointsExact() - before);
+        return KillTp.pay(winner, data, kill);
     }
 
     static Component score(CompoundTag persisted) {

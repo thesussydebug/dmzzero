@@ -5,6 +5,7 @@ import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.TrainingMath.Beaten;
 import com.dmzzero.chamber.TrainingMath.Id;
 import com.dmzzero.chamber.TrainingMath.QuestPlace;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.compat.DmzUltra;
 import com.dmzzero.mixin.ItemEntityAccess;
 import com.dmzzero.mixin.MobAccess;
@@ -99,6 +100,7 @@ public final class Training {
     private static final String SPARKING_NAMESPACE = "dmzsparking";
     private static final String ROOT = "dmzzero";
     private static final String LOG = "trainingLog";
+    private static final String LAST_FOUGHT = "trainingLast";
     private static final int MENU_COOLDOWN = 10;
     private static final int FIGHT_COOLDOWN = 20;
     private static final int AIM_EVERY = 20;
@@ -223,6 +225,18 @@ public final class Training {
         CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         CompoundTag root = persisted.getCompound(ROOT);
         root.put(LOG, list);
+        persisted.put(ROOT, root);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+    }
+
+    public static String lastFought(ServerPlayer player) {
+        return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT).getString(LAST_FOUGHT);
+    }
+
+    private static void rememberLast(ServerPlayer player, String id) {
+        CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        CompoundTag root = persisted.getCompound(ROOT);
+        root.putString(LAST_FOUGHT, id);
         persisted.put(ROOT, root);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
     }
@@ -366,6 +380,7 @@ public final class Training {
         }
         if (made == 0) return refuse("no_room", "message.dmzzero.training.no_room", "Your opponent couldn't appear here.");
         spawned += made;
+        rememberLast(player, o.id().text());
         DMZZero.LOG.info("[Training] {} trains against {} x{} ({} HP).", player.getGameProfile().getName(), o.id().text(), made, Math.round(o.health()));
         return new Result("ok", made, fightLine(o, wanted, room, made).copy().withStyle(ChatFormatting.AQUA));
     }
@@ -694,6 +709,9 @@ public final class Training {
 
     public static TrainingMenuS2C menu(ServerPlayer player) {
         List<TrainingMenuS2C.Section> sections = new ArrayList<>();
+        String last = lastFought(player);
+        Opponent lastOne = last.isEmpty() ? null : find(player, last);
+        if (lastOne != null) sections.add(new TrainingMenuS2C.Section(TrainingMenuS2C.LAST, "", foes(List.of(lastOne))));
         for (TrainingMath.Group<Opponent> group : TrainingMath.group(sagaBosses(player), Opponent::saga, storyOrder())) {
             Saga saga = group.saga() == null ? null : QuestRegistry.getSaga(group.saga());
             sections.add(new TrainingMenuS2C.Section(saga == null ? TrainingMenuS2C.SIDE : TrainingMenuS2C.SAGA, sagaName(saga), foes(group.items())));
@@ -758,7 +776,7 @@ public final class Training {
     }
 
     static void register(CommandDispatcher<CommandSourceStack> d) {
-        d.register(Commands.literal("dmzzero").then(Commands.literal("training")
+        d.register(ZeroCommand.root().then(ZeroCommand.TRAINING.node()
                 .executes(Training::openFromCommand)
                 .then(Commands.literal("fight").then(Commands.argument("count", IntegerArgumentType.integer(1))
                         .then(Commands.argument("id", StringArgumentType.greedyString()).executes(Training::fightFromCommand))))

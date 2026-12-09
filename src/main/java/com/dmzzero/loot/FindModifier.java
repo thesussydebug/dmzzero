@@ -27,7 +27,10 @@ public final class FindModifier extends LootModifier {
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
         if (!find.happens(context.getRandom().nextDouble())) return loot;
         ObjectArrayList<ItemStack> goods = roll(context);
-        return goods.isEmpty() ? loot : goods;
+        if (goods.isEmpty()) return loot;
+        if (!find.adds()) return goods;
+        loot.addAll(goods);
+        return loot;
     }
 
     @SuppressWarnings("deprecation")

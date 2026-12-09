@@ -2,6 +2,10 @@
   "replace": false,
   "entries": [
     "dmzzero:piglin_bartering",
-    "dmzzero:sniffer_digging"
+    "dmzzero:sniffer_digging",
+    "dmzzero:simple_dungeon",
+    "dmzzero:abandoned_mineshaft",
+    "dmzzero:shipwreck_treasure",
+    "dmzzero:buried_treasure"
   ]
 }

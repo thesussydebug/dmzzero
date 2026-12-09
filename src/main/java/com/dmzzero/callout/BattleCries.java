@@ -88,7 +88,7 @@ public final class BattleCries {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
     }
 
-    private static void sync(ServerPlayer player) {
+    public static void sync(ServerPlayer player) {
         ZeroNetwork.send(player, new BattleCriesS2C(BattleCryMath.read(persisted(player))));
     }
 

@@ -2,6 +2,7 @@ package com.dmzzero.chamber;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.network.ChamberClockS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.status.TickCost;
@@ -204,11 +205,11 @@ public final class ChamberTime {
     }
 
     static void register(CommandDispatcher<CommandSourceStack> d) {
-        d.register(Commands.literal("dmzzero").then(Commands.literal("chamber")
+        d.register(ZeroCommand.root().then(ZeroCommand.CHAMBER.node()
                 .executes(c -> show(c.getSource(), c.getSource().getPlayerOrException()))
-                .then(Commands.literal("wish").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("wish").requires(ZeroCommand.CHAMBER_OPS::allowed)
                         .executes(c -> grant(c.getSource().getPlayerOrException())))
-                .then(Commands.argument("player", EntityArgument.player()).requires(s -> s.hasPermission(2))
+                .then(Commands.argument("player", EntityArgument.player()).requires(ZeroCommand.CHAMBER_OPS::allowed)
                         .executes(c -> show(c.getSource(), EntityArgument.getPlayer(c, "player")))
                         .then(Commands.literal("reset").executes(ChamberTime::resetFromCommand))
                         .then(Commands.literal("add").then(Commands.argument("days", IntegerArgumentType.integer(1, 1000))

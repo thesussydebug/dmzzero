@@ -122,7 +122,7 @@ public final class BeamWakes {
             case PLANTS, LEAVES, SAND -> new BlockParticleOption(ParticleTypes.BLOCK, state);
             case GROUND -> MainParticles.DUST.get();
         };
-        int n = 2 + Math.round(4 * strength);
+        int n = Thinning.half(2 + Math.round(4 * strength));
         double out = 0.12 + 0.35 * strength;
         for (int k = 0; k < n; k++) {
             double s = random.nextBoolean() ? 1 : -1;

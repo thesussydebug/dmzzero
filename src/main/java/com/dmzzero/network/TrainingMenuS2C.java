@@ -14,6 +14,7 @@ public record TrainingMenuS2C(int out, int max, List<Section> sections) {
     public static final int SAGA = 0;
     public static final int SIDE = 1;
     public static final int MOBS = 2;
+    public static final int LAST = 3;
     private static final int MAX_SECTIONS = 64;
     public static final int MAX_FOES = 512;
     private static final int TEXT = 256;

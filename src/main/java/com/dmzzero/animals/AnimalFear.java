@@ -7,10 +7,14 @@ import com.dmzzero.scouter.Scouters;
 import com.dmzzero.sense.CreaturePower;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.quest.PartyManager;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
@@ -33,6 +37,7 @@ import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class AnimalFear {
+    public static final TagKey<EntityType<?>> FEARLESS = TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(DMZZero.MOD_ID, "fearless"));
     private static final int COST = TickCost.id("world.animals", () -> AnimalFear.SCARED.size());
     private static final int LOOK_EVERY_TICKS = 10;
     private static final int MAX_SCARED_PER_AURA = 32;
@@ -90,7 +95,8 @@ public final class AnimalFear {
     }
 
     private static boolean candidate(Animal a) {
-        return a.isAlive() && !a.isNoAi() && !a.isPassenger() && !a.isVehicle() && !a.isLeashed() && a.getTarget() == null && !(a instanceof Enemy);
+        return a.isAlive() && !a.isNoAi() && !a.isPassenger() && !a.isVehicle() && !a.isLeashed() && a.getTarget() == null && !(a instanceof Enemy)
+                && !a.getType().is(FEARLESS);
     }
 
     static boolean friendly(Animal a, ServerPlayer player) {

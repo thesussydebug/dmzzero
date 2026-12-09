@@ -1,0 +1,103 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 4
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 2
+              }
+            }
+          ],
+          "name": "dragonminez:empty_capsule",
+          "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:red_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:purple_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:yellow_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:green_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:orange_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:blue_capsule",
+          "weight": 10
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:mastery_capsule",
+          "weight": 12
+        },
+        {
+          "type": "minecraft:item",
+          "name": "dragonminez:senzu_bean",
+          "weight": 20
+        },
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
+              }
+            }
+          ],
+          "name": "dragonminez:kikono_shard",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ],
+          "name": "dragonminez:cooked_dino_meat",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

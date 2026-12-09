@@ -80,7 +80,7 @@ public final class GatherEnergy {
         V hands = new V(at.x, at.y, at.z);
         float size = p == mc.player && mc.options.getCameraType().isFirstPerson() ? FIRST_PERSON_SPECK_SIZE : 1f;
         RandomSource random = level.random;
-        int n = GatherMath.specks(strength);
+        int n = Thinning.half(GatherMath.specks(strength));
         for (int i = 0; i < n; i++) {
             V dir = new V(random.nextGaussian(), random.nextGaussian() * 0.6, random.nextGaussian());
             V from = GatherMath.from(hands, dir, 1.6 + 1.6 * strength + random.nextDouble());

@@ -96,16 +96,26 @@ public final class Backups {
     }
 
     public static String restore(ServerPlayer player, CompoundTag backup) {
+        String busy = busy(player);
+        if (busy != null) return busy;
+        if (!backup.contains(DATA)) return "unreadable";
+        take(player);
+        apply(player, backup.getCompound(DATA));
+        return "restored";
+    }
+
+    public static String busy(ServerPlayer player) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         if (data == null || StorageManager.isLoadPending(player)) return "loading";
-        if (!backup.contains(DATA)) return "unreadable";
         if (!player.isAlive()) return "dead";
         if (data.getStatus().isFused()) return "fused";
         if (Duels.inDuel(player) || Duels.elsewhere(player)) return "fighting";
-        take(player);
-        StorageManagerAccess.dmzzero$apply(player, backup.getCompound(DATA).copy());
+        return null;
+    }
+
+    public static void apply(ServerPlayer player, CompoundTag character) {
+        StorageManagerAccess.dmzzero$apply(player, character.copy());
         player.setHealth(Math.min(player.getHealth(), player.getMaxHealth()));
-        return "restored";
     }
 
     static Path folder(ServerPlayer player) {

@@ -1,5 +1,6 @@
 package com.dmzzero.duel;
 
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,11 +14,15 @@ public final class DuelCommand {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("duel")
-                        .then(Commands.literal("accept").then(Commands.argument("player", EntityArgument.player())
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.DUEL.node()
+                        .then(Commands.literal("accept")
+                                .executes(ctx -> ok(Duels.acceptLatest(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> ok(Duels.accept(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
-                        .then(Commands.literal("decline").then(Commands.argument("player", EntityArgument.player())
+                        .then(Commands.literal("decline")
+                                .executes(ctx -> ok(Duels.declineLatest(ctx.getSource().getPlayerOrException())))
+                                .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ctx -> ok(Duels.decline(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("off")
                                 .executes(ctx -> ok(Duels.setOptOut(ctx.getSource().getPlayerOrException(), true))))

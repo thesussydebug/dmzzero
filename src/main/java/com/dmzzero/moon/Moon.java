@@ -3,6 +3,8 @@ package com.dmzzero.moon;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.command.ZeroCommand;
+import com.dmzzero.compat.DmzPlus;
 import com.dmzzero.network.ImpactPulseS2C;
 import com.dmzzero.network.MoonS2C;
 import com.dmzzero.network.ZeroNetwork;
@@ -23,10 +25,12 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -41,16 +45,26 @@ public final class Moon {
     private static final int SKY_STEPS = 512;
     private static final int FAKE_MOON_RANGE = 200;
     private static int destroyed;
+    private static Boolean testWithPlus;
 
     private Moon() {
     }
 
     @SubscribeEvent
     public static void onKiFire(DMZEvent.KiAttackFireEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer p) || !ZeroConfig.SERVER.moonDestroyable.get()) return;
+        if (!(event.getPlayer() instanceof ServerPlayer p) || !destroyable()) return;
         KiAttackData data = event.getKiAttack();
         if (data == null || data.getKiType() == null || !MoonMath.destroys(data.getKiType().name())) return;
         tryHit(p, p.getLookAngle());
+    }
+
+    public static void setTestWithPlus(Boolean on) {
+        testWithPlus = on;
+    }
+
+    public static boolean destroyable() {
+        boolean withPlus = testWithPlus != null ? testWithPlus : ZeroConfig.SERVER.moonWithPlus.get();
+        return MoonMath.destroyable(ZeroConfig.SERVER.moonDestroyable.get(), DmzPlus.installed(), withPlus);
     }
 
     public static boolean tryHit(ServerPlayer p, Vec3 aim) {
@@ -107,24 +121,30 @@ public final class Moon {
 
     public static boolean shrink(ServerPlayer pl) {
         if (!MoonState.gone(pl.serverLevel())) return false;
+        return shrinkBack(pl, Component.translatableWithFallback("dmzzero.moon.shrink", "Without the moon, you shrink back to normal."));
+    }
+
+    static boolean shrinkBack(ServerPlayer pl, MutableComponent told) {
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, pl).orElse(null);
         if (d == null || !oozaru(d.getCharacter().getActiveFormData())) return false;
         if (fakeMoonNear(pl)) return false;
         if (!TransformationsHelper.revertToBaseForm(pl, d)) return false;
         NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(pl), pl);
-        pl.sendSystemMessage(Component.translatableWithFallback("dmzzero.moon.shrink", "Without the moon, you shrink back to normal.")
-                .withStyle(ChatFormatting.GRAY));
+        pl.sendSystemMessage(told.withStyle(ChatFormatting.GRAY));
         return true;
     }
 
     static boolean oozaru(FormConfig.FormData form) {
-        if (form == null || form.getName() == null) return false;
-        String name = form.getName();
-        return name.equalsIgnoreCase("oozaru") || name.equalsIgnoreCase("goldenoozaru");
+        return form != null && MoonMath.oozaru(form.getName());
     }
 
-    private static boolean fakeMoonNear(ServerPlayer pl) {
-        return !pl.serverLevel().getEntitiesOfClass(KiBlastEntity.class, pl.getBoundingBox().inflate(FAKE_MOON_RANGE),
+    static boolean oozaru(ServerPlayer pl) {
+        StatsData d = StatsProvider.get(StatsCapability.INSTANCE, pl).orElse(null);
+        return d != null && oozaru(d.getCharacter().getActiveFormData());
+    }
+
+    static boolean fakeMoonNear(Player pl) {
+        return !pl.level().getEntitiesOfClass(KiBlastEntity.class, pl.getBoundingBox().inflate(FAKE_MOON_RANGE),
                 e -> e.getKiRenderType() == KiBlastEntity.RENDER_FAKE_MOON && !e.isRemoved()).isEmpty();
     }
 
@@ -139,6 +159,7 @@ public final class Moon {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
         if (level.getGameTime() % 20 != 0 || !MoonState.hasMoon(level)) return;
         tickReturn(level);
+        Sunrise.tick(level);
     }
 
     public static boolean tickReturn(ServerLevel level) {
@@ -173,17 +194,17 @@ public final class Moon {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("dmzzero")
-                .then(Commands.literal("moon")
+        dispatcher.register(ZeroCommand.root()
+                .then(ZeroCommand.MOON.node()
                         .executes(ctx -> status(ctx.getSource()))
                         .then(Commands.literal("destroy")
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.MOON_OPS::allowed)
                                 .executes(ctx -> destroyCommand(ctx.getSource())))
                         .then(Commands.literal("restore")
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.MOON_OPS::allowed)
                                 .executes(ctx -> restoreCommand(ctx.getSource())))
                         .then(Commands.literal("wish")
-                                .requires(src -> src.hasPermission(2))
+                                .requires(ZeroCommand.MOON_OPS::allowed)
                                 .executes(ctx -> MoonWish.grant(ctx.getSource())))));
     }
 

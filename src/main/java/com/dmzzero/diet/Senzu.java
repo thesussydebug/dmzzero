@@ -67,7 +67,11 @@ public final class Senzu {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        if (event.getEntity() instanceof ServerPlayer p) refresh(p);
+    }
+
+    public static void refresh(ServerPlayer p) {
+        FED.remove(p.getUUID());
         long until = until(p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));
         if (DietMath.fed(p.server.overworld().getGameTime(), until)) FED.put(p.getUUID(), until);
     }

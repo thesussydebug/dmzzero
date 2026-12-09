@@ -125,6 +125,11 @@ public final class BeamMath {
         return current - oldBonus + newBonus;
     }
 
+    public static int killShare(double killTp, double share) {
+        double tp = killTp * share;
+        return killTp > 0 && share > 0 && Double.isFinite(tp) ? (int) Math.round(tp) : 0;
+    }
+
     public static int blend(int from, int to, double t) {
         int r = mix((from >> 16) & 0xFF, (to >> 16) & 0xFF, t);
         int g = mix((from >> 8) & 0xFF, (to >> 8) & 0xFF, t);

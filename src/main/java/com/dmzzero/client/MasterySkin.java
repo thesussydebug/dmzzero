@@ -12,10 +12,10 @@ record MasterySkin(HudSprites.Sprite frame, HudSprites.Sprite fill, HudSprites.S
 
     static MasterySkin of(HudStyle style) {
         return switch (style) {
-            case XENOVERSE -> XENOVERSE;
             case COMPACT -> COMPACT;
             case MODERN -> MODERN;
             case VANILLA -> VANILLA;
+            default -> XENOVERSE;
         };
     }
 

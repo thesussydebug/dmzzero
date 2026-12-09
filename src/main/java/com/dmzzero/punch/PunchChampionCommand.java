@@ -2,9 +2,9 @@ package com.dmzzero.punch;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.callout.CalloutMath;
+import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.punch.PunchChampionMath.Champion;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -19,7 +19,7 @@ public final class PunchChampionCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero").then(Commands.literal("pmchampion").executes(ctx -> show(ctx.getSource()))));
+        event.getDispatcher().register(ZeroCommand.root().then(ZeroCommand.PUNCH_CHAMPION.node().executes(ctx -> show(ctx.getSource()))));
     }
 
     private static int show(CommandSourceStack source) {

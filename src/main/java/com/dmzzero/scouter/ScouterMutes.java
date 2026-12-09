@@ -2,6 +2,7 @@ package com.dmzzero.scouter;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.command.ZeroCommand;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
@@ -96,8 +97,8 @@ public final class ScouterMutes {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("scouter")
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(ZeroCommand.SCOUTER.node()
                         .then(Commands.literal("mute").then(Commands.argument("player", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(ctx.getSource().getOnlinePlayerNames(), builder))
                                 .executes(ctx -> muteByName(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "player")))))

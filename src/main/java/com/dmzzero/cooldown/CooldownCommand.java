@@ -2,6 +2,7 @@ package com.dmzzero.cooldown;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.callout.TechniqueNames;
+import com.dmzzero.command.ZeroCommand;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
@@ -25,8 +26,8 @@ public final class CooldownCommand {
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("dmzzero")
-                .then(Commands.literal("cooldowns").requires(CommandSourceStack::isPlayer).executes(ctx -> show(ctx.getSource()))));
+        event.getDispatcher().register(ZeroCommand.root()
+                .then(Commands.literal("cooldowns").requires(src -> src.isPlayer() && ZeroCommand.COOLDOWNS.allowed(src)).executes(ctx -> show(ctx.getSource()))));
     }
 
     private static int show(CommandSourceStack src) throws CommandSyntaxException {

@@ -211,6 +211,25 @@ public final class Duels {
         return "declined";
     }
 
+    public static String acceptLatest(ServerPlayer to) {
+        ServerPlayer from = latestChallenger(to);
+        return from == null ? refuseNoneOpen(to) : accept(to, from);
+    }
+
+    public static String declineLatest(ServerPlayer to) {
+        ServerPlayer from = latestChallenger(to);
+        return from == null ? refuseNoneOpen(to) : decline(to, from);
+    }
+
+    private static ServerPlayer latestChallenger(ServerPlayer to) {
+        UUID from = CHALLENGES.latest(to.getUUID(), to.server.getTickCount());
+        return from == null ? null : to.server.getPlayerList().getPlayer(from);
+    }
+
+    private static String refuseNoneOpen(ServerPlayer to) {
+        return refuse(to, "no_challenge_any", "Nobody has challenged you (or it ran out).");
+    }
+
     private static String refuseNoChallenge(ServerPlayer to, ServerPlayer from) {
         return refuse(to, "no_challenge", "%s hasn't challenged you (or it ran out).", from.getGameProfile().getName());
     }

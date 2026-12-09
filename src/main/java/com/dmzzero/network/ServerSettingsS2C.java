@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public record ServerSettingsS2C(Map<String, Object> values) {
-    private static final int MAX_VALUES = 512;
+    private static final int MAX_VALUES = 1024;
     private static final int MAX_PATH = 128;
     private static final byte BOOLEAN = 0, INTEGER = 1, DOUBLE = 2;
 
