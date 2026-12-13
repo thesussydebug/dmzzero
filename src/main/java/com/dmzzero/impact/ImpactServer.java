@@ -225,7 +225,9 @@ public final class ImpactServer {
         if (p.has(LIGHTNING)) maybeStrike(level, player, s, p.tier(), ImpactMath.lightningChance(p.tier(), progress));
         pulseLightOrDark(level, player, s, p, progress, now);
         if (p.destructive() && progress >= TRANSFORM_SCATTERS_FROM && now % 8 == 0 && ImpactWorld.destructionAllowed(player)) {
-            ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * progress, 16 + 8 * p.tier(), 1 + p.tier() / 2);
+            double strength = breakStrength();
+            ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * progress * strength,
+                    ImpactMath.scaled(16 + 8 * p.tier(), strength), ImpactMath.scaled(1 + p.tier() / 2, strength));
         }
         if (progress >= TRANSFORM_STIR_MIN) {
             water(level, player, p.tier(), progress, now);
@@ -282,7 +284,9 @@ public final class ImpactServer {
         }
         if (p.has(LIGHTNING) && p.tier() >= 2) maybeStrike(level, player, s, p.tier(), 0.5 * ImpactMath.lightningChance(p.tier(), intensity));
         if (p.destructive() && intensity >= CHARGE_SCATTERS_FROM && now % 10 == 0 && ImpactWorld.destructionAllowed(player)) {
-            ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * intensity, 12 + 6 * p.tier(), 1);
+            double strength = breakStrength();
+            ImpactWorld.scatter(level, player, ImpactMath.breakRadius(p.tier()) * intensity * strength,
+                    ImpactMath.scaled(12 + 6 * p.tier(), strength), ImpactMath.scaled(1, strength));
             if (p.tier() >= 3 && intensity >= 1f && now % 40 == 0 && !s.cracks.isEmpty() && s.crackLevel == level) {
                 ImpactWorld.degrade(level, player, s.cracks.get(level.random.nextInt(s.cracks.size())).pos);
             }
@@ -345,14 +349,20 @@ public final class ImpactServer {
         }
         if (p.has(CRACKS) && ZeroConfig.SERVER.cracks.get()) crackFullyAtOnce(level, player, s, tier, now);
         if (p.destructive() && ImpactWorld.destructionAllowed(player)) {
-            ImpactWorld.shatterAll(level, player, ImpactMath.shockwaveRadius(tier), 48 + 16 * tier);
-            Leaves.strip(level, player, player.position().add(0, 1.0, 0), ImpactMath.shockwaveRadius(tier), tier);
+            double strength = breakStrength();
+            double reach = ImpactMath.shockwaveRadius(tier) * strength;
+            ImpactWorld.shatterAll(level, player, reach, ImpactMath.scaled(48 + 16 * tier, strength));
+            Leaves.strip(level, player, player.position().add(0, 1.0, 0), reach, tier);
             Ceilings.loosen(level, player, player.position(), tier);
             if (p.has(CRACKS) && tier >= 3 && s.crackLevel == level) {
                 float chance = tier >= 4 ? 0.75f : 0.5f;
                 for (Crack c : s.cracks) if (level.random.nextFloat() < chance) ImpactWorld.degrade(level, player, c.pos);
             }
         }
+    }
+
+    private static double breakStrength() {
+        return ZeroConfig.SERVER.destructionStrength.get();
     }
 
     private static void crackFullyAtOnce(ServerLevel level, ServerPlayer player, State s, int tier, long now) {

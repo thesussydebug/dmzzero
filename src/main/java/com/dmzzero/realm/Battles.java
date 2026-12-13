@@ -222,9 +222,8 @@ public final class Battles {
 
     public static String startNow(ServerPlayer p) {
         long now = p.server.getTickCount();
-        if (!lobbyOpen(now) || !lobby.opener.equals(p.getUUID())) {
-            return refuse(p, "not_opener", "Only whoever opened the battle can start it.");
-        }
+        if (!lobbyOpen(now)) return refuse(p, "none_to_start", "There's no open battle to start.");
+        if (!lobby.opener.equals(p.getUUID())) return refuse(p, "not_opener", "Only whoever opened the battle can start it.");
         if (!lobby.canStart()) return refuse(p, "not_enough", "You need at least one other fighter.");
         return begin(p.server, now) != null ? "ok" : "cancelled";
     }
@@ -299,10 +298,15 @@ public final class Battles {
         List<ServerPlayer> fighters = eligibleFighters(server, started);
         ServerLevel realm = NullRealm.level(server);
         if (fighters.size() < BattleMath.MIN_FIGHTERS || realm == null) {
-            for (ServerPlayer p : fighters) p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.battle.too_few",
-                    "Not enough fighters made it, so the battle is off.").withStyle(ChatFormatting.GRAY));
+            Component off = Component.translatableWithFallback("message.dmzzero.battle.too_few",
+                    "Not enough fighters made it, so the battle is off.").withStyle(ChatFormatting.GRAY);
+            for (UUID id : started.fighters()) {
+                ServerPlayer p = find(server, id);
+                if (p != null) p.sendSystemMessage(off);
+            }
             return null;
         }
+        tellLeftOut(server, started, fighters);
         int slot = freeSlot();
         int radius = ZeroConfig.SERVER.stageRadius.get();
         NullRealm.build(realm, slot, radius);
@@ -323,9 +327,19 @@ public final class Battles {
         List<ServerPlayer> fighters = new ArrayList<>();
         for (UUID id : started.fighters()) {
             ServerPlayer p = find(server, id);
-            if (p != null && refuseIfIneligible(p) == null) fighters.add(p);
+            if (p != null && ineligibleBecause(p) == null) fighters.add(p);
         }
         return fighters;
+    }
+
+    private static void tellLeftOut(MinecraftServer server, Lobby started, List<ServerPlayer> fighters) {
+        for (UUID id : started.fighters()) {
+            ServerPlayer p = find(server, id);
+            String why = p == null || fighters.contains(p) ? null : ineligibleBecause(p);
+            if (why == null) continue;
+            p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.battle.left_out", "The battle started without you: %s",
+                    Component.translatableWithFallback("message.dmzzero.battle." + why, reasonText(why))).withStyle(ChatFormatting.GRAY));
+        }
     }
 
     private static Map<UUID, Integer> enterStage(Battle b, List<ServerPlayer> fighters) {
@@ -664,6 +678,11 @@ public final class Battles {
 
     public static boolean keptApart(ServerPlayer a, ServerPlayer b) {
         return (battleOf(a) != null || battleOf(b) != null) && !foes(a, b);
+    }
+
+    public static boolean countingDown(ServerPlayer a, ServerPlayer b) {
+        if (!foes(a, b)) return false;
+        return !battleOf(a).fight.fighting(a.server.getTickCount());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)

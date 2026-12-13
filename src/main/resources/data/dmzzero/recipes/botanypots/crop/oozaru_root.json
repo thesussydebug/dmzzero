@@ -1,0 +1,35 @@
+{
+  "type": "botanypots:crop",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "botanypots"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.botanyPots"
+    }
+  ],
+  "seed": {
+    "item": "dragonminez:oozaru_root"
+  },
+  "categories": [
+    "dirt",
+    "farmland"
+  ],
+  "growthTicks": 3600,
+  "display": {
+    "type": "botanypots:aging",
+    "block": "dragonminez:oozaru_root_crop"
+  },
+  "drops": [
+    {
+      "chance": 1,
+      "output": {
+        "item": "dragonminez:oozaru_root"
+      },
+      "minRolls": 2,
+      "maxRolls": 2
+    }
+  ]
+}

@@ -93,6 +93,10 @@ public final class Potential {
         return potential >= MIN && potential <= MAX;
     }
 
+    public static int wished(int potential, int upTo) {
+        return isValid(potential) && potential < Math.min(upTo, MAX) ? potential + 1 : potential;
+    }
+
     public static double tpMultiplier(int potential) {
         return tpMultiplier(potential, ZeroConfig.read(ZeroConfig.SERVER.potentialTp, TP_PER_LEVEL));
     }

@@ -1,5 +1,6 @@
 package com.dmzzero.magic;
 
+import com.dmzzero.Pvp;
 import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.duel.Duels;
 import com.dragonminez.common.init.MainParticles;
@@ -55,7 +56,8 @@ final class SpellKit {
         if (other.isCreative() || other.isSpectator() || !caster.server.isPvpAllowed()) return false;
         if (other instanceof ServerPlayer p && Duels.keptApart(caster, p)) return false;
         var team = caster.getTeam();
-        return team == null || !team.isAlliedTo(other.getTeam()) || team.isAllowFriendlyFire();
+        if (team != null && team.isAlliedTo(other.getTeam()) && !team.isAllowFriendlyFire()) return false;
+        return !Pvp.shielded(caster, other);
     }
 
     static boolean offLimits(LivingEntity e, ServerPlayer caster) {

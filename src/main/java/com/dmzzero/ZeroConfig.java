@@ -1,6 +1,7 @@
 package com.dmzzero;
 
 import com.dmzzero.command.CommandText;
+import com.dmzzero.moon.SummonerGone;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.blast.BlastColor;
@@ -10,6 +11,7 @@ import com.dmzzero.potential.Potential;
 import com.dmzzero.carts.CartMath;
 import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.settings.ConfigHeader;
+import com.dmzzero.settings.ServerProfile;
 import com.dmzzero.settings.SettingsTree;
 import com.dmzzero.sound.KiSound;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 public final class ZeroConfig {
+    public static final List<String> WISH_DRAGONS = List.of("shenron", "porunga", "porunga_daima");
     public static final ForgeConfigSpec SERVER_SPEC;
     public static final Server SERVER;
     public static final ForgeConfigSpec CLIENT_SPEC;
@@ -47,7 +50,10 @@ public final class ZeroConfig {
             return;
         }
         Map<ForgeConfigSpec.ConfigValue<?>, Object> byValue = new IdentityHashMap<>();
-        for (SettingsTree.Item item : SettingsTree.of(SERVER_SPEC)) byValue.put(item.value(), sent.get(item.path()));
+        for (SettingsTree.Item item : SettingsTree.of(SERVER_SPEC)) {
+            Object v = sent.get(item.path());
+            byValue.put(item.value(), v instanceof String name && item.type().isEnum() ? ServerProfile.value(name, item.type(), null, null) : v);
+        }
         fromServer = byValue;
     }
 
@@ -79,6 +85,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue lightning;
         public final ForgeConfigSpec.BooleanValue cracks;
         public final ForgeConfigSpec.BooleanValue destruction;
+        public final ForgeConfigSpec.DoubleValue destructionStrength;
         public final ForgeConfigSpec.BooleanValue masteryCalms;
         public final ForgeConfigSpec.DoubleValue smoothAt;
         public final ForgeConfigSpec.DoubleValue calmAt;
@@ -95,6 +102,12 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue capsuleCorpSpeed;
         public final ForgeConfigSpec.DoubleValue spacePodSpeed;
         public final ForgeConfigSpec.DoubleValue friezaCapsuleSpeed;
+        public final ForgeConfigSpec.BooleanValue waystoneKi;
+        public final ForgeConfigSpec.DoubleValue waystoneKiPerLevel;
+        public final ForgeConfigSpec.BooleanValue ultimineStrength;
+        public final ForgeConfigSpec.IntValue ultimineStrengthPerBlock;
+        public final ForgeConfigSpec.IntValue ultimineMaxExtra;
+        public final ForgeConfigSpec.BooleanValue conditions;
         public final ForgeConfigSpec.BooleanValue kiBlastLaser;
         public final ForgeConfigSpec.BooleanValue kiBlastSpread;
         public final ForgeConfigSpec.DoubleValue kiBlastSpreadDamage;
@@ -128,6 +141,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue cartRollSeconds;
         public final ForgeConfigSpec.BooleanValue drawSpeed;
         public final ForgeConfigSpec.DoubleValue drawMaxBoost;
+        public final ForgeConfigSpec.BooleanValue arrowStrength;
+        public final ForgeConfigSpec.DoubleValue arrowStrengthShare;
         public final ForgeConfigSpec.BooleanValue lava;
         public final ForgeConfigSpec.BooleanValue backups;
         public final ForgeConfigSpec.IntValue backupKeep;
@@ -186,6 +201,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue senseRange;
         public final ForgeConfigSpec.DoubleValue senseRatio;
         public final ForgeConfigSpec.BooleanValue awakening;
+        public final ForgeConfigSpec.BooleanValue potentialWish;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> potentialWishDragons;
+        public final ForgeConfigSpec.IntValue potentialWishUpTo;
         public final ForgeConfigSpec.BooleanValue tenaciousBody;
         public final ForgeConfigSpec.IntValue tenaciousBodyBonus;
         public final ForgeConfigSpec.BooleanValue chamberDepths;
@@ -212,6 +230,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue scouterCharges;
         public final ForgeConfigSpec.BooleanValue scouterClashes;
         public final ForgeConfigSpec.IntValue scouterReadRange;
+        public final ForgeConfigSpec.BooleanValue cloakMaps;
+        public final ForgeConfigSpec.BooleanValue cloakMapsOps;
         public final ForgeConfigSpec.BooleanValue battles;
         public final ForgeConfigSpec.IntValue stageRadius;
         public final ForgeConfigSpec.IntValue battleMinutes;
@@ -241,6 +261,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue moonWithPlus;
         public final ForgeConfigSpec.IntValue moonReturnDays;
         public final ForgeConfigSpec.BooleanValue moonWish;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> moonWishDragons;
         public final ForgeConfigSpec.BooleanValue moonOnlyByWish;
         public final ForgeConfigSpec.BooleanValue moonRevertsOozaru;
         public final ForgeConfigSpec.BooleanValue moonDayReverts;
@@ -248,6 +269,13 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue moonGoldenByMoon;
         public final ForgeConfigSpec.BooleanValue moonOozaruAnyMoon;
         public final ForgeConfigSpec.DoubleValue moonOozaruLookDegrees;
+        public final ForgeConfigSpec.BooleanValue fakeMoonLasts;
+        public final ForgeConfigSpec.EnumValue<SummonerGone> fakeMoonSummonerGone;
+        public final ForgeConfigSpec.IntValue fakeMoonTimerMinutes;
+        public final ForgeConfigSpec.BooleanValue fakeMoonDestroyable;
+        public final ForgeConfigSpec.IntValue fakeMoonBreakPower;
+        public final ForgeConfigSpec.BooleanValue fakeMoonAnyone;
+        public final ForgeConfigSpec.BooleanValue fakeMoonRevertsOozaru;
         public final ForgeConfigSpec.BooleanValue soundFar;
         public final ForgeConfigSpec.BooleanValue soundDelay;
         public final ForgeConfigSpec.IntValue soundSpeed;
@@ -264,17 +292,23 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue healMinutes;
         public final ForgeConfigSpec.IntValue healPerSecond;
         public final ForgeConfigSpec.IntValue healMaxBlocks;
+        public final ForgeConfigSpec.BooleanValue healMakeRoom;
         public final ForgeConfigSpec.BooleanValue healKiBlasts;
         public final ForgeConfigSpec.BooleanValue healImpacts;
         public final ForgeConfigSpec.BooleanValue healFallen;
         public final ForgeConfigSpec.BooleanValue healWish;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> healWishDragons;
         public final ForgeConfigSpec.IntValue healWishPerSecond;
         public final ForgeConfigSpec.DoubleValue healMillisPerTick;
+        public final ForgeConfigSpec.BooleanValue ftbClaims;
+        public final ForgeConfigSpec.BooleanValue compassSearch;
         public final ForgeConfigSpec.BooleanValue transformBurst;
         public final ForgeConfigSpec.DoubleValue burstRadius;
         public final ForgeConfigSpec.DoubleValue burstStrength;
         public final ForgeConfigSpec.IntValue burstCooldown;
         public final ForgeConfigSpec.BooleanValue burstBlasts;
+        public final ForgeConfigSpec.BooleanValue burstBeams;
+        public final ForgeConfigSpec.DoubleValue burstBeamRatio;
         public final ForgeConfigSpec.BooleanValue giants;
         public final ForgeConfigSpec.DoubleValue giantScale;
         public final ForgeConfigSpec.BooleanValue giantStomp;
@@ -283,6 +317,10 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue stompCraters;
         public final ForgeConfigSpec.BooleanValue giantSteady;
         public final ForgeConfigSpec.DoubleValue giantSteadyRatio;
+        public final ForgeConfigSpec.BooleanValue tailCut;
+        public final ForgeConfigSpec.DoubleValue tailCutChance;
+        public final ForgeConfigSpec.BooleanValue tailRegrow;
+        public final ForgeConfigSpec.DoubleValue tailRegrowDays;
         public final ForgeConfigSpec.BooleanValue fightMastery;
         public final ForgeConfigSpec.DoubleValue masteryDuel;
         public final ForgeConfigSpec.DoubleValue masteryBattle;
@@ -290,6 +328,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue masteryCooldown;
         public final ForgeConfigSpec.BooleanValue beamCancel;
         public final ForgeConfigSpec.DoubleValue beamCancelRefund;
+        public final ForgeConfigSpec.BooleanValue shrinkEndsCharge;
         public final ForgeConfigSpec.BooleanValue beamDeflect;
         public final ForgeConfigSpec.DoubleValue deflectRatio;
         public final ForgeConfigSpec.DoubleValue deflectShare;
@@ -314,6 +353,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue carryAnimals;
         public final ForgeConfigSpec.BooleanValue carryVillagers;
         public final ForgeConfigSpec.DoubleValue carryMaxWidth;
+        public final ForgeConfigSpec.BooleanValue liftThroughPortals;
         public final ForgeConfigSpec.BooleanValue shoulder;
         public final ForgeConfigSpec.DoubleValue shoulderReach;
         public final ForgeConfigSpec.IntValue shoulderMost;
@@ -338,8 +378,11 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue ceilingStalactites;
         public final ForgeConfigSpec.BooleanValue arrivals;
         public final ForgeConfigSpec.IntValue arrivalCooldown;
+        public final ForgeConfigSpec.BooleanValue senseEye;
+        public final ForgeConfigSpec.IntValue senseEyeWait;
         public final ForgeConfigSpec.IntValue chamberLimitDays;
         public final ForgeConfigSpec.BooleanValue chamberWish;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> chamberWishDragons;
         public final ForgeConfigSpec.IntValue chamberWishDays;
         public final ForgeConfigSpec.DoubleValue chamberMastery;
         public final ForgeConfigSpec.BooleanValue training;
@@ -431,6 +474,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue kiMasteryCost;
         public final ForgeConfigSpec.DoubleValue kiMasteryDamage;
         public final ForgeConfigSpec.BooleanValue patternWish;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> patternWishDragons;
         public final ForgeConfigSpec.IntValue patternPicks;
         public final ForgeConfigSpec.BooleanValue senzuGarden;
         public final ForgeConfigSpec.DoubleValue senzuRipenDays;
@@ -469,6 +513,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue flowerDyes;
         public final ForgeConfigSpec.BooleanValue createRecipes;
         public final ForgeConfigSpec.BooleanValue farmersDelightRecipes;
+        public final ForgeConfigSpec.BooleanValue botanyPotsRecipes;
         public final ForgeConfigSpec.BooleanValue flowerStew;
         public final ForgeConfigSpec.BooleanValue piglinGoods;
         public final ForgeConfigSpec.DoubleValue piglinGoodsChance;
@@ -494,12 +539,22 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue gravityFuelSeconds;
         public final ForgeConfigSpec.BooleanValue capsuleCase;
 
+        private static ForgeConfigSpec.ConfigValue<List<? extends String>> dragons(ForgeConfigSpec.Builder b, String key, String wish) {
+            return b.comment("Dragons that offer " + wish + ", by id: shenron, porunga, porunga_daima or a datapack's own.")
+                    .defineListAllowEmpty(List.of(key), () -> WISH_DRAGONS, o -> o instanceof String s && !s.isBlank());
+        }
+
         Server(ForgeConfigSpec.Builder b) {
             ConfigHeader.define(b);
             b.push("growth");
             b.push("potential");
             awakening = b.comment("The first master to unlock your power (Guru, Elder Kai or Babidi) raises Potential by 1, up to 5.")
                     .define("awakening", true);
+            potentialWish = b.comment("Dragons can raise the wisher's Potential by 1, once per summoning.")
+                    .define("wish", true);
+            potentialWishDragons = dragons(b, "wishDragons", "Raise my Potential");
+            potentialWishUpTo = b.comment("Highest Potential a wish can reach. Past it the dragon refuses and waits for another wish.")
+                    .defineInRange("wishUpTo", Potential.MAX, Potential.MIN + 1, Potential.MAX);
             potentialTp = b.comment("TP bonus for each Potential level above 1. At 0.5, Potential 3 earns x2.")
                     .defineInRange("tpPerLevel", Potential.TP_PER_LEVEL, 0.0, 10.0);
             potentialMastery = b.comment("Form mastery bonus for each Potential level above 1.")
@@ -593,7 +648,9 @@ public final class ZeroConfig {
                     .define("groundCracks", true);
             destruction = b.comment("Auras and transformations break glass, plants and stone. Follows DMZ's ki griefing rules.")
                     .define("destruction", true);
-            masteryCalms = b.comment("Mastered forms stop flickering past smoothAt and stop breaking things at calmAt.")
+            destructionStrength = b.comment("How much auras and transformations break. 1 is normal, 2 reaches twice as far and breaks twice as much.")
+                    .defineInRange("destructionStrength", 1.0, 0.25, 3.0);
+            masteryCalms =b.comment("Mastered forms stop flickering past smoothAt and stop breaking things at calmAt.")
                     .define("masteryCalms", true);
             smoothAt = b.comment("Share of max mastery at which a form stops flickering.")
                     .defineInRange("smoothAt", 0.5, 0.0, 1.0);
@@ -640,6 +697,10 @@ public final class ZeroConfig {
                     .defineInRange("cooldownSeconds", 10, 0, 600);
             burstBlasts = b.comment("The burst also throws incoming ki blasts back the way they came.")
                     .define("deflectBlasts", true);
+            burstBeams = b.comment("The burst also knocks a beam aimed at you into the sky. Party members' beams and clashing beams are spared.")
+                    .define("deflectBeams", true);
+            burstBeamRatio = b.comment("Times the caster's battle power you need in your new form to knock their beam away.")
+                    .defineInRange("beamRatio", 1.0, 0.1, 100.0);
             b.pop();
 
             b.push("giants");
@@ -659,6 +720,17 @@ public final class ZeroConfig {
                     .define("steady", true);
             giantSteadyRatio = b.comment("Attacker size, as a share of the giant's, needed to knock it back.")
                     .defineInRange("steadyRatio", 0.6, 0.0, 1.0);
+            b.pop();
+
+            b.push("tails");
+            tailCut = b.comment("A melee hit from behind can cut off a Saiyan's tail, unless it's wrapped around the waist.")
+                    .define("cutFromBehind", false);
+            tailCutChance = b.comment("Chance that a melee hit from behind cuts the tail. 1 is every hit.")
+                    .defineInRange("cutChance", 0.2, 0.0, 1.0);
+            tailRegrow = b.comment("A tail lost in a fight, from behind or to a Destructo Disc, grows back. Dende's removal stays.")
+                    .define("regrow", false);
+            tailRegrowDays = b.comment("In-game days before a lost tail grows back.")
+                    .defineInRange("regrowDays", 3.0, 0.1, 100.0);
             b.pop();
 
             b.push("smash");
@@ -703,6 +775,10 @@ public final class ZeroConfig {
                     .define("enabled", true);
             drawMaxBoost = b.comment("Most extra drawing speed. 0.5 is 50% faster than vanilla.")
                     .defineInRange("maxBoost", 0.5, 0.0, 0.5);
+            arrowStrength = b.comment("Arrows you shoot from a bow or crossbow carry a share of your DragonMineZ strength. Tridents don't.")
+                    .define("strength", true);
+            arrowStrengthShare = b.comment("Share of your punch damage a fully drawn arrow adds. A half-drawn one adds half.")
+                    .defineInRange("strengthShare", 0.25, 0.0, 1.0);
             b.pop();
 
             b.push("weapons");
@@ -748,6 +824,8 @@ public final class ZeroConfig {
                     .define("enabled", true);
             beamCancelRefund = b.comment("Share of the ki a cancelled charge took that comes back. 1 is all of it, 0 none.")
                     .defineInRange("refund", 1.0, 0.0, 1.0);
+            shrinkEndsCharge = b.comment("A Great Ape shrinking back ends any charge of a Great Ape technique, even a bought one. No ki back.")
+                    .define("shrinkEnds", true);
             b.pop();
 
             b.push("deflect");
@@ -853,7 +931,7 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("senzuToss");
-            senzuToss = b.comment("With a senzu bean in your hand, the same Ctrl+Alt+left-click throws the bean instead. Reaches as far as tossRange.")
+            senzuToss = b.comment("With a senzu bean in your hand, the same Ctrl+Alt+left-click throws the bean instead, as far as the [ki.toss] range.")
                     .define("enabled", true);
             senzuTossCooldown = b.comment("Seconds between senzu throws.")
                     .defineInRange("cooldownSeconds", 2, 0, 600);
@@ -887,6 +965,10 @@ public final class ZeroConfig {
                     .define("arrivals", true);
             arrivalCooldown = b.comment("Seconds before the same player feels another arrival.")
                     .defineInRange("arrivalCooldownSeconds", 30, 0, 3600);
+            senseEye = b.comment("Putting on DragonMineZ's Demon Eye is felt like a transformation.")
+                    .define("demonEye", true);
+            senseEyeWait = b.comment("Seconds before the same player's Demon Eye is felt again.")
+                    .defineInRange("demonEyeWaitSeconds", 30, 0, 3600);
             b.pop();
 
             b.push("kamiWatch");
@@ -929,6 +1011,13 @@ public final class ZeroConfig {
                     .define("clashes", true);
             scouterReadRange = b.comment("Most blocks away a scouter reads a charge or a beam clash.")
                     .defineInRange("readRange", 64, 8, 192);
+            b.pop();
+
+            b.push("cloak");
+            cloakMaps = b.comment("JourneyMap's maps leave out players in an Anti-Ki Cloaking Device, and Glinds whose Divine Ki you can't sense.")
+                    .define("maps", true);
+            cloakMapsOps = b.comment("Ops still see them on JourneyMap. Ops are players at permission level 2 or above.")
+                    .define("opsSee", false);
             b.pop();
 
             b.push("overcharge");
@@ -1044,6 +1133,8 @@ public final class ZeroConfig {
                     .define("carryVillagers", true);
             carryMaxWidth = b.comment("Widest animal or villager you can pick up, in blocks. A cow is 0.9, a polar bear 1.4.")
                     .defineInRange("carryMaxWidth", 1.5, 0.3, 4.0);
+            liftThroughPortals = b.comment("What you carry and a friend on your back go with you through portals, the Time Chamber door and /tp.")
+                    .define("throughPortals", true);
             b.pop();
 
             b.push("shoulder");
@@ -1070,6 +1161,13 @@ public final class ZeroConfig {
                     .defineInRange("spacePod", 1.0, 0.25, 2.0);
             friezaCapsuleSpeed = b.comment("How fast Frieza's Capsule goes, climbs and boosts, as a share of DragonMineZ's own. 2 is twice as fast.")
                     .defineInRange("friezaCapsule", 1.0, 0.25, 2.0);
+            b.pop();
+
+            b.push("waystones");
+            waystoneKi = b.comment("With Waystones, a trip costs ki instead of XP levels. Without enough ki it costs XP as usual.")
+                    .define("kiCost", false);
+            waystoneKiPerLevel = b.comment("Share of your max ki each XP level of a trip costs. 0.1 is a tenth.")
+                    .defineInRange("kiPerLevel", 0.1, 0.0, 1.0);
             b.pop();
             b.pop();
 
@@ -1118,7 +1216,7 @@ public final class ZeroConfig {
 
             b.push("world");
             b.push("healing");
-            healing = b.comment("Blocks broken in ki fights come back after healMinutes, unless something was placed there since.")
+            healing = b.comment("Blocks broken in ki fights come back after delayMinutes, unless something was placed there since.")
                     .define("enabled", true);
             healMinutes = b.comment("Minutes before damaged blocks start coming back.")
                     .defineInRange("delayMinutes", 10, 0, 10080);
@@ -1126,36 +1224,59 @@ public final class ZeroConfig {
                     .defineInRange("blocksPerSecond", 160, 1, 4000);
             healMaxBlocks = b.comment("Most damaged blocks remembered per dimension.")
                     .defineInRange("maxBlocks", 50000, 0, 1000000);
+            healMakeRoom = b.comment("When the list is full, let go of the damage farthest from players so new damage still heals.")
+                    .define("makeRoom", true);
             healKiBlasts = b.comment("Heal craters, cut terrain and laser explosions from DMZ's ki attacks. Those blocks drop nothing.")
                     .define("kiBlasts", true);
             healImpacts = b.comment("Heal DMZ Zero's own damage: glass, plants and roughened ground.")
                     .define("impacts", true);
             healFallen = b.comment("Sand and gravel that fall into a hole waiting to heal go back up when it heals, and drop nothing.")
                     .define("fallenBlocks", true);
-            healWish =b.comment("Shenron and Porunga can grant Heal the land: all damage in the wisher's dimension comes back fast.")
+            healWish = b.comment("Dragons can grant Heal the land: all damage in the wisher's dimension comes back fast.")
                     .define("wish", true);
+            healWishDragons = dragons(b, "wishDragons", "Heal the land");
             healWishPerSecond = b.comment("Blocks restored per second after the wish.")
                     .defineInRange("wishBlocksPerSecond", 2000, 1, 20000);
             healMillisPerTick = b.comment("Most server time healing may use each tick, in ms, shared by every dimension. The rest waits a tick.")
                     .defineInRange("millisPerTick", 1.0, 0.05, 50.0);
             b.pop();
 
+            b.push("claims");
+            ftbClaims = b.comment("Ki, DragonMineZ's craters and Glind spells do only what FTB Chunks allows by hand. Bursts and stomps follow its PvP.")
+                    .define("ftbChunks", true);
+            b.pop();
+
+            b.push("explorersCompass");
+            compassSearch = b.comment("With Explorer's Compass, DragonMineZ's one-of-a-kind structures are found at once instead of by a long search.")
+                    .define("quickSearch", true);
+            b.pop();
+
+            b.push("ultimine");
+            ultimineStrength = b.comment("With FTB Ultimine, stronger fighters break more blocks at once: one more for each strengthPerBlock.")
+                    .define("strength", false);
+            ultimineStrengthPerBlock = b.comment("DragonMineZ strength for each extra block Ultimine breaks.")
+                    .defineInRange("strengthPerBlock", 50, 1, 1000000);
+            ultimineMaxExtra = b.comment("Most extra blocks strength can add to Ultimine's own limit.")
+                    .defineInRange("maxExtraBlocks", 128, 0, 4096);
+            b.pop();
+
             b.push("moon");
             moonDestroyable = b.comment("Ki attacks fired at the moon through open sky destroy it. No Oozaru by moonlight until it returns.")
                     .define("destroyable", true);
-            moonWithPlus = b.comment("Ki attacks destroy the moon next to DragonMine Z Plus as well. Plus draws its own Moon, so it stays in the sky.")
+            moonWithPlus = b.comment("Ki attacks also destroy the moon next to DragonMine Z Plus older than 2.7.0, which keeps its own Moon in the sky.")
                     .define("withPlus", false);
             moonReturnDays = b.comment("In-game days until a destroyed moon returns. One day is 20 minutes.")
                     .defineInRange("returnDays", 3, 1, 100);
-            moonWish = b.comment("While a moon is gone, Shenron and Porunga can grant Bring back the moon.")
+            moonWish = b.comment("While a moon is gone, dragons can grant Bring back the moon.")
                     .define("wish", true);
+            moonWishDragons = dragons(b, "wishDragons", "Bring back the moon");
             moonOnlyByWish = b.comment("A destroyed moon never comes back by itself, only by the wish. Ops can still restore it.")
                     .define("onlyByWish", false);
             moonRevertsOozaru = b.comment("Destroying the moon reverts Oozaru in that dimension, unless a Fake Moon is near them.")
                     .define("revertsOozaru", true);
             moonDayReverts = b.comment("Saiyans who went Oozaru at night shrink back to normal when the day comes, unless a Fake Moon is near them.")
                     .define("dayRevertsOozaru", true);
-            moonGoldenNeedsMoon = b.comment("Golden Oozaru needs the moon too: looking at it at night, or a Fake Moon within 200 blocks.")
+            moonGoldenNeedsMoon = b.comment("From base, Golden Oozaru needs the moon: looking at it at night, or a Fake Moon within 200 blocks.")
                     .define("goldenNeedsMoon", true);
             moonGoldenByMoon = b.comment("An Oozaru with Golden Oozaru next turns Golden by looking at the moon, the way Oozaru starts, with no key.")
                     .define("goldenByMoon", true);
@@ -1163,6 +1284,23 @@ public final class ZeroConfig {
                     .define("oozaruAnyMoon", true);
             moonOozaruLookDegrees = b.comment("How far off the moon you can look to start the Oozaru charge. 0 is DragonMineZ's rule: looking straight up.")
                     .defineInRange("oozaruLookDegrees", 18.0, 0.0, 45.0);
+            b.pop();
+
+            b.push("fakeMoon");
+            fakeMoonLasts = b.comment("A player's Fake Moon stays up until a ki attack destroys it, not 20 seconds. A new one replaces their old one.")
+                    .define("lasts", true);
+            fakeMoonSummonerGone = b.comment("What a lasting Fake Moon does when its summoner logs out or goes to another dimension.")
+                    .defineEnum("summonerGone", SummonerGone.STAYS);
+            fakeMoonTimerMinutes = b.comment("With summonerGone on TIMER, a Fake Moon whose summoner is gone stays until this long after it was summoned.")
+                    .defineInRange("timerMinutes", 5, 1, 120);
+            fakeMoonDestroyable = b.comment("Ki waves, beams, lasers and big ki balls aimed at a Fake Moon destroy it if they carry enough battle power.")
+                    .define("destroyable", true);
+            fakeMoonBreakPower = b.comment("Battle power that destroys a Fake Moon, in percent of its summoner's battle power when they summoned it.")
+                    .defineInRange("breakPower", 50, 1, 1000);
+            fakeMoonAnyone = b.comment("Any player's ki attack destroys a Fake Moon, whatever their battle power. Off: they need breakPower.")
+                    .define("anyone", false);
+            fakeMoonRevertsOozaru = b.comment("Oozaru a Fake Moon made shrink back when it's destroyed or a lasting one goes, unless another is near them.")
+                    .define("revertsOozaru", true);
             b.pop();
 
             b.push("sound");
@@ -1251,8 +1389,9 @@ public final class ZeroConfig {
                     .define("htcOnTop", true);
             chamberLimitDays = b.comment("In-game days each character may spend in the Time Chamber, as in the show. One day is 20 minutes. 0 is no limit.")
                     .defineInRange("limitDays", 2, 0, 1000);
-            chamberWish = b.comment("Shenron and Porunga can grant more time in the Time Chamber.")
+            chamberWish = b.comment("Dragons can grant more time in the Time Chamber.")
                     .define("wish", true);
+            chamberWishDragons = dragons(b, "wishDragons", "more Time Chamber time");
             chamberWishDays = b.comment("In-game days each wish adds.")
                     .defineInRange("wishDays", 2, 1, 1000);
             chamberMastery = b.comment("DMZ's passive form mastery is multiplied by this while you stay transformed in the Time Chamber. 1 is off.")
@@ -1369,8 +1508,9 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("patternWish");
-            patternWish = b.comment("Shenron can grant clothing patterns of the wisher's choice, picked from a menu.")
+            patternWish = b.comment("Dragons can grant clothing patterns of the wisher's choice, picked from a menu.")
                     .define("enabled", true);
+            patternWishDragons = dragons(b, "dragons", "the clothing pattern wish");
             patternPicks = b.comment("Clothing patterns each wish lets you pick.")
                     .defineInRange("picks", 3, 1, 20);
             b.pop();
@@ -1470,7 +1610,9 @@ public final class ZeroConfig {
                     .define("create", true);
             farmersDelightRecipes = b.comment("With Farmer's Delight installed: cut DragonMineZ's logs, flowers and meat. Takes effect after /reload.")
                     .define("farmersDelight", true);
-            flowerStew = b.comment("DragonMineZ's flowers make suspicious stew. A change takes effect after /reload or a restart.")
+            botanyPotsRecipes = b.comment("With Botany Pots installed: grow DragonMineZ's crops in its pots, on Namek's soil too. Takes effect after /reload.")
+                    .define("botanyPots", true);
+            flowerStew =b.comment("DragonMineZ's flowers make suspicious stew. A change takes effect after /reload or a restart.")
                     .define("flowerStew", true);
             b.pop();
             b.pop();
@@ -1608,6 +1750,11 @@ public final class ZeroConfig {
             characterTransfers = b.comment("Ops can export a player to a file, import one, and reset parts of a player's DMZ Zero data.")
                     .define("enabled", true);
             b.pop();
+
+            b.push("conditions");
+            conditions = b.comment("Datapacks, advancements and loot tables can check DragonMineZ's race, form, Potential and battle power.")
+                    .define("enabled", true);
+            b.pop();
             b.pop();
         }
 
@@ -1634,8 +1781,10 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue flashes;
         public final ForgeConfigSpec.BooleanValue hairFlicker;
         public final ForgeConfigSpec.BooleanValue sky;
+        public final ForgeConfigSpec.DoubleValue stormStrength;
         public final ForgeConfigSpec.BooleanValue senseMarker;
         public final ForgeConfigSpec.BooleanValue auraLight;
+        public final ForgeConfigSpec.BooleanValue hideOtherAuras;
         public final ForgeConfigSpec.BooleanValue masteryBar;
         public final ForgeConfigSpec.EnumValue<MasteryPlace> masteryBarPlace;
         public final ForgeConfigSpec.DoubleValue masteryBarSize;
@@ -1656,7 +1805,6 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue chargeLabels;
         public final ForgeConfigSpec.BooleanValue clashLabels;
         public final ForgeConfigSpec.BooleanValue chamberReadout;
-        public final ForgeConfigSpec.BooleanValue chargePoseLog;
         public final ForgeConfigSpec.BooleanValue cloudHoles;
         public final ForgeConfigSpec.BooleanValue callouts;
         public final ForgeConfigSpec.BooleanValue ownCallouts;
@@ -1710,6 +1858,8 @@ public final class ZeroConfig {
             hairFlicker = b.comment("Hair and eyes flicker between colors while transforming, instead of fading.").define("hairFlicker", true);
             sky = b.comment("Clouds and storms gather around the strongest transformations. Your screen only.")
                     .define("skyReactions", true);
+            stormStrength = b.comment("How heavy storms from transformations get. 1 is normal. From 1.5, Super Saiyan 3 brings a full storm too.")
+                    .defineInRange("stormStrength", 1.0, 0.0, 3.0);
             landingCrouch = b.comment("Landing hard puts you in a crouch for a moment. Players around you see it too.")
                     .define("landingCrouch", true);
             waterRipples = b.comment("Charging ki over water sends rings across it. Your screen only.")
@@ -1749,6 +1899,11 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("ki");
+            b.push("auras");
+            hideOtherAuras = b.comment("Don't draw other players' auras. Their lightning, hair and charge pose still show. Your screen only.")
+                    .define("hideOthers", false);
+            b.pop();
+
             b.push("light");
             auraLight = b.comment("Auras light up the area around them. Your screen only.")
                     .define("auraLight", true);
@@ -1893,11 +2048,6 @@ public final class ZeroConfig {
             b.push("performance");
             frameTarget = b.comment("Below this many frames a second, DMZ Zero's own ki light and particles thin out until it recovers. 0 never does.")
                     .defineInRange("frameTarget", 30, 0, 240);
-            b.pop();
-
-            b.push("debug");
-            chargePoseLog = b.comment("Log why your charge pose dropped while you were still charging, at most once a minute.")
-                    .define("chargePoseLog", false);
             b.pop();
         }
     }

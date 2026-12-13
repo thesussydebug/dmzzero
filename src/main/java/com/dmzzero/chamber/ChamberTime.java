@@ -2,6 +2,7 @@ package com.dmzzero.chamber;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.ZeroWishes;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.network.ChamberClockS2C;
 import com.dmzzero.network.ZeroNetwork;
@@ -20,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -110,10 +112,14 @@ public final class ChamberTime {
         return TimeLimit.left(limit(p), used(persisted(p)));
     }
 
+    public static boolean timeUp(ServerPlayer p) {
+        return clockRunsFor(p) && TimeLimit.out(limit(p), used(persisted(p)));
+    }
+
     @SubscribeEvent
     public static void onTravel(EntityTravelToDimensionEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || !event.getDimension().equals(HTCDimension.HTC_KEY) || ChamberDepths.inChamber(p)) return;
-        if (clockRunsFor(p) && TimeLimit.out(limit(p), used(persisted(p)))) {
+        if (timeUp(p)) {
             event.setCanceled(true);
             refuseTheDoor(p);
             return;
@@ -123,8 +129,14 @@ public final class ChamberTime {
 
     private static void refuseTheDoor(ServerPlayer p) {
         refused++;
-        p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.chamber.refused",
-                "The Time Chamber's door won't open for you anymore. A wish to the dragon could change that.").withStyle(ChatFormatting.RED));
+        p.sendSystemMessage(withWishHint(Component.translatableWithFallback("message.dmzzero.chamber.refused",
+                "The Time Chamber's door won't open for you anymore.")).withStyle(ChatFormatting.RED));
+    }
+
+    private static MutableComponent withWishHint(MutableComponent line) {
+        if (!ZeroWishes.offered(ChamberWish.NAME)) return line;
+        return line.append(" ").append(Component.translatableWithFallback("message.dmzzero.chamber.wish_hint",
+                "A wish to the dragon could open it again."));
     }
 
     private static void rememberWayBack(ServerPlayer p) {
@@ -149,9 +161,8 @@ public final class ChamberTime {
         WayBack back = wayBack(p);
         p.teleportTo(back.level(), back.x(), back.y(), back.z(), p.getYRot(), p.getXRot());
         sentOut++;
-        p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.chamber.up",
-                "Your time in the Time Chamber is up, and the door closes behind you. A wish to the dragon could open it again.")
-                .withStyle(ChatFormatting.GOLD));
+        p.sendSystemMessage(withWishHint(Component.translatableWithFallback("message.dmzzero.chamber.up",
+                "Your time in the Time Chamber is up, and the door closes behind you.")).withStyle(ChatFormatting.GOLD));
         DMZZero.LOG.info("{} used up their time in the Time Chamber", p.getGameProfile().getName());
     }
 

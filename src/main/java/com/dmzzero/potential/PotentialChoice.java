@@ -12,12 +12,17 @@ public final class PotentialChoice {
     private static final String ULTRA_GROWTH_MODIFIER = "dmzultra:potential";
     private static volatile boolean decided;
     private static volatile boolean usesUltras;
+    private static volatile boolean ultraStillOn;
 
     private PotentialChoice() {
     }
 
     public static boolean usesUltras() {
         return usesUltras;
+    }
+
+    public static boolean ultraStillOn() {
+        return ultraStillOn;
     }
 
     @SubscribeEvent
@@ -32,6 +37,7 @@ public final class PotentialChoice {
             if (DmzUltra.removeGrowthModifier(ULTRA_GROWTH_MODIFIER)) {
                 DMZZero.LOG.info("Using DMZ Zero's Potential; removed DMZ Ultra's growth modifier {}", ULTRA_GROWTH_MODIFIER);
             } else {
+                ultraStillOn = true;
                 DMZZero.LOG.warn("Couldn't remove DMZ Ultra's growth modifier {}; if Ultra has it, both mods' Potential raise TP and mastery", ULTRA_GROWTH_MODIFIER);
             }
         }

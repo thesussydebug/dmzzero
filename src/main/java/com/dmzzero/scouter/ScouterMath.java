@@ -11,6 +11,7 @@ import java.util.UUID;
 
 public final class ScouterMath {
     public static final int SPIKE_WINDOW = 60;
+    public static final int SAMPLE_EVERY = 20;
     public static final int HEAR_AGAIN = 600;
     public static final int PING_COOLDOWN = 40;
     public static final double SIDE_DEADBAND = 0.15;
@@ -96,6 +97,11 @@ public final class ScouterMath {
             return true;
         }
 
+        public boolean heardEarlier(UUID wearer, UUID target, long now) {
+            Long at = last.get(new Key(wearer, target));
+            return at != null && now - at >= SAMPLE_EVERY && now - at < HEAR_AGAIN;
+        }
+
         public void prune(long now) {
             for (Iterator<Long> it = last.values().iterator(); it.hasNext(); ) {
                 if (now - it.next() >= HEAR_AGAIN) it.remove();
@@ -119,6 +125,11 @@ public final class ScouterMath {
             if (at != null && now - at < PING_COOLDOWN) return false;
             last.put(sender, now);
             return true;
+        }
+
+        public long remaining(UUID sender, long now) {
+            Long at = last.get(sender);
+            return at == null ? 0 : Math.max(0, PING_COOLDOWN - (now - at));
         }
 
         public void forget(UUID sender) {

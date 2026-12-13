@@ -1,6 +1,7 @@
 package com.dmzzero.form;
 
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.impact.FirstMoment;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.network.S2C.StatsSyncS2C;
@@ -47,6 +48,7 @@ public final class FightMastery {
         if (!MasteryMath.ready(now, root.getLong(KEY), ZeroConfig.SERVER.masteryCooldown.get())) return null;
         double pct = percent(win);
         String formName = null, stackName = null;
+        Component formShown = null, stackShown = null;
         double formGain = 0, stackGain = 0;
         if (c.hasActiveForm()) {
             String group = c.getActiveFormGroup(), name = c.getActiveForm();
@@ -56,6 +58,7 @@ public final class FightMastery {
             c.gainMastery(group, name, MasteryMath.amount(form == null ? null : form.getMaxMastery(), pct));
             formGain = m.getMastery(group, name) - before;
             formName = name;
+            formShown = FirstMoment.formName(c.getRaceName(), group, name, false);
         }
         if (c.hasActiveStackForm()) {
             String group = c.getActiveStackFormGroup(), name = c.getActiveStackForm();
@@ -66,13 +69,15 @@ public final class FightMastery {
             m.addMastery(group, name, MasteryMath.amount(max, pct), max == null ? 100.0 : max);
             stackGain = m.getMastery(group, name) - before;
             stackName = name;
+            stackShown = Component.translatableWithFallback("race.dragonminez.stack.group." + group, group)
+                    .append(" ").append(FirstMoment.formName(c.getRaceName(), group, name, true));
         }
         if (formGain <= 0 && stackGain <= 0) return null;
         root.putLong(KEY, now);
         persisted.put(ROOT, root);
         winner.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
         StatsSyncS2C.sendRequested(winner);
-        String shown = formGain > 0 ? formName : stackName;
+        Component shown = formGain > 0 ? formShown : stackShown;
         winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.form_mastery", "The win sharpened your %s. (+%s mastery)",
                 shown, String.format(java.util.Locale.ROOT, "%.1f", Math.max(formGain, stackGain))).withStyle(ChatFormatting.AQUA));
         return new Paid(formName, formGain, stackName, stackGain);

@@ -3,11 +3,14 @@ package com.dmzzero.pattern;
 import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.ZeroWishes;
+import com.dmzzero.command.HelpCommand;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.network.PatternMenuS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -79,7 +82,7 @@ public final class PatternPicks {
         int granted = ZeroConfig.SERVER.patternPicks.get();
         setPicks(p, PatternMath.addPicks(picks(p), granted));
         p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.pattern.granted",
-                "Shenron grants you %s clothing patterns of your choice. /dmzzero pattern opens the list again.", granted).withStyle(ChatFormatting.GOLD));
+                "%s grants you %s clothing patterns of your choice. /dmzzero pattern opens the list again.", ZeroWishes.granter(p), granted).withStyle(ChatFormatting.GOLD));
         open(p);
         return picks(p);
     }
@@ -124,7 +127,7 @@ public final class PatternPicks {
     private static Result blocked(ServerPlayer p) {
         if (!ZeroConfig.SERVER.patternWish.get()) return refusal("off", "The clothing pattern wish is off on this server.");
         if (p.isDeadOrDying() || p.isSpectator()) return refusal("cannot", "You can't take a pattern right now.");
-        if (picks(p) <= 0) return refusal("no_picks", "You have no clothing pattern picks. Shenron can grant some.");
+        if (picks(p) <= 0) return refusal("no_picks", "You have no clothing pattern picks. A wish to a dragon can grant some.");
         return null;
     }
 
@@ -139,12 +142,18 @@ public final class PatternPicks {
 
     static void register(CommandDispatcher<CommandSourceStack> d) {
         d.register(ZeroCommand.root().then(ZeroCommand.PATTERN.node()
-                .executes(c -> "ok".equals(open(c.getSource().getPlayerOrException())) ? 1 : 0)
-                .then(Commands.literal("pick").then(Commands.argument("pattern", ResourceLocationArgument.id())
+                .executes(c -> openCommand(c.getSource()))
+                .then(Commands.literal("pick").requires(ZeroCommand.PATTERN::allowed).then(Commands.argument("pattern", ResourceLocationArgument.id())
                         .suggests((c, b) -> SharedSuggestionProvider.suggestResource(patterns().stream().map(ForgeRegistries.ITEMS::getKey), b))
                         .executes(c -> "ok".equals(pick(c.getSource().getPlayerOrException(), ResourceLocationArgument.getId(c, "pattern")).reason()) ? 1 : 0)))
                 .then(Commands.literal("wish").requires(ZeroCommand.PATTERN_WISH::allowed)
                         .executes(c -> ZeroConfig.SERVER.patternWish.get() ? grant(c.getSource().getPlayerOrException()) : 0))));
+    }
+
+    private static int openCommand(CommandSourceStack src) throws CommandSyntaxException {
+        if (ZeroCommand.PATTERN.allowed(src)) return "ok".equals(open(src.getPlayerOrException())) ? 1 : 0;
+        HelpCommand.send(src, HelpCommand.detail(src, ZeroCommand.PATTERN.literal()));
+        return 0;
     }
 
     @SubscribeEvent
@@ -153,7 +162,7 @@ public final class PatternPicks {
         int left = picks(p);
         if (left <= 0) return;
         p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.pattern.reminder",
-                "You still have %s clothing pattern picks from Shenron. Type /dmzzero pattern to use them.", left).withStyle(ChatFormatting.GOLD).append(" ")
+                "You still have %s clothing pattern picks from a wish. Type /dmzzero pattern to use them.", left).withStyle(ChatFormatting.GOLD).append(" ")
                 .append(ChatButtons.bold(Component.translatableWithFallback("message.dmzzero.pattern.open", "[Pick]"), ChatFormatting.GREEN, "/dmzzero pattern",
                         Component.translatableWithFallback("message.dmzzero.pattern.open_hover", "Show the patterns"))));
     }

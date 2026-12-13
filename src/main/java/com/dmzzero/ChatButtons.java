@@ -20,7 +20,11 @@ public final class ChatButtons {
     }
 
     public static MutableComponent plain(String text, ChatFormatting color, String command, Component hover) {
-        return Component.literal(text).withStyle(runs(Style.EMPTY.withColor(color), command, hover));
+        return plain(Component.literal(text), color, command, hover);
+    }
+
+    public static MutableComponent plain(Component text, ChatFormatting color, String command, Component hover) {
+        return text.copy().withStyle(runs(Style.EMPTY.withColor(color), command, hover));
     }
 
     private static Style runs(Style look, String command, Component hover) {

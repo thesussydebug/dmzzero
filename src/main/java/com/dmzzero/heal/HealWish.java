@@ -1,38 +1,45 @@
 package com.dmzzero.heal;
 
-import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.ZeroWishes;
-import com.dragonminez.common.wish.DragonWishRegistry;
 import com.dragonminez.common.wish.Wish;
 import com.dragonminez.common.wish.wishes.CommandWish;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 
-@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class HealWish {
     public static final String NAME = "Heal the land";
     public static final String DESCRIPTION = "Everything ki fights broke in the world you're in comes back, all at once.";
-    static final String[] DRAGONS = {"shenron", "porunga"};
     static final String COMMAND = "execute as %player% at @s run dmzzero heal wish";
 
     private HealWish() {
     }
 
-    @net.minecraftforge.eventbus.api.SubscribeEvent
-    public static void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event) {
-        addTo();
+    public static ZeroWishes.Offer offer() {
+        if (!ZeroConfig.SERVER.healing.get() || !ZeroConfig.SERVER.healWish.get()) return null;
+        return new ZeroWishes.Offer(wish(), ZeroConfig.SERVER.healWishDragons.get());
     }
 
     public static void addTo() {
-        if (DragonWishRegistry.getServerWishes() == null || !ZeroConfig.SERVER_SPEC.isLoaded() || !ZeroConfig.SERVER.healing.get()
-                || !ZeroConfig.SERVER.healWish.get()) return;
-        int added = ZeroWishes.add(wish(), DRAGONS);
-        if (added > 0) DMZZero.LOG.info("Added the healing wish to {} dragon(s)", added);
+        ZeroWishes.refresh();
     }
 
     static Wish wish() {
         CommandWish w = new CommandWish(NAME, DESCRIPTION, COMMAND);
         w.setRepeatable(true);
         return w;
+    }
+
+    public static Component refusal(ServerPlayer player, Component dragon) {
+        return refusal(player.serverLevel(), dragon);
+    }
+
+    public static Component refusal(ServerLevel level, Component dragon) {
+        if (WorldHealing.waiting(level)) return null;
+        return Component.translatableWithFallback("message.dmzzero.heal.wish.refused",
+                "The land here has nothing left to heal. %s waits: right-click it to choose another wish.", dragon).withStyle(ChatFormatting.RED);
     }
 
     public static Wish find(String dragon) {

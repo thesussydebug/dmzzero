@@ -4,13 +4,9 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.Locale;
@@ -25,7 +21,7 @@ public final class Awakening {
     }
 
     public static int raised(int potential) {
-        return Math.min(Potential.MAX, potential + 1);
+        return Potential.wished(potential, Potential.MAX);
     }
 
     public static boolean canAwaken(boolean enabled, boolean awakened, int potential) {
@@ -65,35 +61,33 @@ public final class Awakening {
         if (!canAwaken(enabled(), awakened(player), before)) return false;
         setAwakened(player, true);
         int after = raised(before);
-        if (after != before) PotentialService.set(player, after);
+        if (after != before) {
+            PotentialService.set(player, after);
+            PotentialLog.add(player, PotentialLog.How.AWAKENING, before, after, master);
+        }
         DMZZero.LOG.info("{} awakened by {}: Potential {} -> {}", player.getGameProfile().getName(), master, before, after);
         celebrate(player, master, before, after);
         return true;
     }
 
     private static void celebrate(ServerPlayer player, String master, int before, int after) {
-        Component who = Component.translatableWithFallback("entity.dragonminez.master_" + master, name(master));
+        Component who = who(master);
         if (after > before) {
             player.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.awakening.raised",
                     "%s draws out your hidden power. Your Potential rises from %s to %s.",
                     who, PotentialService.number(before), PotentialService.number(after)));
             Titles.show(player,
                     Component.translatableWithFallback("title.dmzzero.awakening", "Hidden Power Awakened").withStyle(ChatFormatting.GOLD),
-                    Component.translatableWithFallback("title.dmzzero.awakening.sub", "Potential %s → %s",
-                            PotentialService.number(before), PotentialService.number(after)), 10, 60, 20);
+                    PotentialService.risen(before, after), 10, 60, 20);
         } else {
             player.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.awakening.peak",
                     "%s draws out your hidden power, but your Potential is already at its peak.", who));
         }
-        ServerLevel level = player.serverLevel();
-        double x = player.getX(), y = player.getY(), z = player.getZ();
-        for (int i = 0; i < 12; i++) {
-            level.sendParticles(ParticleTypes.END_ROD, x, y + i * 0.4, z, 6, 0.25, 0.1, 0.25, 0.02);
-        }
-        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 1, z, 60, 0.5, 0.8, 0.5, 0.4);
-        level.sendParticles(ParticleTypes.FLASH, x, y + 1, z, 1, 0, 0, 0, 0);
-        level.playSound(null, x, y, z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0f, 1.2f);
-        level.playSound(null, x, y, z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 0.8f);
+        PotentialService.celebrate(player);
+    }
+
+    public static Component who(String master) {
+        return Component.translatableWithFallback("entity.dragonminez.master_" + master, name(master));
     }
 
     private static String name(String master) {

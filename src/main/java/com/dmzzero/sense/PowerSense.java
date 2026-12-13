@@ -144,7 +144,7 @@ public final class PowerSense {
                     : qualifies(power, theirs, ZeroConfig.SERVER.senseRatio.get(), false, android, distance, range);
             if (!qualifies) continue;
             String name = knows(receiver, source, rival) ? source.getGameProfile().getName() : null;
-            notify(receiver, source.position(), color, strength(power, theirs), name, rival);
+            notify(receiver, source.position(), color, strength(power, theirs), name, rival, Scouters.showsSpike(receiver, source));
             felt++;
         }
         return felt;
@@ -160,6 +160,10 @@ public final class PowerSense {
     }
 
     public static void notify(ServerPlayer receiver, Vec3 at, int color, float strength, String name, boolean rival) {
+        notify(receiver, at, color, strength, name, rival, false);
+    }
+
+    private static void notify(ServerPlayer receiver, Vec3 at, int color, float strength, String name, boolean rival, boolean scouterShows) {
         ZeroNetwork.send(receiver, new PowerSenseS2C(at.x, at.y + 1, at.z, color, strength));
         int i = index(at.x - receiver.getX(), at.z - receiver.getZ());
         Component direction = Component.translatableWithFallback("direction.dmzzero." + COMPASS[i], COMPASS_TEXT[i]);
@@ -178,7 +182,7 @@ public final class PowerSense {
             message = Component.translatableWithFallback(key, terrifying ? "You feel a terrifying power to the %s!"
                     : "You feel an immense power to the %s.", direction).withStyle(terrifying ? ChatFormatting.RED : ChatFormatting.GOLD);
         }
-        if (!Scouters.readsSpikes(receiver)) receiver.displayClientMessage(message, true);
+        if (!scouterShows) receiver.displayClientMessage(message, true);
     }
 
     private static volatile String lastKey = "";

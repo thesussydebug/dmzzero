@@ -3,6 +3,7 @@ package com.dmzzero.light;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath;
+import com.dmzzero.client.OtherAuras;
 import com.dmzzero.client.Thinning;
 import com.dmzzero.impact.ImpactLookup;
 import com.dmzzero.impact.ImpactProfile;
@@ -149,7 +150,7 @@ public final class AuraLightClient {
         boolean breathing = ZeroConfig.CLIENT.auraBreathing.get() && !thin;
         long tick = mc.level.getGameTime();
         for (Player player : mc.level.players()) {
-            if (!player.isAlive() || player.isSpectator() || player.distanceToSqr(eye) > range * range) continue;
+            if (!player.isAlive() || player.isSpectator() || player.distanceToSqr(eye) > range * range || OtherAuras.hidden(player)) continue;
             StatsData stats = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
             if (stats == null || !auraVisible(stats.getStatus())) continue;
             ImpactProfile p = ImpactLookup.current(stats);

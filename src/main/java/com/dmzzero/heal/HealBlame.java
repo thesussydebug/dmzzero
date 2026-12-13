@@ -23,8 +23,11 @@ public final class HealBlame {
     }
 
     public static UUID playerBehind(Entity source) {
-        Entity doer = source instanceof Projectile shot ? shot.getOwner() : source;
-        return doer instanceof ServerPlayer player ? player.getUUID() : null;
+        return doer(source) instanceof ServerPlayer player ? player.getUUID() : null;
+    }
+
+    public static Entity doer(Entity source) {
+        return source instanceof Projectile shot ? shot.getOwner() : source;
     }
 
     static List<Component> lines(MinecraftServer server, HealQueue.Tally tally, int radius) {

@@ -2,8 +2,8 @@ package com.dmzzero.garden;
 
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.saibamen.SproutSave;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,10 +13,9 @@ public record Growth(Kind kind, long pos, ServerLevel level, long readyAt) {
 
     public enum Kind { BUSH, SPROUT, TREE, FRUIT }
 
-    public static List<Growth> of(ServerPlayer player) {
-        UUID id = player.getUUID();
+    public static List<Growth> of(MinecraftServer server, UUID id) {
         List<Growth> out = new ArrayList<>();
-        for (ServerLevel level : player.server.getAllLevels()) {
+        for (ServerLevel level : server.getAllLevels()) {
             if (ZeroConfig.SERVER.senzuGarden.get()) {
                 for (SenzuSave.Bush b : SenzuSave.get(level).all()) {
                     if (b.owner().equals(id)) out.add(new Growth(Kind.BUSH, b.pos(), level, b.since() + SenzuGarden.ripen(b)));

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.IntPredicate;
 import java.util.function.LongPredicate;
+import java.util.function.LongToDoubleFunction;
 
 public final class HealQueue {
     private static final int INITIAL_CAPACITY = 16;
@@ -164,6 +165,16 @@ public final class HealQueue {
         if (s < 0 || original[s] != originalState) return false;
         remove(s);
         return true;
+    }
+
+    public long[] letGo(int count, LongToDoubleFunction distance) {
+        double[] far = new double[size];
+        for (int s = 0; s < size; s++) far[s] = distance.applyAsDouble(pos[s]);
+        int[] picked = HealMath.largest(far, size, count);
+        long[] gone = new long[picked.length];
+        for (int i = 0; i < picked.length; i++) gone[i] = pos[picked[i]];
+        for (long p : gone) take(p);
+        return gone;
     }
 
     public int hurry(long now) {

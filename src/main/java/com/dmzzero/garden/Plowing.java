@@ -23,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
@@ -48,7 +48,7 @@ public final class Plowing {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START || !(event.getLevel() instanceof ServerLevel level)) return;
         if (!(event.getEntity() instanceof ServerPlayer p) || !p.isShiftKeyDown() || !p.getMainHandItem().isEmpty()) return;
         if (p.isCreative() || p.isSpectator() || !ZeroConfig.SERVER.plowing.get()) return;
-        if (level.getBlockState(event.getPos()).is(Blocks.FARMLAND)) {
+        if (farmland(level.getBlockState(event.getPos()))) {
             event.setCanceled(true);
             return;
         }
@@ -63,12 +63,16 @@ public final class Plowing {
                 new BlockHitResult(Vec3.atCenterOf(pos).add(0, 0.5, 0), face, pos, false)) {
         };
         BlockState tilled = state.getToolModifiedState(ctx, ToolActions.HOE_TILL, false);
-        if (tilled == null || !tilled.is(Blocks.FARMLAND)) return "not_soil";
+        if (tilled == null || !farmland(tilled)) return "not_soil";
         level.setBlock(pos, tilled, Block.UPDATE_ALL_IMMEDIATE);
         level.gameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Context.of(p, tilled));
         level.playSound(null, pos, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 0.9f, 0.8f);
         pay(p, level);
         return "plowed";
+    }
+
+    public static boolean farmland(BlockState state) {
+        return state.getBlock() instanceof FarmBlock;
     }
 
     private static void pay(ServerPlayer p, ServerLevel level) {

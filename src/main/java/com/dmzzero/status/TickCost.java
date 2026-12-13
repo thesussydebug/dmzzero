@@ -2,9 +2,11 @@ package com.dmzzero.status;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import net.minecraft.SharedConstants;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -21,6 +23,8 @@ public final class TickCost {
     private static volatile Thread serverThread;
     private static volatile Boolean testTiming;
     private static volatile Integer testWindow;
+    private static long tickStart;
+    private static boolean timed;
 
     private TickCost() {
     }
@@ -91,16 +95,28 @@ public final class TickCost {
         WINDOW.clear();
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onTickStart(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) return;
+        tickStart = start();
+        if (tickStart != 0 && !timed) WINDOW.clear();
+        timed = tickStart != 0;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase != TickEvent.Phase.END || tickStart == 0) return;
+        WINDOW.whole(System.nanoTime() - tickStart);
+        tickStart = 0;
         Integer test = testWindow;
-        WINDOW.endTick(test != null ? test : ZeroConfig.SERVER.statusSeconds.get() * 20);
+        WINDOW.endTick(test != null ? test : ZeroConfig.SERVER.statusSeconds.get() * SharedConstants.TICKS_PER_SECOND);
     }
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
         serverThread = null;
+        timed = false;
+        tickStart = 0;
         testTiming = null;
         testWindow = null;
         WINDOW.clear();

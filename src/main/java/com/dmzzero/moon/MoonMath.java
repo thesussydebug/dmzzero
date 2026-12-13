@@ -23,13 +23,28 @@ public final class MoonMath {
         return near(aim, timeOfDay, AIM_DEGREES);
     }
 
+    public static boolean hit(V aim, MoonSpot spot) {
+        return near(aim, spot, AIM_DEGREES);
+    }
+
     public static boolean near(V dir, float timeOfDay, double degrees) {
+        return within(dir, direction(timeOfDay), degrees);
+    }
+
+    public static boolean near(V dir, MoonSpot spot, double degrees) {
+        return degrees > 0 && within(dir, spot.direction(), Math.max(degrees, Math.toDegrees(spot.radius())));
+    }
+
+    private static boolean within(V dir, V moon, double degrees) {
         if (!(degrees > 0)) return false;
-        double length = dir.length();
-        if (!(length > 1e-9) || Double.isInfinite(length)) return false;
-        V moon = direction(timeOfDay);
-        if (moon.y() < Math.sin(Math.toRadians(MIN_ELEVATION_DEGREES))) return false;
-        return dir.dot(moon) / length >= Math.cos(Math.toRadians(Math.min(degrees, 180)));
+        double length = dir.length(), far = moon.length();
+        if (!usable(length) || !usable(far)) return false;
+        if (moon.y() / far < Math.sin(Math.toRadians(MIN_ELEVATION_DEGREES))) return false;
+        return dir.dot(moon) / (length * far) >= Math.cos(Math.toRadians(Math.min(degrees, 180)));
+    }
+
+    private static boolean usable(double length) {
+        return length > 1e-9 && !Double.isInfinite(length);
     }
 
     public static boolean shows(int phase) {

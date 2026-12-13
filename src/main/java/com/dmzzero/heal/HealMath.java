@@ -6,12 +6,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.UUID;
 
 public final class HealMath {
     private static final int TICKS_PER_MINUTE = 1200;
     private static final int WISH_TIME_SLACK_FACTOR = 2;
     private static final int AVERAGE_MOVES_ONE_EIGHTH = 8;
+    private static final int LET_GO_SHARE = 20;
 
     private HealMath() {
     }
@@ -45,6 +47,21 @@ public final class HealMath {
 
     public static boolean roomWith(boolean supportPending, int attached, int size, int max) {
         return size + attached + (supportPending ? 0 : 1) <= max;
+    }
+
+    public static int letGoBatch(int max) {
+        return Math.max(1, max / LET_GO_SHARE);
+    }
+
+    public static int[] largest(double[] values, int n, int k) {
+        int count = Math.max(0, Math.min(k, Math.min(n, values.length)));
+        if (count == 0) return new int[0];
+        PriorityQueue<Integer> kept = new PriorityQueue<>(count + 1, Comparator.comparingDouble(i -> values[i]));
+        for (int i = 0; i < Math.min(n, values.length); i++) {
+            kept.add(i);
+            if (kept.size() > count) kept.poll();
+        }
+        return kept.stream().mapToInt(Integer::intValue).toArray();
     }
 
     public static long wishEnds(long now, int blocks, int perTick) {

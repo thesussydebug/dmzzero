@@ -1,0 +1,25 @@
+{
+  "type": "botanypots:soil",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "botanypots"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.botanyPots"
+    }
+  ],
+  "input": {
+    "item": "dragonminez:namek_grass_block"
+  },
+  "display": {
+    "block": "dragonminez:namek_grass_block"
+  },
+  "categories": [
+    "dirt",
+    "grass",
+    "namek_grass"
+  ],
+  "growthModifier": 1
+}

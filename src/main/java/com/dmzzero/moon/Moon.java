@@ -2,16 +2,17 @@ package com.dmzzero.moon;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.ZeroWishes;
 import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.compat.DmzPlus;
 import com.dmzzero.network.ImpactPulseS2C;
 import com.dmzzero.network.MoonS2C;
+import com.dmzzero.network.MoonSpotS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.events.DMZEvent;
-import com.dragonminez.common.init.entities.ki.KiBlastEntity;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.network.S2C.StatsSyncS2C;
 import com.dragonminez.common.stats.StatsCapability;
@@ -26,16 +27,19 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -43,7 +47,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class Moon {
     private static final int COST = TickCost.id("world.moon");
     private static final int SKY_STEPS = 512;
-    private static final int FAKE_MOON_RANGE = 200;
     private static int destroyed;
     private static Boolean testWithPlus;
 
@@ -52,10 +55,10 @@ public final class Moon {
 
     @SubscribeEvent
     public static void onKiFire(DMZEvent.KiAttackFireEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer p) || !destroyable()) return;
+        if (!(event.getPlayer() instanceof ServerPlayer p)) return;
         KiAttackData data = event.getKiAttack();
         if (data == null || data.getKiType() == null || !MoonMath.destroys(data.getKiType().name())) return;
-        tryHit(p, p.getLookAngle());
+        if (!FakeMoons.hit(p) && destroyable()) tryHit(p, p.getLookAngle());
     }
 
     public static void setTestWithPlus(Boolean on) {
@@ -64,16 +67,21 @@ public final class Moon {
 
     public static boolean destroyable() {
         boolean withPlus = testWithPlus != null ? testWithPlus : ZeroConfig.SERVER.moonWithPlus.get();
-        return MoonMath.destroyable(ZeroConfig.SERVER.moonDestroyable.get(), DmzPlus.installed(), withPlus);
+        return MoonMath.destroyable(ZeroConfig.SERVER.moonDestroyable.get(), DmzPlus.drawsMoon() && !DmzPlus.sharesMoon(), withPlus);
     }
 
     public static boolean tryHit(ServerPlayer p, Vec3 aim) {
         ServerLevel level = p.serverLevel();
         if (!MoonState.hasMoon(level) || MoonSave.get(level).gone() || !MoonMath.shows(level.getMoonPhase())) return false;
-        if (!MoonMath.hit(new V(aim.x, aim.y, aim.z), level.getTimeOfDay(1f))) return false;
+        if (!aimed(level, p.getEyePosition(), aim)) return false;
         if (!openSky(level, p.getEyePosition(), aim.normalize())) return false;
-        destroy(level, p.getGameProfile().getName());
-        return true;
+        return destroy(level, p.getGameProfile().getName());
+    }
+
+    private static boolean aimed(ServerLevel level, Vec3 eye, Vec3 aim) {
+        V dir = new V(aim.x, aim.y, aim.z);
+        MoonSpot spot = DmzPlus.moonSpot(level, eye);
+        return spot != null ? MoonMath.hit(dir, spot) : MoonMath.hit(dir, level.getTimeOfDay(1f));
     }
 
     static boolean openSky(ServerLevel level, Vec3 from, Vec3 dir) {
@@ -87,8 +95,13 @@ public final class Moon {
         return true;
     }
 
-    public static void destroy(ServerLevel level, String by) {
-        MoonSave.get(level).destroy(MoonMath.returnsAt(level.getGameTime(), ZeroConfig.SERVER.moonReturnDays.get()), by);
+    public static boolean destroy(ServerLevel level, String by) {
+        MoonSave save = MoonSave.get(level);
+        save.destroy(MoonMath.returnsAt(level.getGameTime(), ZeroConfig.SERVER.moonReturnDays.get()), by);
+        if (!DmzPlus.destroyMoon(level)) {
+            save.restore();
+            return false;
+        }
         destroyed++;
         boolean revert = ZeroConfig.SERVER.moonRevertsOozaru.get();
         Component told = Component.translatableWithFallback("dmzzero.moon.destroyed", "%s destroyed the moon!", by).withStyle(ChatFormatting.GOLD);
@@ -103,6 +116,7 @@ public final class Moon {
         }
         DMZZero.LOG.info("[DMZ Zero] {} destroyed the moon in {}", by, level.dimension().location());
         MoonWish.update();
+        return true;
     }
 
     static Component back() {
@@ -111,6 +125,7 @@ public final class Moon {
 
     public static void restore(ServerLevel level) {
         MoonSave.get(level).restore();
+        DmzPlus.restoreMoon(level);
         Component told = back();
         for (ServerPlayer pl : level.players()) {
             ZeroNetwork.send(pl, new MoonS2C(false, false));
@@ -144,8 +159,7 @@ public final class Moon {
     }
 
     static boolean fakeMoonNear(Player pl) {
-        return !pl.level().getEntitiesOfClass(KiBlastEntity.class, pl.getBoundingBox().inflate(FAKE_MOON_RANGE),
-                e -> e.getKiRenderType() == KiBlastEntity.RENDER_FAKE_MOON && !e.isRemoved()).isEmpty();
+        return FakeMoons.nearest(pl) != null;
     }
 
     @SubscribeEvent
@@ -160,6 +174,28 @@ public final class Moon {
         if (level.getGameTime() % 20 != 0 || !MoonState.hasMoon(level)) return;
         tickReturn(level);
         Sunrise.tick(level);
+        sendSpots(level);
+    }
+
+    private static void sendSpots(ServerLevel level) {
+        if (!DmzPlus.sharesMoon(level) || !MoonLook.moonOnly() || !level.isNight() || MoonSave.get(level).gone()) return;
+        for (ServerPlayer p : level.players()) ZeroNetwork.send(p, MoonSpotS2C.of(DmzPlus.moonSpot(level, p.getEyePosition())));
+    }
+
+    public static void plusChanged(MinecraftServer server, boolean gone) {
+        ServerLevel level = server.overworld();
+        if (!MoonState.hasMoon(level) || MoonSave.get(level).gone() == gone) return;
+        if (gone) destroy(level, DmzPlus.NAME);
+        else restore(level);
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        ServerLevel level = event.getServer().getLevel(Level.OVERWORLD);
+        if (level == null || !MoonState.hasMoon(level) || !DmzPlus.sharesMoon(level)) return;
+        boolean plusGone = DmzPlus.moonDestroyed(event.getServer());
+        if (plusGone && !MoonSave.get(level).gone()) destroy(level, DmzPlus.NAME);
+        else if (!plusGone && MoonSave.get(level).gone() && !DmzPlus.destroyMoon(level)) restore(level);
     }
 
     public static boolean tickReturn(ServerLevel level) {
@@ -225,8 +261,8 @@ public final class Moon {
             return Component.translatableWithFallback("dmzzero.moon.status.gone", "The moon is gone, destroyed by %s. It comes back in %s min.",
                     s.by(), MoonMath.minutesLeft(level.getGameTime(), s.returnsAt()));
         }
-        return ZeroConfig.SERVER.moonWish.get()
-                ? Component.translatableWithFallback("dmzzero.moon.status.wish", "The moon is gone, destroyed by %s. Only a wish to Shenron or Porunga brings it back.", s.by())
+        return ZeroConfig.SERVER.moonWish.get() && ZeroWishes.offered(MoonWish.NAME)
+                ? Component.translatableWithFallback("dmzzero.moon.status.wish", "The moon is gone, destroyed by %s. Only a wish to a dragon brings it back.", s.by())
                 : Component.translatableWithFallback("dmzzero.moon.status.op", "The moon is gone, destroyed by %s. Only an op can bring it back.", s.by());
     }
 
@@ -240,13 +276,18 @@ public final class Moon {
             src.sendFailure(Component.translatableWithFallback("dmzzero.moon.already", "The moon is already gone."));
             return 0;
         }
-        destroy(level, src.getTextName());
-        return 1;
+        if (destroy(level, src.getTextName())) return 1;
+        src.sendFailure(Component.translatableWithFallback("dmzzero.moon.protected", "DragonMine Z Plus protects the Moon on this server."));
+        return 0;
     }
 
     private static int restoreCommand(CommandSourceStack src) {
         ServerLevel level = src.getLevel();
-        if (!MoonState.hasMoon(level) || !MoonSave.get(level).gone()) {
+        if (!MoonState.hasMoon(level)) {
+            src.sendFailure(Component.translatableWithFallback("dmzzero.moon.status.none", "There's no moon in this sky."));
+            return 0;
+        }
+        if (!MoonSave.get(level).gone()) {
             src.sendFailure(Component.translatableWithFallback("dmzzero.moon.notgone", "The moon is already in the sky."));
             return 0;
         }

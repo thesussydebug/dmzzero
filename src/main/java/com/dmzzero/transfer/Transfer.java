@@ -6,6 +6,7 @@ import com.dmzzero.callout.BattleCries;
 import com.dmzzero.diet.Senzu;
 import com.dmzzero.potential.PotentialEvents;
 import com.dmzzero.potential.PotentialService;
+import com.dmzzero.tail.Tails;
 import com.dmzzero.technique.TechniqueSets;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
@@ -101,5 +102,6 @@ public final class Transfer {
         BattleCries.sync(player);
         TechniqueSets.sync(player);
         Senzu.refresh(player);
+        Tails.refresh(player);
     }
 }

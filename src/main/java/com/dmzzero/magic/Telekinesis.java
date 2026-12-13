@@ -3,6 +3,7 @@ package com.dmzzero.magic;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.compat.FtbChunks;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.sense.CreaturePower;
 import com.dmzzero.sense.PowerSense;
@@ -136,7 +137,7 @@ public final class Telekinesis implements Spell {
     @Override
     public String cast(ServerPlayer caster, StatsData data, long now) {
         Hold held = HOLDS.remove(caster.getUUID());
-        if (held != null) return release(held, held.fetch ? "dropped" : "thrown", now);
+        if (held != null) return release(held, letGo(held), now);
         long wait = COOLDOWNS.remaining(caster.getUUID(), now);
         if (wait > 0) return tell(caster, "cooldown", (wait + 19) / 20);
         return grab(caster, data, aim(caster), now);
@@ -185,6 +186,7 @@ public final class Telekinesis implements Spell {
         if (HELD_BY.containsKey(target.getUUID()) || HOLDS.containsKey(target.getUUID())) return "taken";
         if (thing(target)) return items() ? "ok" : "no_target";
         if (!(target instanceof LivingEntity living) || offLimits(living, caster)) return "no_target";
+        if (!(living instanceof Player) && claimed(caster, living)) return "claimed";
         if (living.getType().is(Tags.EntityTypes.BOSSES)) return "too_strong";
         double theirs = CreaturePower.of(living);
         if (living instanceof Player player) {
@@ -194,6 +196,15 @@ public final class Telekinesis implements Spell {
         }
         if (!TelekinesisMath.canLift(PowerSense.fullPower(data), theirs, ZeroConfig.SERVER.tkStrengthRatio.get())) return "too_strong";
         return "ok";
+    }
+
+    private static String letGo(Hold h) {
+        if (h.fetch) return "dropped";
+        return h.target instanceof Player player && !SpellKit.mayHurt(h.caster, player) ? "players_off" : "thrown";
+    }
+
+    private static boolean claimed(ServerPlayer caster, LivingEntity target) {
+        return ZeroConfig.SERVER.ftbClaims.get() && FtbChunks.refusesEntity(caster, target);
     }
 
     public static String grab(ServerPlayer caster, StatsData data, Entity target, long now) {
@@ -276,6 +287,7 @@ public final class Telekinesis implements Spell {
         if (TelekinesisMath.expired(h.age, ZeroConfig.SERVER.tkMaxSeconds.get())) return "tired";
         if (h.age % 20 == 0 && !pay(caster, data, SpellMath.cost(data.getMaxEnergy(), ZeroConfig.SERVER.tkKiPerSecond.get()))) return "out_of_ki";
         if (target instanceof ServerPlayer held) {
+            if (!SpellKit.mayHurt(caster, held)) return "players_off";
             StatsData theirs = stats(held);
             h.struggle = theirs != null && theirs.getStatus().isChargingKi() ? h.struggle + 1 : Math.max(0, h.struggle - 1);
             if (TelekinesisMath.breaksFree(h.struggle, ZeroConfig.SERVER.tkBreakFreeSeconds.get() * 20)) return "broke_free";
@@ -361,6 +373,7 @@ public final class Telekinesis implements Spell {
             case "too_strong" -> "%s is too strong to lift.";
             case "taken" -> "Someone else is already holding that.";
             case "players_off" -> "You can't lift other players here.";
+            case "claimed" -> "You can't lift %s on this land.";
             case "no_ki" -> "Not enough ki.";
             case "cooldown" -> "Telekinesis ready in %ss.";
             case "holding" -> "Holding %s. Cast again to throw it.";

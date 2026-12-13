@@ -99,9 +99,9 @@ public final class Backups {
         String busy = busy(player);
         if (busy != null) return busy;
         if (!backup.contains(DATA)) return "unreadable";
-        take(player);
+        boolean copied = take(player);
         apply(player, backup.getCompound(DATA));
-        return "restored";
+        return copied ? "restored" : "restoredNoCopy";
     }
 
     public static String busy(ServerPlayer player) {

@@ -1,0 +1,34 @@
+{
+  "type": "botanypots:crop",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "botanypots"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.botanyPots"
+    }
+  ],
+  "seed": {
+    "item": "dragonminez:namek_moss"
+  },
+  "categories": [
+    "namek_grass"
+  ],
+  "growthTicks": 3600,
+  "display": {
+    "type": "botanypots:aging",
+    "block": "dragonminez:namek_moss_crop"
+  },
+  "drops": [
+    {
+      "chance": 1,
+      "output": {
+        "item": "dragonminez:namek_moss"
+      },
+      "minRolls": 2,
+      "maxRolls": 2
+    }
+  ]
+}

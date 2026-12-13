@@ -55,7 +55,7 @@ public final class FightMusic {
     }
 
     private static boolean wanted() {
-        return fighting && ZeroConfig.CLIENT.fightMusic.get();
+        return fighting && ZeroConfig.CLIENT.fightMusic.get() && !FaulconerScore.musicOn();
     }
 
     @SubscribeEvent
@@ -97,7 +97,8 @@ public final class FightMusic {
     @SubscribeEvent
     public static void onPlaySound(PlaySoundEvent event) {
         SoundInstance sound = event.getSound();
-        if (playing != null && sound != null && sound != playing && sound.getSource() == SoundSource.MUSIC) event.setSound(null);
+        if (playing != null && sound != null && sound != playing && sound.getSource() == SoundSource.MUSIC
+                && Minecraft.getInstance().getSoundManager().isActive(playing)) event.setSound(null);
     }
 
     @SubscribeEvent

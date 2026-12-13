@@ -3,6 +3,7 @@ package com.dmzzero.scouter;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.command.ZeroCommand;
+import com.dmzzero.duel.Countdown;
 import com.dmzzero.network.ScouterPingS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.scouter.ScouterMath.Channel;
@@ -96,6 +97,13 @@ public final class Scouters {
         return ZeroConfig.SERVER.scouterSpikes.get() && wearing(p) != null;
     }
 
+    public static boolean showsSpike(ServerPlayer wearer, LivingEntity source) {
+        if (!readsSpikes(wearer) || wearer.level() != source.level()) return false;
+        double range = ZeroConfig.SERVER.scouterSpikeRange.get();
+        return wearer.distanceToSqr(source) <= range * range && battlePower(source) >= ZeroConfig.SERVER.scouterSpikeMin.get()
+                && !HEARD.heardEarlier(wearer.getUUID(), source.getUUID(), wearer.server.getTickCount());
+    }
+
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(ZeroCommand.SCOUTER_CHAT.node()
@@ -140,11 +148,14 @@ public final class Scouters {
     }
 
     public static String ping(ServerPlayer from, int entityId, Vec3 at) {
-        if (!ZeroConfig.SERVER.scouterPings.get()) return "disabled";
+        if (!ZeroConfig.SERVER.scouterPings.get()) return actionBar(from, "pings_off", "Scouter pings are turned off on this server.");
         if (!from.isAlive() || from.isSpectator()) return "cannot";
         Channel ch = wearing(from);
         if (ch == null) return actionBar(from, "no_scouter", "Put a scouter on first.");
-        if (!PINGS.tryPing(from.getUUID(), from.server.getTickCount())) return "cooldown";
+        long now = from.server.getTickCount();
+        if (!PINGS.tryPing(from.getUUID(), now)) {
+            return actionBar(from, "ping_cooldown", "Scouter ping ready in %ss.", Countdown.secondsLeft(PINGS.remaining(from.getUUID(), now)));
+        }
         LivingEntity target = null;
         if (entityId >= 0) {
             Entity e = from.level().getEntity(entityId);
@@ -205,7 +216,7 @@ public final class Scouters {
     private static void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         long now = event.getServer().getTickCount();
-        if (now % 20 == 0) spikes(event.getServer(), now);
+        if (now % ScouterMath.SAMPLE_EVERY == 0) spikes(event.getServer(), now);
     }
 
     public static int spikes(MinecraftServer server, long now) {
@@ -279,8 +290,8 @@ public final class Scouters {
         return code;
     }
 
-    private static String actionBar(ServerPlayer p, String code, String text) {
-        p.displayClientMessage(Component.translatableWithFallback("message.dmzzero.scouter." + code, text).withStyle(ChatFormatting.GRAY), true);
+    private static String actionBar(ServerPlayer p, String code, String text, Object... args) {
+        p.displayClientMessage(Component.translatableWithFallback("message.dmzzero.scouter." + code, text, args).withStyle(ChatFormatting.GRAY), true);
         return code;
     }
 

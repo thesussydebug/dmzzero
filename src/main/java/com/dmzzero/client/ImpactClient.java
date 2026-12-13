@@ -109,7 +109,8 @@ public final class ImpactClient {
     private static float gather(ImpactProfile p, float factor, double dist) {
         if (!p.destructive()) return 0f;
         float reach = dist <= STORM_RANGE * 0.5 ? 1f : (float) Math.max(0, 2 - 2 * dist / STORM_RANGE);
-        float target = ImpactMath.stormTarget(p.tier(), factor) * reach;
+        float strength = ZeroConfig.CLIENT.stormStrength.get().floatValue();
+        float target = ImpactMath.stormTarget(p.tier(), factor, strength) * reach;
         if (target > stormTarget) {
             stormTarget = target;
             targetTier = p.tier();

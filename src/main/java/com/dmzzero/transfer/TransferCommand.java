@@ -119,7 +119,7 @@ public final class TransferCommand {
             return;
         }
         if (!confirm) {
-            src.sendSuccess(() -> preview(player, fileName, tag), false);
+            src.sendSuccess(() -> preview(src.isPlayer(), player, fileName, tag), false);
             return;
         }
         if (refused(src, player)) return;
@@ -136,7 +136,7 @@ public final class TransferCommand {
         });
     }
 
-    private static Component preview(ServerPlayer player, String fileName, CompoundTag tag) {
+    private static Component preview(boolean chat, ServerPlayer player, String fileName, CompoundTag tag) {
         String when = WHEN.format(Instant.ofEpochMilli(tag.getLong(Transfer.TIME)).atZone(ZoneId.systemDefault()));
         String owner = tag.getString(Transfer.NAME);
         MutableComponent line = tag.contains(Transfer.CHARACTER)
@@ -147,7 +147,12 @@ public final class TransferCommand {
         if (!dmz.equals(Transfer.dmzVersion())) line.append(" ").append(t("import.otherDmz", "It came from DragonMineZ %s and this server runs %s.", dmz, Transfer.dmzVersion()));
         line.append(" ").append(t("import.copyFirst", "How %s is now is saved first.", name(player))).append(" ");
         String command = "/dmzzero import " + name(player) + " " + fileName + " confirm";
-        return line.append(ChatButtons.bold(t("confirm", "[Confirm]"), ChatFormatting.GREEN, command, Component.literal(command)));
+        return line.append(confirmation(chat, command, ChatFormatting.GREEN));
+    }
+
+    private static Component confirmation(boolean chat, String command, ChatFormatting color) {
+        if (!chat) return Component.literal("(" + command + ")");
+        return ChatButtons.bold(t("confirm", "[Confirm]"), color, command, Component.literal(command));
     }
 
     private static int reset(CommandSourceStack src, ServerPlayer player, String word, boolean confirm) {
@@ -160,7 +165,7 @@ public final class TransferCommand {
         if (!confirm) {
             String command = "/dmzzero reset " + name(player) + " " + part.word() + " confirm";
             src.sendSuccess(() -> t("reset.preview", "This resets %s's %s. How they are now is saved first, so /dmzzero import can bring it back.", name(player), what(part))
-                    .append(" ").append(ChatButtons.bold(t("confirm", "[Confirm]"), ChatFormatting.RED, command, Component.literal(command))), false);
+                    .append(" ").append(confirmation(src.isPlayer(), command, ChatFormatting.RED)), false);
             return 1;
         }
         if (refused(src, player)) return 0;

@@ -33,6 +33,12 @@ public final class CarryMath {
         return carrierHeight + HEAD_GAP;
     }
 
+    public static final int CROSS_TICKS = 200;
+
+    public static boolean crossing(long arrivedAt, long now) {
+        return now >= arrivedAt && now - arrivedAt <= CROSS_TICKS;
+    }
+
     public static final double SET_DOWN_GAP = 0.2;
 
     public static double[] inFront(float yawDegrees, double carrierWidth, double carriedWidth) {

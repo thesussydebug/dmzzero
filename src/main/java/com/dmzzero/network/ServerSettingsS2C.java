@@ -14,13 +14,15 @@ import java.util.function.Supplier;
 public record ServerSettingsS2C(Map<String, Object> values) {
     private static final int MAX_VALUES = 1024;
     private static final int MAX_PATH = 128;
-    private static final byte BOOLEAN = 0, INTEGER = 1, DOUBLE = 2;
+    private static final int MAX_NAME = 64;
+    private static final byte BOOLEAN = 0, INTEGER = 1, DOUBLE = 2, NAME = 3;
 
     public static ServerSettingsS2C of(ForgeConfigSpec spec) {
         Map<String, Object> values = new LinkedHashMap<>();
         for (SettingsTree.Item item : SettingsTree.of(spec)) {
             Object v = item.value().get();
             if (v instanceof Boolean || v instanceof Integer || v instanceof Double) values.put(item.path(), v);
+            else if (v instanceof Enum<?> e) values.put(item.path(), e.name());
         }
         return new ServerSettingsS2C(values);
     }
@@ -35,6 +37,9 @@ public record ServerSettingsS2C(Map<String, Object> values) {
             } else if (v instanceof Integer i) {
                 buf.writeByte(INTEGER);
                 buf.writeInt(i);
+            } else if (v instanceof String name) {
+                buf.writeByte(NAME);
+                buf.writeUtf(name, MAX_NAME);
             } else {
                 buf.writeByte(DOUBLE);
                 buf.writeDouble(((Number) v).doubleValue());
@@ -53,6 +58,7 @@ public record ServerSettingsS2C(Map<String, Object> values) {
                 case BOOLEAN -> buf.readBoolean();
                 case INTEGER -> buf.readInt();
                 case DOUBLE -> buf.readDouble();
+                case NAME -> buf.readUtf(MAX_NAME);
                 default -> throw new DecoderException("unknown dmzzero setting type " + type);
             };
             values.put(path, v);

@@ -28,6 +28,7 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -189,6 +190,10 @@ public final class CombinedBeams {
     public static boolean tracking(ServerLevel level, KiWaveEntity beam) {
         List<KiWaveEntity> known = WAVES.get(level.dimension());
         return known != null && known.contains(beam);
+    }
+
+    public static List<KiWaveEntity> waves(ServerLevel level) {
+        return Collections.unmodifiableList(WAVES.getOrDefault(level.dimension(), List.of()));
     }
 
     private static boolean inLevel(ServerLevel level) {

@@ -2,6 +2,7 @@ package com.dmzzero.transmission;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.chamber.ChamberTime;
 import com.dmzzero.lift.Arenas;
 import com.dmzzero.lift.CarrierView;
 import com.dmzzero.magic.SpellMath;
@@ -35,6 +36,7 @@ import java.util.UUID;
 public final class Shoulders {
     private static final Map<UUID, Trip> PENDING = new HashMap<>();
     private static List<ServerPlayer> testNear;
+    private static boolean arriving;
     private static int brought;
     private static float lastCharged;
 
@@ -73,6 +75,9 @@ public final class Shoulders {
         int going = data == null ? 0 : traveller.isCreative() ? picked.size()
                 : ShoulderMath.affordable(picked.size(), data.getResources().getCurrentEnergy(), each);
         if (going < picked.size()) tell(traveller, "no_ki", "Not enough ki to take everyone along.", false);
+        for (int i = going; i < picked.size(); i++) {
+            tell(near.get(picked.get(i)), "no_ki_left", "%s didn't have the ki to take you along.", false, traveller.getDisplayName());
+        }
         if (going <= 0) {
             if (!riders.isEmpty()) PENDING.put(traveller.getUUID(), new Trip(List.of(), 0, riders));
             return;
@@ -94,6 +99,15 @@ public final class Shoulders {
     public static void arrive(ServerPlayer traveller) {
         Trip trip = PENDING.remove(traveller.getUUID());
         if (trip == null) return;
+        arriving = true;
+        try {
+            land(traveller, trip);
+        } finally {
+            arriving = false;
+        }
+    }
+
+    private static void land(ServerPlayer traveller, Trip trip) {
         ServerLevel to = traveller.serverLevel();
         double reach = ZeroConfig.SERVER.shoulderReach.get();
         int came = 0;
@@ -111,13 +125,14 @@ public final class Shoulders {
             Vec3 spot = at.add(s.x(), 0, s.z());
             if (free(to, p, spot)) at = spot;
             move(p, to, at, traveller.getYRot());
-            reseat(h.riders(), p, to);
+            ITTeleportHelper.arriveVfx(p, MainSounds.TP.get());
+            reseat(h.riders(), p, to, true);
             tell(p, "brought", "%s took you along.", true, traveller.getDisplayName());
             last = p;
             came++;
             brought++;
         }
-        reseat(trip.riders(), traveller, to);
+        reseat(trip.riders(), traveller, to, true);
         if (came == 1) tell(traveller, "took_one", "You took %s along.", true, last.getDisplayName());
         else if (came > 1) tell(traveller, "took", "You took %s others along.", true, came);
     }
@@ -141,17 +156,49 @@ public final class Shoulders {
         tell(carrier, "rider_left", "%s can't come along and got off your back.", false, rider.getDisplayName());
     }
 
-    private static void reseat(List<ServerPlayer> riders, ServerPlayer carrier, ServerLevel to) {
+    static void reseat(List<ServerPlayer> riders, ServerPlayer carrier, ServerLevel to, boolean transmission) {
         for (ServerPlayer r : riders) {
             if (r.isRemoved() || !r.isAlive() || r.getVehicle() == carrier) continue;
-            if (keptInOtherworld(r, to)) {
-                tell(r, "kept", "The dead can't leave the Otherworld that way.", false);
+            String why = ShoulderMath.reason(Arenas.holds(r) || Arenas.holds(carrier), keptInOtherworld(r, to), chamberShut(r, to));
+            if ("ok".equals(why)) {
+                move(r, to, carrier.position(), carrier.getYRot());
+                if (r.level() != to) why = "refused";
+            }
+            if (!"ok".equals(why)) {
+                stayBehind(r, carrier, why);
                 continue;
             }
-            move(r, to, carrier.position(), carrier.getYRot());
+            if (transmission) ITTeleportHelper.arriveVfx(r, MainSounds.TP.get());
             seat(r, carrier);
             tell(r, "brought", "%s took you along.", true, carrier.getDisplayName());
         }
+    }
+
+    private static boolean chamberShut(ServerPlayer p, ServerLevel to) {
+        return to.dimension().equals(ChamberTime.chamber()) && p.level() != to && ChamberTime.timeUp(p);
+    }
+
+    private static void stayBehind(ServerPlayer rider, ServerPlayer carrier, String why) {
+        tell(rider, "stayed_" + why, stayedText(why), false, carrier.getDisplayName());
+        tell(carrier, "left_" + why, leftText(why), false, rider.getDisplayName());
+    }
+
+    private static String stayedText(String why) {
+        return switch (why) {
+            case "arena" -> "You couldn't follow %s: not while one of you is in a duel, a battle or the Null Realm.";
+            case "otherworld" -> "You couldn't follow %s: the dead can't leave the Otherworld that way.";
+            case "chamber" -> "You couldn't follow %s: your time in the Time Chamber is up.";
+            default -> "You couldn't follow %s and stayed behind.";
+        };
+    }
+
+    private static String leftText(String why) {
+        return switch (why) {
+            case "arena" -> "%s couldn't follow you: not while one of you is in a duel, a battle or the Null Realm.";
+            case "otherworld" -> "%s couldn't follow you: the dead can't leave the Otherworld that way.";
+            case "chamber" -> "%s couldn't follow you: their time in the Time Chamber is up.";
+            default -> "%s couldn't follow you and stayed behind.";
+        };
     }
 
     private static boolean keptInOtherworld(ServerPlayer p, ServerLevel to) {
@@ -176,7 +223,6 @@ public final class Shoulders {
         else p.teleportTo(to, at.x, at.y, at.z, yaw, p.getXRot());
         p.fallDistance = 0;
         p.setDeltaMovement(Vec3.ZERO);
-        ITTeleportHelper.arriveVfx(p, MainSounds.TP.get());
     }
 
     private static void seat(ServerPlayer rider, ServerPlayer carrier) {
@@ -213,6 +259,10 @@ public final class Shoulders {
     public static void onServerStopped(ServerStoppedEvent event) {
         PENDING.clear();
         testNear = null;
+    }
+
+    static boolean moving(ServerPlayer p) {
+        return arriving || PENDING.containsKey(p.getUUID());
     }
 
     public static void setTestNear(List<ServerPlayer> near) {

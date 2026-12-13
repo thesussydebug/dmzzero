@@ -12,7 +12,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ZeroNetwork {
-    private static final String PROTOCOL = "16";
+    private static final String PROTOCOL = "17";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(DMZZero.MOD_ID, "main"),
@@ -183,6 +183,11 @@ public final class ZeroNetwork {
                 .encoder(ClashReadingS2C::encode)
                 .decoder(ClashReadingS2C::decode)
                 .consumerMainThread(ClashReadingS2C::handle)
+                .add();
+        CHANNEL.messageBuilder(MoonSpotS2C.class, 32, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(MoonSpotS2C::encode)
+                .decoder(MoonSpotS2C::decode)
+                .consumerMainThread(MoonSpotS2C::handle)
                 .add();
     }
 

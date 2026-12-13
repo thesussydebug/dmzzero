@@ -4,13 +4,16 @@ import net.minecraftforge.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.service.MixinService;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,10 +28,13 @@ public final class HookPlugin implements IMixinConfigPlugin {
             "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
             "Lorg/spongepowered/asm/mixin/injection/ModifyVariable;",
             "Lorg/spongepowered/asm/mixin/injection/ModifyConstant;");
+    private static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
     private static final List<String> MISSED = new ArrayList<>();
     private static int hooks;
     private static int bound;
     private static int applied;
+    private static int required;
+    private static int optional;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -41,7 +47,49 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return !OptionalMods.missing(targetClassName, HookPlugin::installed);
+        if (OptionalMods.missing(targetClassName, HookPlugin::installed)) return false;
+        return OptionalMods.owner(targetClassName) == null || shadowsFound(targetClassName, mixinClassName);
+    }
+
+    private static boolean shadowsFound(String targetClassName, String mixinClassName) {
+        ClassNode mixin;
+        List<String> gone;
+        try {
+            mixin = node(mixinClassName);
+            gone = unshadowed(node(targetClassName), mixin);
+        } catch (ClassNotFoundException | IOException e) {
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warn("DMZ Zero couldn't compare {} with {}, so it applies as before.", mixinClassName, targetClassName, e);
+            return true;
+        }
+        if (gone.isEmpty()) return true;
+        String simple = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
+        synchronized (HookPlugin.class) {
+            for (MethodNode m : mixin.methods) if (injector(m) != null) MISSED.add(simple + "." + m.name);
+        }
+        LOG.warn("DMZ Zero skips {}: this version of {} has no {} in {}, so that part of the feature does nothing.",
+                simple, OptionalMods.owner(targetClassName), String.join(", ", gone), targetClassName);
+        return false;
+    }
+
+    static ClassNode node(String className) throws ClassNotFoundException, IOException {
+        return MixinService.getService().getBytecodeProvider().getClassNode(className.replace('.', '/'));
+    }
+
+    static List<String> unshadowed(ClassNode target, ClassNode mixin) {
+        List<String> gone = new ArrayList<>();
+        for (FieldNode f : mixin.fields) {
+            if (shadow(f.visibleAnnotations) && target.fields.stream().noneMatch(t -> t.name.equals(f.name) && t.desc.equals(f.desc))) gone.add(f.name);
+        }
+        for (MethodNode m : mixin.methods) {
+            if (shadow(m.visibleAnnotations) && target.methods.stream().noneMatch(t -> t.name.equals(m.name) && t.desc.equals(m.desc))) gone.add(m.name);
+        }
+        return gone;
+    }
+
+    private static boolean shadow(List<AnnotationNode> annotations) {
+        return annotations != null && annotations.stream().anyMatch(a -> SHADOW.equals(a.desc));
     }
 
     private static boolean installed(String modId) {
@@ -73,9 +121,10 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     private static void count(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
         int found = 0, ok = 0;
+        ClassNode mixin = mixinInfo.getClassNode(0);
         List<String> missed = new ArrayList<>();
-        for (MethodNode handler : mixinInfo.getClassNode(0).methods) {
-            if (!injector(handler)) continue;
+        for (MethodNode handler : mixin.methods) {
+            if (injector(handler) == null) continue;
             found++;
             if (called(targetClass, handler)) {
                 ok++;
@@ -87,6 +136,10 @@ public final class HookPlugin implements IMixinConfigPlugin {
             hooks += found;
             bound += ok;
             applied++;
+            if (found == 0 || ok > 0) {
+                if (optional(mixin)) optional++;
+                else required++;
+            }
             MISSED.addAll(missed);
         }
         for (String m : missed) {
@@ -95,12 +148,31 @@ public final class HookPlugin implements IMixinConfigPlugin {
         }
     }
 
-    private static boolean injector(MethodNode m) {
-        if (m.visibleAnnotations == null) return false;
-        for (AnnotationNode a : m.visibleAnnotations) {
-            if (INJECTORS.contains(a.desc)) return true;
+    static boolean optional(ClassNode mixin) {
+        boolean any = false;
+        for (MethodNode m : mixin.methods) {
+            AnnotationNode a = injector(m);
+            if (a == null) continue;
+            if (!Integer.valueOf(0).equals(value(a, "require"))) return false;
+            any = true;
         }
-        return false;
+        return any;
+    }
+
+    private static AnnotationNode injector(MethodNode m) {
+        if (m.visibleAnnotations == null) return null;
+        for (AnnotationNode a : m.visibleAnnotations) {
+            if (INJECTORS.contains(a.desc)) return a;
+        }
+        return null;
+    }
+
+    private static Object value(AnnotationNode a, String name) {
+        if (a.values == null) return null;
+        for (int i = 0; i + 1 < a.values.size(); i += 2) {
+            if (name.equals(a.values.get(i))) return a.values.get(i + 1);
+        }
+        return null;
     }
 
     private static boolean called(ClassNode target, MethodNode handler) {
@@ -129,6 +201,14 @@ public final class HookPlugin implements IMixinConfigPlugin {
 
     public static synchronized int applied() {
         return applied;
+    }
+
+    public static synchronized int required() {
+        return required;
+    }
+
+    public static synchronized int optional() {
+        return optional;
     }
 
     public static synchronized List<String> missed() {

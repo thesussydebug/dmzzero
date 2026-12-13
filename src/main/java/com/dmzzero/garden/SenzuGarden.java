@@ -65,7 +65,7 @@ public final class SenzuGarden {
     }
 
     static boolean soil(BlockState state) {
-        return state.is(Blocks.FARMLAND);
+        return Plowing.farmland(state);
     }
 
     private static boolean plantable(ItemStack stack) {
@@ -133,7 +133,9 @@ public final class SenzuGarden {
         if (b == null || !level.getBlockState(pos).is(ZeroRegistry.SENZU_BUSH.get())) return "not_bush";
         long now = level.getGameTime(), ripen = ripen(b);
         if (!SenzuMath.ripe(now, b.since(), ripen)) {
-            tell(player, "not_ripe", "Not ripe yet: about %s more in-game hours.", SenzuMath.hoursLeft(now, b.since(), ripen));
+            long hours = SenzuMath.hoursLeft(now, b.since(), ripen);
+            if (hours == 1) tell(player, "not_ripe_one", "Not ripe yet: about one more in-game hour.");
+            else tell(player, "not_ripe", "Not ripe yet: about %s more in-game hours.", hours);
             return "not_ripe";
         }
         Block.popResource(level, pos, bean(ZeroConfig.SERVER.senzuBeans.get()));
@@ -192,10 +194,7 @@ public final class SenzuGarden {
     }
 
     static void dugUp(ServerLevel level, BlockPos pos) {
-        SenzuSave save = SenzuSave.get(level);
-        if (!save.has(pos.asLong())) return;
-        save.forget(pos.asLong());
-        Block.popResource(level, pos, bean(1));
+        SenzuSave.get(level).forget(pos.asLong());
     }
 
     static void setStage(ServerLevel level, BlockPos pos, BlockState state) {

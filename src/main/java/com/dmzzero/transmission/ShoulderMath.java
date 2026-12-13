@@ -32,6 +32,13 @@ public final class ShoulderMath {
         return otherworldOn && !alive && returnTimer <= 0 && !creativeOrSpectator && !toOtherworld;
     }
 
+    public static String reason(boolean inArena, boolean keptDead, boolean chamberShut) {
+        if (inArena) return "arena";
+        if (keptDead) return "otherworld";
+        if (chamberShut) return "chamber";
+        return "ok";
+    }
+
     public static int affordable(int wanted, double ki, double costEach) {
         if (wanted <= 0 || !Double.isFinite(costEach)) return 0;
         if (costEach <= 0) return wanted;

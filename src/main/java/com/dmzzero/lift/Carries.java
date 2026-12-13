@@ -89,6 +89,13 @@ public final class Carries {
     }
 
     public static String pickUp(ServerPlayer carrier, Entity target) {
+        String why = lift(carrier, target);
+        if ("ok".equals(why)) carrier.displayClientMessage(Component.translatableWithFallback("message.dmzzero.carry.picked",
+                "Carrying %s. Crouch on the ground to set it down.", target.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
+        return why;
+    }
+
+    public static String lift(ServerPlayer carrier, Entity target) {
         if (!target.isAlive()) return "kind";
         String why = CarryMath.reason(new CarryMath.Ask(ZeroConfig.SERVER.carryAnimals.get(), ZeroConfig.SERVER.carryVillagers.get(),
                 kindOf(target), ownedByOther(target, carrier), target.getBbWidth(), ZeroConfig.SERVER.carryMaxWidth.get(),
@@ -100,8 +107,6 @@ public final class Carries {
         CarrierView.tell(carrier);
         CARRIED.put(carrier.getUUID(), target.getUUID());
         CROUCHING.remove(carrier.getUUID());
-        carrier.displayClientMessage(Component.translatableWithFallback("message.dmzzero.carry.picked",
-                "Carrying %s. Crouch on the ground to set it down.", target.getDisplayName()).withStyle(ChatFormatting.GRAY), true);
         return why;
     }
 
@@ -193,7 +198,7 @@ public final class Carries {
 
     @SubscribeEvent
     public static void onTravel(EntityTravelToDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer carrier) release(carrier);
+        if (event.getEntity() instanceof ServerPlayer carrier && !ZeroConfig.SERVER.liftThroughPortals.get()) release(carrier);
     }
 
     @SubscribeEvent

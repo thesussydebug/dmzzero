@@ -77,8 +77,26 @@ dependencies {
 
     compileOnly fg.deobf('blank:jei-1.20.1-forge:15.56.0.205')
     compileOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
+    compileOnly fg.deobf('blank:journeymap-api-forge-1.20.1:2.0.0')
+    compileOnly fg.deobf('blank:ftb-chunks-forge:2001.3.8')
+    compileOnly fg.deobf('blank:ftb-library-forge:2001.2.13')
+    compileOnly fg.deobf('blank:waystones-forge-1.20.1:14.1.21')
+    compileOnly fg.deobf('blank:balm-forge-1.20.1:7.3.44')
+    compileOnly fg.deobf('blank:ftb-ultimine-forge:2001.1.8')
+    compileOnly fg.deobf('blank:architectury:9.2.14-forge')
     if (project.hasProperty('withJei')) runtimeOnly fg.deobf('blank:jei-1.20.1-forge:15.56.0.205')
     if (project.hasProperty('withJade')) runtimeOnly fg.deobf('blank:Jade-1.20.1-Forge:11.13.3')
+    if (project.hasProperty('withJourneyMap')) runtimeOnly fg.deobf('blank:journeymap-forge-1.20.1:6.0.7')
+    if (project.hasProperty('withCompass')) runtimeOnly fg.deobf('blank:ExplorersCompass-1.20.1:1.4.0-forge')
+    if (project.hasProperty('withWaystones')) {
+        runtimeOnly fg.deobf('blank:waystones-forge-1.20.1:14.1.21')
+        runtimeOnly fg.deobf('blank:balm-forge-1.20.1:7.3.44')
+    }
+    if (project.hasProperty('withUltimine')) {
+        runtimeOnly fg.deobf('blank:ftb-ultimine-forge:2001.1.8')
+        runtimeOnly fg.deobf('blank:ftb-library-forge:2001.2.13')
+        runtimeOnly fg.deobf('blank:architectury:9.2.14-forge')
+    }
     if (project.hasProperty('withSparking')) {
         runtimeOnly fg.deobf('blank:dmzsparking:1.5.1')
     }
@@ -91,6 +109,7 @@ dependencies {
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+    testRuntimeOnly fg.deobf('blank:ExplorersCompass-1.20.1:1.4.0-forge')
 }
 
 tasks.named('test', Test).configure {

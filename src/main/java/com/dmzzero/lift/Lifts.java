@@ -143,6 +143,10 @@ public final class Lifts {
                 ServerPlayer clicker = lookup.apply(e.getKey());
                 ServerPlayer carrier = lookup.apply(e.getValue().carrier());
                 if (clicker == null || carrier == null || !LiftMath.stillWaiting(e.getValue().askedAt(), now, e.getValue().agreed())) {
+                    if (clicker != null && carrier != null && !e.getValue().agreed()) {
+                        tell(clicker, "not_agreed", "%s didn't agree in time.", carrier);
+                        tell(carrier, "ran_out", "%s's request ran out.", clicker);
+                    }
                     it.remove();
                     continue;
                 }

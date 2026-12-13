@@ -126,7 +126,8 @@ public final class ScouterClient {
         }
         Entity camera = mc.getCameraEntity() != null ? mc.getCameraEntity() : player;
         Vec3 eye = camera.getEyePosition(1f);
-        Vec3 end = eye.add(camera.getViewVector(1f).scale(PICK_RANGE));
+        double reach = Math.max(PICK_RANGE, ZeroConfig.read(ZeroConfig.SERVER.scouterPingRange, 128));
+        Vec3 end = eye.add(camera.getViewVector(1f).scale(reach));
         HitResult block = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, camera));
         if (block.getType() != HitResult.Type.MISS) end = block.getLocation();
         LivingEntity target = pickEntity(mc, camera, eye, end);

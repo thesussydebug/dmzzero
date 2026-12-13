@@ -226,7 +226,7 @@ public final class KiToss {
         lastCharge = c.charge();
     }
 
-    private record Catch(String kind, float charge) {
+    private record Catch(String kind, float charge, float gain) {
     }
 
     private static MutableComponent caughtLine(Flight f, Catch c) {
@@ -235,22 +235,24 @@ public final class KiToss {
             return Component.translatableWithFallback("message.dmzzero.toss.caught_charge", "Caught %s's ki (charge +%s%%)",
                     thrower, Math.max(1, Math.round(c.charge())));
         }
-        return Component.translatableWithFallback("message.dmzzero.toss.caught", "Caught %s's ki (+%s)", thrower, Math.round(f.amount));
+        return Component.translatableWithFallback("message.dmzzero.toss.caught", "Caught %s's ki (+%s)", thrower, Math.round(c.gain()));
     }
 
     private static Catch give(Flight f, ServerPlayer target, StatsData data) {
         float max = data.getMaxEnergy();
         KiBlastEntity bomb = KiShareService.chargingGenki(target);
-        if (bomb != null && bomb.absorbGenkiDonation(f.amount / Math.max(1f, max))) return new Catch("genki", 0f);
+        if (bomb != null && bomb.absorbGenkiDonation(f.amount / Math.max(1f, max))) return new Catch("genki", 0f, f.amount);
         boolean revived = Transfusion.burst(target, data, f.thrower);
         TossCharge.Bought bought = revived ? TossCharge.NONE : TossCharge.buy(data, f.amount);
         ChargeCancel.bought(target, data, bought.spent());
-        float wanted = data.getResources().getCurrentEnergy() + f.amount - bought.spent();
+        float before = data.getResources().getCurrentEnergy();
+        float wanted = before + f.amount - bought.spent();
         if (wanted > max && ZeroConfig.SERVER.tossPastFull.get()) KiOvercharge.fillPast(target, data, wanted);
         else data.getResources().setCurrentEnergy(Math.min(max, wanted));
+        float gain = Math.max(0f, data.getResources().getCurrentEnergy() - before);
         sync(target);
         String kind = revived ? "transfusion" : bought.added() > 0f ? "charge" : "energy";
-        return new Catch(kind, bought.added());
+        return new Catch(kind, bought.added(), gain);
     }
 
     private static void fizzle(Flight f) {

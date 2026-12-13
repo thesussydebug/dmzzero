@@ -2,6 +2,8 @@ package com.dmzzero.moon;
 
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.compat.DmzPlus;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -38,7 +40,14 @@ public final class MoonLook {
         Level level = player.level();
         if (!MoonState.hasMoon(level) || !level.canSeeSky(player.blockPosition())) return false;
         Vec3 look = player.getLookAngle();
-        return MoonMath.near(new V(look.x, look.y, look.z), level.getTimeOfDay(1f), degrees());
+        V dir = new V(look.x, look.y, look.z);
+        MoonSpot spot = plusSpot(player);
+        return spot != null ? MoonMath.near(dir, spot, degrees()) : MoonMath.near(dir, level.getTimeOfDay(1f), degrees());
+    }
+
+    private static MoonSpot plusSpot(Player player) {
+        if (player.level().isClientSide()) return MoonState.clientSpot();
+        return player.level() instanceof ServerLevel level ? DmzPlus.moonSpot(level, player.getEyePosition()) : null;
     }
 
     private static double degrees() {

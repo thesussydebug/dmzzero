@@ -1,0 +1,35 @@
+{
+  "type": "botanypots:crop",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "botanypots"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.botanyPots"
+    }
+  ],
+  "seed": {
+    "item": "dragonminez:kaioshin_fruit"
+  },
+  "categories": [
+    "dirt",
+    "farmland"
+  ],
+  "growthTicks": 3600,
+  "display": {
+    "type": "botanypots:aging",
+    "block": "dragonminez:kaioshin_fruit_crop"
+  },
+  "drops": [
+    {
+      "chance": 1,
+      "output": {
+        "item": "dragonminez:kaioshin_fruit"
+      },
+      "minRolls": 2,
+      "maxRolls": 2
+    }
+  ]
+}

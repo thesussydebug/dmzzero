@@ -332,7 +332,7 @@ public final class Training {
             return refuse("cannot", "message.dmzzero.training.cannot", "You can't train right now.");
         }
         if (ZeroConfig.SERVER.trainingOnlyInChamber.get() && !ChamberDepths.inChamber(player)) {
-            return refuse("not_here", "message.dmzzero.training.not_here", "Training copies only come in the Hyperbolic Time Chamber.");
+            return refuse("not_here", "message.dmzzero.training.not_here", "Training copies only come in the Time Chamber.");
         }
         return null;
     }
@@ -734,9 +734,9 @@ public final class Training {
     }
 
     public static Result open(ServerPlayer player) {
+        if (cooling(LAST_MENU, player, MENU_COOLDOWN)) return new Result("cooldown", 0, Component.empty());
         Result no = blocked(player);
         if (no != null) return no;
-        if (cooling(LAST_MENU, player, MENU_COOLDOWN)) return new Result("cooldown", 0, Component.empty());
         if (ZeroNetwork.reachable(player)) ZeroNetwork.send(player, menu(player));
         else lines(player, "").forEach(player::sendSystemMessage);
         return new Result("ok", 0, Component.empty());

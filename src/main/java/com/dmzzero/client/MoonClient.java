@@ -51,6 +51,7 @@ public final class MoonClient {
 
     private static void reset() {
         MoonState.setClient(false);
+        MoonState.setClientSpot(null);
         blastAge = -1;
     }
 

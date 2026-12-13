@@ -24,6 +24,7 @@ public final class SenzuBushProvider implements IBlockComponentProvider {
         ClientSenzuBush.Info info = ClientSenzuBush.get(pos, now);
         if (info == null || !info.tracked()) return;
         if (info.hours() == 0) tooltip.add(Component.translatableWithFallback("jade.dmzzero.senzu_bush.ripe", "Ripe").withStyle(ChatFormatting.GREEN));
+        else if (info.hours() == 1) tooltip.add(Component.translatableWithFallback("jade.dmzzero.senzu_bush.growing_one", "Ripe in about an in-game hour"));
         else tooltip.add(Component.translatableWithFallback("jade.dmzzero.senzu_bush.growing", "Ripe in about %s in-game hours", info.hours()));
         if (!info.owner().isEmpty()) tooltip.add(Component.translatableWithFallback("jade.dmzzero.senzu_bush.owner", "Planted by %s", info.owner()));
     }

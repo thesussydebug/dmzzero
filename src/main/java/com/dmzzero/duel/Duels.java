@@ -161,8 +161,8 @@ public final class Duels {
                 Component.translatableWithFallback("message.dmzzero.duel.decline_hover", "Not now")));
         to.sendSystemMessage(msg);
         to.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.8f, 1.2f);
-        from.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.duel.sent", "You challenged %s. They have a minute to answer.",
-                to.getGameProfile().getName()).withStyle(ChatFormatting.GRAY));
+        from.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.duel.sent", "You challenged %s. They have %s seconds to answer.",
+                to.getGameProfile().getName(), ZeroConfig.SERVER.challengeSeconds.get()).withStyle(ChatFormatting.GRAY));
     }
 
     private static boolean rivals(ServerPlayer a, ServerPlayer b) {
@@ -181,12 +181,13 @@ public final class Duels {
 
     public static String accept(ServerPlayer to, ServerPlayer from) {
         long now = to.server.getTickCount();
-        if (!CHALLENGES.take(from.getUUID(), to.getUUID(), now)) return refuseNoChallenge(to, from);
+        if (!CHALLENGES.pending(from.getUUID(), to.getUUID(), now)) return refuseNoChallenge(to, from);
         if (arena(from) != null || arena(to) != null) return refuse(to, "accept_busy", "One of you is already in a duel.");
         if (elsewhere(from) || elsewhere(to)) return refuse(to, "accept_elsewhere", "One of you is in another fight or down right now.");
         if (outOfReach(from, to, ZeroConfig.SERVER.challengeRange.get() * ACCEPT_RANGE_FACTOR)) {
             return refuse(to, "accept_too_far", "%s is too far away now.", from.getGameProfile().getName());
         }
+        CHALLENGES.take(from.getUUID(), to.getUUID(), now);
         start(from, to, now);
         return "ok";
     }
@@ -605,6 +606,12 @@ public final class Duels {
 
     public static boolean keptApart(ServerPlayer a, ServerPlayer b) {
         return arena(a) != arena(b) || Battles.keptApart(a, b);
+    }
+
+    public static boolean countingDown(ServerPlayer a, ServerPlayer b) {
+        Arena arena = arena(a);
+        if (arena != null && arena == arena(b)) return arena.duel.phase(arena.lastTick) != DuelMath.Phase.FIGHTING;
+        return Battles.countingDown(a, b);
     }
 
     public static MutableComponent apartLine(ServerPlayer from, ServerPlayer to) {

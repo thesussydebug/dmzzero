@@ -1,0 +1,33 @@
+{
+  "type": "botanypots:crop",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "botanypots"
+    },
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.botanyPots"
+    }
+  ],
+  "seed": {
+    "item": "dragonminez:senzu_bean_seeds_red"
+  },
+  "categories": [
+    "dirt",
+    "farmland"
+  ],
+  "growthTicks": 3600,
+  "display": {
+    "type": "botanypots:aging",
+    "block": "dragonminez:senzu_red_crop"
+  },
+  "drops": [
+    {
+      "chance": 1,
+      "output": {
+        "item": "dragonminez:senzu_bean_red"
+      }
+    }
+  ]
+}

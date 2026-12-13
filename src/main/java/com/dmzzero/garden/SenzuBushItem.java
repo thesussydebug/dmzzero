@@ -16,8 +16,10 @@ public final class SenzuBushItem extends BlockItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
-        if (player != null && !context.getLevel().isClientSide() && ZeroConfig.SERVER.senzuGarden.get()) {
-            player.displayClientMessage(Component.translatableWithFallback("message.dmzzero.senzu.soil", "A senzu bush goes on farmland."), true);
+        if (player != null && !context.getLevel().isClientSide()) {
+            player.displayClientMessage(ZeroConfig.SERVER.senzuGarden.get()
+                    ? Component.translatableWithFallback("message.dmzzero.senzu.soil", "A senzu bush goes on farmland.")
+                    : Component.translatableWithFallback("message.dmzzero.senzu.off", "This server has the senzu garden turned off."), true);
         }
         return InteractionResult.FAIL;
     }

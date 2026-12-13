@@ -2,9 +2,13 @@ package com.dmzzero.status;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.compat.DmzPlus;
+import com.dmzzero.compat.DmzUltra;
+import com.dmzzero.compat.Links;
 import com.dmzzero.heal.HealSave;
 import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.network.ZeroNetwork;
+import com.dmzzero.potential.PotentialChoice;
 import com.dmzzero.settings.SettingsTree;
 import com.google.common.collect.Iterables;
 import com.google.gson.JsonArray;
@@ -26,7 +30,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class DebugReport {
-    static final int FORMAT = 2;
+    static final int FORMAT = 4;
     private static final long MB = 1024 * 1024;
 
     private DebugReport() {
@@ -39,6 +43,8 @@ public final class DebugReport {
         out.add("dmzzero", zero());
         out.add("environment", environment(server));
         out.add("mods", mods());
+        out.add("links", links());
+        out.add("conflicts", conflicts(server));
         out.add("hooks", hooks());
         out.add("server", server(server));
         out.add("dimensions", dimensions(server));
@@ -88,6 +94,8 @@ public final class DebugReport {
         out.addProperty("found", HookPlugin.bound());
         out.addProperty("total", HookPlugin.hooks());
         out.addProperty("mixinsApplied", HookPlugin.applied());
+        out.addProperty("mixinsRequired", HookPlugin.required());
+        out.addProperty("mixinsOptional", HookPlugin.optional());
         out.add("missed", array(HookPlugin.missed()));
         return out;
     }
@@ -107,6 +115,34 @@ public final class DebugReport {
         return out;
     }
 
+    private static JsonObject links() {
+        JsonObject out = new JsonObject();
+        Links.states().forEach(out::addProperty);
+        return out;
+    }
+
+    private static JsonObject conflicts(MinecraftServer server) {
+        boolean dedicated = server.isDedicatedServer();
+        ModConflicts.Facts facts = facts();
+        JsonObject mods = new JsonObject();
+        for (ModConflicts.Mod mod : ModConflicts.checked(dedicated)) {
+            if (!ModList.get().isLoaded(mod.id())) continue;
+            JsonObject lines = new JsonObject();
+            mod.conflicts().apply(facts).forEach(c -> lines.addProperty(c.key(), c.english()));
+            mods.add(mod.id(), lines);
+        }
+        JsonObject out = new JsonObject();
+        out.add("mods", mods);
+        out.add("notChecked", array(dedicated ? ModConflicts.clientIds() : List.of()));
+        return out;
+    }
+
+    private static ModConflicts.Facts facts() {
+        return new ModConflicts.Facts(DmzUltra.hasPotential(), PotentialChoice.usesUltras(), ZeroConfig.SERVER.moonDestroyable.get(),
+                ZeroConfig.SERVER.moonWithPlus.get(), DmzPlus.drawsMoon(), DmzPlus.sharesMoon(),
+                PotentialChoice.ultraStillOn(), ZeroConfig.SERVER.senzuKeptInBackpacks.get());
+    }
+
     private static JsonObject dimensions(MinecraftServer server) {
         JsonObject out = new JsonObject();
         for (ServerLevel level : server.getAllLevels()) {
@@ -116,6 +152,7 @@ public final class DebugReport {
             d.addProperty("entities", Iterables.size(level.getAllEntities()));
             d.addProperty("healingBlocks", HealSave.get(level).queue().size());
             d.addProperty("healingRefused", WorldHealing.refused(level));
+            d.addProperty("healingLetGo", WorldHealing.letGo(level));
             d.addProperty("healingGivenUp", WorldHealing.givenUp(level));
             out.add(level.dimension().location().toString(), d);
         }
@@ -128,6 +165,7 @@ public final class DebugReport {
         out.addProperty("timing", TickCost.timing());
         out.addProperty("windowTicks", report.ticks());
         out.addProperty("dmzZeroMs", round(report.totalMs()));
+        out.addProperty("serverMs", round(report.wholeMs()));
         JsonObject ms = new JsonObject();
         for (TickWindow.Part part : report.parts()) ms.addProperty(part.name(), round(part.ms()));
         out.add("ms", ms);

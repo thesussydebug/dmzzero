@@ -5,8 +5,10 @@ import java.util.function.Predicate;
 
 public final class OptionalMods {
     private static final Map<String, String> PACKAGES = Map.of(
+            "com.chaosthedude.explorerscompass.", "explorerscompass",
             "com.dmzrevamp.", "dmzrevamp",
             "com.yami.dmzsparking.", "dmzsparking",
+            "net.blay09.mods.waystones.", "waystones",
             "net.p3pp3rf1y.sophisticatedcore.", "sophisticatedcore");
 
     private OptionalMods() {

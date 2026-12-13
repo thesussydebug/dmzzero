@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Set;
 
 public enum ResetPart {
-    POTENTIAL("potential", "awakened"),
+    POTENTIAL("potential", "awakened", "potentialLog"),
     RIVAL("rival"),
     RECORDS("duels", "battles"),
     DIARY("diary", "formTime"),

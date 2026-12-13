@@ -1,5 +1,7 @@
 package com.dmzzero.status;
 
+import net.minecraft.SharedConstants;
+
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Locale;
@@ -22,7 +24,7 @@ public final class StatusText {
     }
 
     public static String seconds(int ticks) {
-        return BigDecimal.valueOf(ticks).divide(BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
+        return BigDecimal.valueOf(ticks).divide(BigDecimal.valueOf(SharedConstants.TICKS_PER_SECOND)).stripTrailingZeros().toPlainString();
     }
 
     public static String names(Collection<String> names) {

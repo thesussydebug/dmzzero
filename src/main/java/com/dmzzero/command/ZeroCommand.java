@@ -34,11 +34,11 @@ public enum ZeroCommand {
     POTENTIAL("potential", "potential", false, "Your Potential", "/dmzzero potential"),
     CHAMBER("chamber", "chamber", false, "Your time left in the Time Chamber", "/dmzzero chamber"),
     MOON("moon", "moon", false, "Whether the moon is up, and when it comes back", "/dmzzero moon"),
-    PATTERN("pattern", "pattern", false, "Pick the clothing patterns Shenron granted you", "/dmzzero pattern", "/dmzzero pattern pick <pattern>"),
+    PATTERN("pattern", "pattern", false, "Pick the clothing patterns a dragon granted you", "/dmzzero pattern", "/dmzzero pattern pick <pattern>"),
     PUNCH_CHAMPION("pmchampion", "punchChampion", false, "The hardest hit on any Punch Machine", "/dmzzero pmchampion"),
     HEAL("heal", "heal", false, "How many broken blocks here are waiting to heal", "/dmzzero heal"),
-    STATUS("status", null, true, "Versions, hooks, players, settings, tick time and mod conflicts",
-            "/dmzzero status [players|settings|ticks|conflicts]"),
+    STATUS("status", null, true, "Version, players online, settings and tick time",
+            "/dmzzero status [settings|ticks]"),
     INSPECT("inspect", "inspect", true, "Everything DMZ Zero keeps on a player", "/dmzzero inspect <player>"),
     BACKUP("backup", "backup", true, "List, take or restore a player's character backups",
             "/dmzzero backup list|now <player>", "/dmzzero backup restore <player> <number>"),
@@ -51,7 +51,9 @@ public enum ZeroCommand {
             "/dmzzero heal now|forget|wish", "/dmzzero heal who|show [radius]", "/dmzzero heal player <player>"),
     RIVAL_OTHERS("rival", "rivalOthers", true, "See or clear a player's rival", "/dmzzero rival <player> [clear]"),
     TODAY_OTHERS("today", "todayOthers", true, "A player's training diary for today", "/dmzzero today <player>"),
-    POTENTIAL_OTHERS("potential", "potentialOthers", true, "See or set a player's Potential", "/dmzzero potential <player> [set <value>]"),
+    GARDEN_OTHERS("garden", "gardenOthers", true, "What a player has growing, online or not", "/dmzzero garden <player>"),
+    POTENTIAL_OTHERS("potential", "potentialOthers", true, "See or set a player's Potential, or grant its wish",
+            "/dmzzero potential <player> [set <value>]", "/dmzzero potential wish"),
     CHAMBER_OPS("chamber", "chamberOps", true, "See, reset or add to a player's Time Chamber days, or grant its wish",
             "/dmzzero chamber <player> [reset|add <days>]", "/dmzzero chamber wish"),
     MOON_OPS("moon", "moonOps", true, "Destroy or bring back the moon, or grant its wish", "/dmzzero moon destroy|restore|wish"),
@@ -119,8 +121,13 @@ public enum ZeroCommand {
         return src.hasPermission(level());
     }
 
+    private boolean anyAllowed(CommandSourceStack src) {
+        for (ZeroCommand c : values()) if (c.literal.equals(literal) && c.allowed(src)) return true;
+        return false;
+    }
+
     public LiteralArgumentBuilder<CommandSourceStack> node() {
-        return Commands.literal(literal).requires(this::allowed);
+        return Commands.literal(literal).requires(this::anyAllowed);
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> root() {

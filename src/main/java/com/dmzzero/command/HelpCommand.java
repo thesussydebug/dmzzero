@@ -135,7 +135,7 @@ public final class HelpCommand {
         return Component.translatableWithFallback("command.dmzzero.help." + c.helpKey(), c.summary());
     }
 
-    private static int send(CommandSourceStack src, List<Component> lines) {
+    public static int send(CommandSourceStack src, List<Component> lines) {
         for (Component line : lines) src.sendSuccess(() -> line, false);
         return lines.size();
     }

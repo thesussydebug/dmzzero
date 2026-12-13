@@ -80,6 +80,8 @@ public final class WorldHealing {
     private static int fell;
     private static int landed;
     private static final Map<ResourceKey<Level>, Integer> REFUSED_WHILE_FULL = new HashMap<>();
+    private static final Map<ResourceKey<Level>, Integer> LET_GO = new HashMap<>();
+    private static boolean makeRoomOff;
     private static final Map<ResourceKey<Level>, Integer> GIVEN_UP = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long> AT_WISH_RATE_UNTIL = new HashMap<>();
     private static int wishes;
@@ -103,11 +105,44 @@ public final class WorldHealing {
     }
 
     private static boolean room(ServerLevel level, long pos) {
-        return room(HealSave.get(level).queue(), pos);
+        HealSave save = HealSave.get(level);
+        HealQueue q = save.queue();
+        int max = ZeroConfig.SERVER.healMaxBlocks.get();
+        if (HealMath.room(q.pending(pos), q.size(), max)) return true;
+        if (max <= 0 || makeRoomOff || !ZeroConfig.SERVER.healMakeRoom.get()) return false;
+        letGo(level, save, HealMath.letGoBatch(max), pos);
+        return HealMath.room(q.pending(pos), q.size(), max);
     }
 
-    private static boolean room(HealQueue q, long pos) {
-        return HealMath.room(q.pending(pos), q.size(), ZeroConfig.SERVER.healMaxBlocks.get());
+    private static void letGo(ServerLevel level, HealSave save, int count, long near) {
+        List<BlockPos> from = new ArrayList<>();
+        from.add(BlockPos.of(near));
+        for (ServerPlayer p : level.players()) from.add(p.blockPosition());
+        long[] gone = save.queue().letGo(count, p -> nearest(from, p));
+        for (long p : gone) save.waits().done(p);
+        save.setDirty();
+        if (LET_GO.merge(level.dimension(), gone.length, Integer::sum) == gone.length) {
+            DMZZero.LOG.warn("World healing in {} is full ({} blocks, [world.healing] maxBlocks). The {} damaged blocks farthest from players were let go to make room; they stay as they are.",
+                    level.dimension().location(), ZeroConfig.SERVER.healMaxBlocks.get(), gone.length);
+        }
+    }
+
+    private static double nearest(List<BlockPos> from, long pos) {
+        int x = BlockPos.getX(pos), z = BlockPos.getZ(pos);
+        double best = Double.MAX_VALUE;
+        for (BlockPos f : from) {
+            double dx = x - f.getX(), dz = z - f.getZ();
+            best = Math.min(best, dx * dx + dz * dz);
+        }
+        return best;
+    }
+
+    public static int letGo(ServerLevel level) {
+        return LET_GO.getOrDefault(level.dimension(), 0);
+    }
+
+    public static void setMakeRoomOff(boolean off) {
+        makeRoomOff = off;
     }
 
     public static void record(ServerLevel level, BlockPos pos, BlockState before, BlockState after, boolean kiBlast, UUID by) {
@@ -133,7 +168,7 @@ public final class WorldHealing {
     private static boolean remember(ServerLevel level, BlockPos pos, BlockState before, BlockState after, UUID by) {
         long p = pos.asLong();
         HealSave save = HealSave.get(level);
-        if (!room(save.queue(), p)) {
+        if (!room(level, p)) {
             refuse(level);
             return false;
         }
@@ -432,6 +467,7 @@ public final class WorldHealing {
         AttachedBlocks.end();
         AT_WISH_RATE_UNTIL.clear();
         REFUSED_WHILE_FULL.clear();
+        LET_GO.clear();
         GIVEN_UP.clear();
     }
 
@@ -572,6 +608,12 @@ public final class WorldHealing {
                     "%s damaged blocks here weren't remembered since the server started, because the list was full (maxBlocks %s). They won't heal.",
                     refused, max).withStyle(ChatFormatting.YELLOW), false);
         }
+        int letGo = letGo(level);
+        if (letGo > 0) {
+            src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.let_go",
+                    "%s damaged blocks far from everyone were let go since the server started, to make room for new damage. They won't heal.",
+                    letGo).withStyle(ChatFormatting.YELLOW), false);
+        }
         int givenUp = givenUp(level);
         if (givenUp > 0) {
             src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.given_up",
@@ -585,10 +627,15 @@ public final class WorldHealing {
     }
 
     private static int now(CommandSourceStack src) {
+        if (!healingOn(src)) return 0;
         int n = hurryEverything(src.getLevel());
         src.sendSuccess(() -> Component.translatableWithFallback("dmzzero.heal.now", "%s damaged blocks here start coming back now.", n)
                 .withStyle(ChatFormatting.GREEN), true);
         return n;
+    }
+
+    public static boolean waiting(ServerLevel level) {
+        return HealSave.get(level).queue().size() > 0;
     }
 
     public static int wish(ServerLevel level) {
@@ -607,6 +654,7 @@ public final class WorldHealing {
     }
 
     private static int wished(CommandSourceStack src) {
+        if (!healingOn(src)) return 0;
         int n = wish(src.getLevel());
         Component line = n > 0
                 ? Component.translatableWithFallback("dmzzero.heal.wish", "The land heals: %s damaged blocks here are coming back.", n).withStyle(ChatFormatting.GREEN)

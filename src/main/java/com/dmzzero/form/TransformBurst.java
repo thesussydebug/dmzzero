@@ -2,8 +2,13 @@ package com.dmzzero.form;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.beam.BeamDeflect;
+import com.dmzzero.beam.BeamMath;
+import com.dmzzero.beam.BeamMath.V;
+import com.dmzzero.beam.CombinedBeams;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.common.init.entities.ki.KiBlastEntity;
+import com.dragonminez.common.init.entities.ki.KiWaveEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -28,7 +33,7 @@ public final class TransformBurst {
     private TransformBurst() {
     }
 
-    public record Burst(UUID who, int tier, double radius, int pushed, int blasts) {
+    public record Burst(UUID who, int tier, double radius, int pushed, int blasts, int beams) {
     }
 
     public static Burst burst(ServerPlayer player, int tier) {
@@ -53,8 +58,23 @@ public final class TransformBurst {
             pushed++;
         }
         int blasts = ZeroConfig.SERVER.burstBlasts.get() ? throwBack(level, player, box, c) : 0;
+        int beams = ZeroConfig.SERVER.burstBeams.get() ? turnBeams(level, player, radius) : 0;
         bursts++;
-        return new Burst(player.getUUID(), BurstMath.tier(tier), radius, pushed, blasts);
+        return new Burst(player.getUUID(), BurstMath.tier(tier), radius, pushed, blasts, beams);
+    }
+
+    private static int turnBeams(ServerLevel level, ServerPlayer player, double radius) {
+        V at = new V(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());
+        double ratio = ZeroConfig.SERVER.burstBeamRatio.get();
+        int n = 0;
+        for (KiWaveEntity wave : CombinedBeams.waves(level)) {
+            V from = new V(wave.getX(), wave.getY(), wave.getZ());
+            V dir = BeamMath.direction(wave.getXRot(), wave.getYRot());
+            if (!BurstMath.reaches(from, dir, wave.getBeamLength(), at, radius) || !BeamDeflect.canTurnAside(wave, player, ratio)) continue;
+            BeamDeflect.deflect(wave, player);
+            n++;
+        }
+        return n;
     }
 
     private static int throwBack(ServerLevel level, ServerPlayer player, AABB box, Vec3 c) {

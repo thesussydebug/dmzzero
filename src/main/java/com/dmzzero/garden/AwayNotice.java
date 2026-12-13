@@ -116,7 +116,7 @@ public final class AwayNotice {
         CompoundTag root = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT);
         if (!root.contains(LEFT_AT)) return List.of();
         long left = root.getLong(LEFT_AT);
-        return Growth.of(player).stream()
+        return Growth.of(player.server, player.getUUID()).stream()
                 .filter(g -> SenzuMath.becameReady(g.readyAt(), left, g.level().getGameTime()))
                 .sorted(Comparator.comparingLong(Growth::readyAt))
                 .toList();

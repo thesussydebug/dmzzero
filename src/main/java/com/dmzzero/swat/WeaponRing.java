@@ -1,13 +1,12 @@
 package com.dmzzero.swat;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.Hits;
 import com.dmzzero.ZeroConfig;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -34,14 +33,10 @@ public final class WeaponRing {
     public static void onDamage(LivingDamageEvent event) {
         LivingEntity target = event.getEntity();
         if (!(target.level() instanceof ServerLevel level) || !ZeroConfig.SERVER.weaponRing.get()) return;
-        if (!(event.getSource().getDirectEntity() instanceof LivingEntity attacker) || !melee(event.getSource()) || !armed(attacker)) return;
+        if (!(event.getSource().getDirectEntity() instanceof LivingEntity attacker) || !Hits.melee(event.getSource()) || !armed(attacker)) return;
         if (!SwatMath.strongEnough(event.getAmount(), target.getMaxHealth(), ZeroConfig.SERVER.weaponRingMaxShare.get())) return;
         if (!farStronger(target, attacker)) return;
         ring(level, target, attacker);
-    }
-
-    private static boolean melee(DamageSource source) {
-        return source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO);
     }
 
     private static boolean armed(LivingEntity attacker) {

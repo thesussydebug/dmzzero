@@ -110,6 +110,8 @@ public final class BackupCommand {
         String result = Backups.restore(player, backup);
         switch (result) {
             case "restored" -> src.sendSuccess(() -> t("restored", "Restored backup %s of %s. How they were before it is now backup 1", number, name(player)), true);
+            case "restoredNoCopy" -> src.sendSuccess(() -> t("restoredNoCopy", "Restored backup %s of %s. They had no character, so nothing was copied first",
+                    number, name(player)), true);
             case "fused" -> src.sendFailure(t("fused", "%s is fused right now", name(player)));
             case "fighting" -> src.sendFailure(t("fighting", "%s is in a fight right now", name(player)));
             case "dead" -> src.sendFailure(t("dead", "%s is dead right now", name(player)));

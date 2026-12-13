@@ -167,8 +167,9 @@ public final class RockLift implements Spell {
     public void end(ServerPlayer caster, long now) {
         Cluster held = HOLDS.remove(caster.getUUID());
         if (held != null) {
+            int n = held.rocks.size();
             crumble(held);
-            tell(caster, "crumbled", "The rock crumbles.", false);
+            crumbled(caster, n);
         }
     }
 
@@ -316,10 +317,15 @@ public final class RockLift implements Spell {
                 String end = keep(c);
                 if (end == null) continue;
                 it.remove();
+                int n = c.rocks.size();
                 crumble(c);
                 lastEnd = end;
-                if ("out_of_ki".equals(end)) tell(c.caster, end, "Out of ki. The rock crumbles.", false);
-                else if (!"lost".equals(end) && !"gone".equals(end)) tell(c.caster, "crumbled", "The rock crumbles.", false);
+                if ("out_of_ki".equals(end)) {
+                    if (n > 1) tell(c.caster, "out_of_ki_many", "Out of ki. The %s rocks crumble.", false, n);
+                    else tell(c.caster, end, "Out of ki. The rock crumbles.", false);
+                } else if (!"lost".equals(end) && !"gone".equals(end)) {
+                    crumbled(c.caster, n);
+                }
             }
         }
         if (!FLYING.isEmpty()) FLYING.removeIf(RockLift::fly);
@@ -459,6 +465,11 @@ public final class RockLift implements Spell {
 
     private static String tell(ServerPlayer caster, String why, String english, boolean bright, Object... args) {
         return SpellKit.tell(caster, "rock", why, english, bright, args);
+    }
+
+    private static void crumbled(ServerPlayer caster, int n) {
+        if (n > 1) tell(caster, "crumbled_many", "The %s rocks crumble.", false, n);
+        else tell(caster, "crumbled", "The rock crumbles.", false);
     }
 
     private static int rocks() {

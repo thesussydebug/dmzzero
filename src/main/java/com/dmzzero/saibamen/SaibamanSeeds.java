@@ -37,6 +37,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -111,7 +112,10 @@ public final class SaibamanSeeds {
     }
 
     public static String plant(ServerPlayer player, ServerLevel level, BlockPos soil, Direction face, ItemStack stack) {
-        if (!ZeroConfig.SERVER.saibamanSeeds.get()) return "off";
+        if (!ZeroConfig.SERVER.saibamanSeeds.get()) {
+            tell(player, "message.dmzzero.saibaman.off", "This server has Saibaman seeds turned off.");
+            return "off";
+        }
         if (face != Direction.UP) return "face";
         if (!soil(level.getBlockState(soil))) return "soil";
         BlockPos above = soil.above();
@@ -196,16 +200,19 @@ public final class SaibamanSeeds {
         if (e == null) return null;
         if (e.isRemoved() || level.getEntity(e.getUUID()) != e) {
             DMZZero.LOG.info("A Saibaman from a seed at {} wasn't let into the world ({}); the seed pops back out", soil.above(), e.getRemovalReason());
+            tellOwner(level, owner, soil, "message.dmzzero.saibaman.refused", "The Saibaman wouldn't come out here, so the seed popped back out.");
             return null;
         }
         e.getPersistentData().putBoolean(SPROUTED, true);
         crumbs(level, soil, 30);
         level.playSound(null, soil, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.HOSTILE, 1.2f, 0.6f);
-        ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
-        if (p != null && p.level() == level && p.distanceToSqr(e) < WATCHER_RANGE * WATCHER_RANGE) {
-            tell(p, "message.dmzzero.saibaman.sprouted", "A Saibaman climbs out of the ground!");
-        }
+        tellOwner(level, owner, soil, "message.dmzzero.saibaman.sprouted", "A Saibaman climbs out of the ground!");
         return e;
+    }
+
+    private static void tellOwner(ServerLevel level, UUID owner, BlockPos soil, String key, String english) {
+        ServerPlayer p = level.getServer().getPlayerList().getPlayer(owner);
+        if (p != null && p.level() == level && p.distanceToSqr(Vec3.atCenterOf(soil.above())) < WATCHER_RANGE * WATCHER_RANGE) tell(p, key, english);
     }
 
     private static void stir(ServerLevel level, BlockPos soil, long left, long now) {

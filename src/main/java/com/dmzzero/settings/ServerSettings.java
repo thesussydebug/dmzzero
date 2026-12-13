@@ -2,7 +2,7 @@ package com.dmzzero.settings;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
-import com.dmzzero.moon.MoonWish;
+import com.dmzzero.ZeroWishes;
 import com.dmzzero.network.ServerSettingsS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
@@ -138,7 +138,7 @@ public final class ServerSettings {
     }
 
     private static void sendToAll(MinecraftServer server) {
-        MoonWish.update();
+        ZeroWishes.refresh();
         ServerSettingsS2C msg = ServerSettingsS2C.of(ZeroConfig.SERVER_SPEC);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) ZeroNetwork.send(player, msg);
     }

@@ -24,10 +24,12 @@ public final class GoldenOozaru {
 
     public static boolean autoCharges(Player player, StatsData data, boolean lookingAtFakeMoon) {
         if (player == null || data == null || !ZeroConfig.read(ZeroConfig.SERVER.moonGoldenByMoon, false)) return false;
-        if (data.getStatus().getSelectedAction() != ActionMode.FORM || data.getCharacter().hasActiveStackForm()) return false;
-        FormConfig.FormData active = data.getCharacter().getActiveFormData();
-        if (active == null || !"oozaru".equalsIgnoreCase(active.getName())) return false;
+        if (data.getStatus().getSelectedAction() != ActionMode.FORM || data.getCharacter().hasActiveStackForm() || !fromOozaru(data)) return false;
         return golden(TransformationsHelper.getNextAvailableForm(data)) && (MoonLook.byMoon(player) || lookingAtFakeMoon);
+    }
+
+    static boolean fromOozaru(StatsData data) {
+        return TransformationsHelper.isOozaruForm(data.getCharacter().getActiveFormData());
     }
 
     private static boolean moonInSight(Player player) {
@@ -36,14 +38,14 @@ public final class GoldenOozaru {
 
     public static boolean mayCharge(Player player, StatsData data) {
         if (!gated(TransformationsHelper.getNextAvailableForm(data))) return TransformationsHelper.shouldAutoChargeOozaru(player, data);
-        if (moonInSight(player)) return true;
+        if (fromOozaru(data) || moonInSight(player)) return true;
         refused++;
         return false;
     }
 
-    public static boolean refusesInstant(FormConfig.FormData form) {
+    public static boolean refusesInstant(FormConfig.FormData form, StatsData data) {
         if (TransformationsHelper.isOozaruForm(form)) return true;
-        if (!gated(form)) return false;
+        if (!gated(form) || fromOozaru(data)) return false;
         refused++;
         return true;
     }

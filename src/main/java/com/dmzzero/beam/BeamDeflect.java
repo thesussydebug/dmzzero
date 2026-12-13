@@ -4,6 +4,7 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.mixin.KiWaveAccess;
+import com.dragonminez.common.combat.logic.player.TargetHelper;
 import com.dragonminez.common.init.entities.ki.KiWaveEntity;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
@@ -52,10 +53,20 @@ public final class BeamDeflect {
         StatsData d = stats(defender);
         if (d == null || !d.getStatus().isBlocking() || d.getStatus().isKnockedDown() || d.getStatus().isStunned()) return false;
         if (!facesTheBeam(wave, defender)) return false;
-        StatsData o = owner instanceof Player p ? stats(p) : null;
-        if (o != null && o.getStatus().isHasCreatedCharacter()) {
-            return DeflectMath.strongerBy(d.getBattlePower(), o.getBattlePower(), ZeroConfig.SERVER.deflectRatio.get());
-        }
+        return outpowers(wave, defender, d, ZeroConfig.SERVER.deflectRatio.get());
+    }
+
+    public static boolean canTurnAside(KiWaveEntity wave, ServerPlayer player, double ratio) {
+        if (!player.isAlive() || wave.isRemoved() || !wave.isFiring() || wave.isClashLocked() || wasDeflected(wave)) return false;
+        Entity owner = wave.getOwner();
+        if (owner == player || owner instanceof Player p && TargetHelper.areFriendlyPlayers(player, p)) return false;
+        StatsData d = stats(player);
+        return d != null && outpowers(wave, player, d, ratio);
+    }
+
+    private static boolean outpowers(KiWaveEntity wave, ServerPlayer defender, StatsData d, double ratio) {
+        StatsData o = wave.getOwner() instanceof Player p ? stats(p) : null;
+        if (o != null && o.getStatus().isHasCreatedCharacter()) return DeflectMath.strongerBy(d.getBattlePower(), o.getBattlePower(), ratio);
         return DeflectMath.weakHit(wave.getDamagePerHit(), defender.getMaxHealth(), ZeroConfig.SERVER.deflectShare.get());
     }
 

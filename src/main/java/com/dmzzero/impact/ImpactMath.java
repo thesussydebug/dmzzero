@@ -96,10 +96,14 @@ public final class ImpactMath {
         return Math.max(0, Math.min(1, mastery / cap));
     }
 
-    public static float stormTarget(int tier, float factor) {
+    public static float stormTarget(int tier, float factor, float strength) {
         if (tier < STORM_FROM_TIER) return 0f;
         float f = Math.max(0f, Math.min(1f, factor));
-        return (tier >= 5 ? 1f : 0.7f) * f;
+        return Math.min(1f, (tier >= 5 ? 1f : 0.7f) * f * Math.max(0f, strength));
+    }
+
+    public static int scaled(int count, double strength) {
+        return Math.max(1, (int) Math.round(count * strength));
     }
 
     public static float thunder(float storm, int tier) {

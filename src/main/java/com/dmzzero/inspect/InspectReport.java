@@ -26,7 +26,7 @@ public final class InspectReport {
         return new Line(K + key, fallback, List.of(args));
     }
 
-    public record Facts(String name, boolean online, String race, String form, int potential, boolean awakened,
+    public record Facts(String name, boolean online, Object race, Object form, int potential, boolean awakened,
                         String rival, int rivalWins, int rivalLosses, String rivalSince, boolean rivalShadow,
                         int duelWins, int duelLosses, int duelDraws, int battlesPlayed, int battlesWon, int battleKos,
                         List<String> knownKi, int firstForms, int fusions, boolean destructionOff, boolean realmReturn,
@@ -39,8 +39,8 @@ public final class InspectReport {
         public static final class Builder {
             private final String name;
             private boolean online;
-            private String race = "";
-            private String form = "";
+            private Object race = "";
+            private Object form = "";
             private int potential;
             private boolean awakened;
             private String rival;
@@ -68,7 +68,7 @@ public final class InspectReport {
                 this.name = name;
             }
 
-            public Builder online(String race, String form) {
+            public Builder online(Object race, Object form) {
                 this.online = true;
                 this.race = race == null ? "" : race;
                 this.form = form == null ? "" : form;
@@ -161,7 +161,7 @@ public final class InspectReport {
         List<Line> out = new ArrayList<>();
         out.add(line("header", "DMZ Zero: %s", f.name()));
         out.add(f.online()
-                ? line("online", "Online. Race: %s, form: %s.", capitalize(f.race()), f.form().isEmpty() ? "base" : f.form())
+                ? line("online", "Online. Race: %s, form: %s.", f.race(), f.form())
                 : line("offline", "Offline: showing their saved data only."));
 
         if (Potential.isValid(f.potential())) {

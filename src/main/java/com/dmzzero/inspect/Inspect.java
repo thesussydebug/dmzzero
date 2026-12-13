@@ -10,6 +10,7 @@ import com.dmzzero.duel.DuelMath;
 import com.dmzzero.duel.Duels;
 import com.dmzzero.fusion.FusionRecord;
 import com.dmzzero.impact.FirstForms;
+import com.dmzzero.impact.FirstMoment;
 import com.dmzzero.impact.ImpactData;
 import com.dmzzero.potential.Awakening;
 import com.dmzzero.potential.PotentialData;
@@ -130,7 +131,11 @@ public final class Inspect {
 
     private static void live(InspectReport.Facts.Builder f, ServerPlayer p) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
-        f.online(data == null ? "" : data.getCharacter().getRaceName(), data == null ? "" : data.getCharacter().getActiveForm());
+        String race = data == null ? "" : data.getCharacter().getRaceName(), form = data == null ? "" : data.getCharacter().getActiveForm();
+        Component raceName = Component.translatableWithFallback("race.dragonminez." + race, InspectReport.capitalize(race));
+        Component formName = form == null || form.isEmpty() ? Component.translatableWithFallback("race.dragonminez.base", "base")
+                : FirstMoment.formName(race, data.getCharacter().getActiveFormGroup(), form, false);
+        f.online(raceName, formName);
         String opponent = Duels.opponentName(p);
         if (opponent != null) f.now(InspectReport.nowDuel(opponent));
         if (Battles.involved(p)) f.now(InspectReport.nowBattle());

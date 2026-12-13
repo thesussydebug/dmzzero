@@ -1,5 +1,6 @@
 package com.dmzzero.form;
 
+import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.swat.SwatMath;
 
 public final class BurstMath {
@@ -40,5 +41,15 @@ public final class BurstMath {
 
     public static boolean ready(long now, long until) {
         return now >= until;
+    }
+
+    public static boolean reaches(V from, V dir, double length, V at, double radius) {
+        double dl = dir.length();
+        if (!(dl > 1e-9) || !(length > 0) || !(radius > 0) || !Double.isFinite(length) || !Double.isFinite(radius)) return false;
+        V unit = dir.scale(1 / dl);
+        double along = at.sub(from).dot(unit);
+        if (!(along > 0)) return false;
+        V near = from.add(unit.scale(Math.min(along, length)));
+        return at.sub(near).length() <= radius;
     }
 }

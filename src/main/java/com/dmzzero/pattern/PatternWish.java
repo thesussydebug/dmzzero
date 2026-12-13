@@ -1,32 +1,24 @@
 package com.dmzzero.pattern;
 
-import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.ZeroWishes;
-import com.dragonminez.common.wish.DragonWishRegistry;
 import com.dragonminez.common.wish.Wish;
 import com.dragonminez.common.wish.wishes.CommandWish;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class PatternWish {
     public static final String NAME = "Clothing patterns of your choice";
-    static final String DRAGON = "shenron";
     static final String COMMAND = "execute as %player% at @s run dmzzero pattern wish";
 
     private PatternWish() {
     }
 
-    @SubscribeEvent
-    public static void onServerStarted(ServerStartedEvent event) {
-        addTo();
+    public static ZeroWishes.Offer offer() {
+        if (!ZeroConfig.SERVER.patternWish.get()) return null;
+        return new ZeroWishes.Offer(wish(), ZeroConfig.SERVER.patternWishDragons.get());
     }
 
     public static void addTo() {
-        if (DragonWishRegistry.getServerWishes() == null || !ZeroConfig.SERVER_SPEC.isLoaded() || !ZeroConfig.SERVER.patternWish.get()) return;
-        if (ZeroWishes.add(wish(), DRAGON) > 0) DMZZero.LOG.info("Added the clothing pattern wish to Shenron");
+        ZeroWishes.refresh();
     }
 
     static Wish wish() {

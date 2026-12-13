@@ -1,11 +1,13 @@
 package com.dmzzero;
 
+import com.dmzzero.compat.DmzPlus;
 import com.dmzzero.garden.Compost;
 import com.dmzzero.network.KiBlastChannel;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.settings.ConfigFiles;
 import com.dmzzero.settings.ServerSettings;
 import com.dmzzero.settings.SettingCondition;
+import com.dmzzero.status.GeckoCheck;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -31,6 +33,8 @@ public final class DMZZero {
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ZeroConfig.CLIENT_SPEC, ConfigFiles.CLIENT);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(ServerSettings::onReload);
         if (FMLEnvironment.dist == Dist.CLIENT && ModList.get().isLoaded("appleskin")) com.dmzzero.client.AppleSkinCompat.register();
+        DmzPlus.listen();
+        GeckoCheck.register();
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.SettingsScreen.register();
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.PerServer.register();
     }
@@ -40,6 +44,7 @@ public final class DMZZero {
         event.enqueueWork(KiBlastChannel::register);
         event.enqueueWork(Compost::register);
         event.enqueueWork(SettingCondition::register);
+        event.enqueueWork(com.dmzzero.compat.Waystones::listen);
         event.enqueueWork(() -> {
             if (com.dmzzero.magic.GlindMagic.install()) LOG.info("DMZ Zero: Glinds can cast spells");
         });
