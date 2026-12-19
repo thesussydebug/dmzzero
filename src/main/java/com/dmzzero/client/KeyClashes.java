@@ -33,9 +33,9 @@ public final class KeyClashes {
         for (int i = 0; i < all.length; i++) {
             for (int j = i + 1; j < all.length; j++) {
                 KeyMapping ours = ours(all[i]) ? all[i] : ours(all[j]) ? all[j] : null;
-                if (ours == null || all[i].isUnbound() || !all[i].same(all[j])) continue;
+                if (ours == null || all[i].isUnbound() || !all[i].same(all[j]) || apart(all[i], all[j])) continue;
                 KeyMapping other = ours == all[i] ? all[j] : all[i];
-                if (MINIGAMES.equals(other.getCategory())) continue;
+                if (MINIGAMES.equals(other.getCategory()) || ours.getKeyConflictContext() instanceof TrainingContext t && t.idle()) continue;
                 out.add(Component.translatableWithFallback("message.dmzzero.keys.clash",
                                 "%s and %s (%s) are both on %s, so one press does both. Change one in Options, Controls, Key Binds.",
                                 Component.translatable(ours.getName()), Component.translatable(other.getName()),
@@ -44,6 +44,10 @@ public final class KeyClashes {
             }
         }
         return out;
+    }
+
+    private static boolean apart(KeyMapping a, KeyMapping b) {
+        return a.getKeyConflictContext() instanceof TrainingContext x && b.getKeyConflictContext() instanceof TrainingContext y && !x.conflicts(y);
     }
 
     private static boolean ours(KeyMapping key) {

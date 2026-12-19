@@ -2,6 +2,7 @@ package com.dmzzero.client;
 
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.blast.BlastAttack;
+import com.dmzzero.chamber.TrainingOwner;
 import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.moon.SummonerGone;
 import com.dmzzero.music.FightTrack;
@@ -454,6 +455,7 @@ public final class SettingsScreen extends Screen {
         if (value instanceof MasteryPlace place) return Component.translatableWithFallback(place.key(), place.english());
         if (value instanceof BlastAttack attack) return Component.translatableWithFallback(attack.key(), attack.english());
         if (value instanceof SummonerGone rule) return Component.translatableWithFallback(rule.key(), rule.english());
+        if (value instanceof TrainingOwner owner) return Component.translatableWithFallback(owner.key(), owner.english());
         return Component.literal(SettingsText.show(value));
     }
 

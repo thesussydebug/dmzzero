@@ -1,6 +1,7 @@
 package com.dmzzero.transmission;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.Spots;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.ChamberTime;
 import com.dmzzero.lift.Arenas;
@@ -20,7 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -123,8 +123,8 @@ public final class Shoulders {
             Vec3 at = traveller.position();
             ShoulderMath.Spot s = ShoulderMath.beside(h.dx(), h.dy(), h.dz(), reach);
             Vec3 spot = at.add(s.x(), 0, s.z());
-            if (free(to, p, spot)) at = spot;
-            move(p, to, at, traveller.getYRot());
+            if (Spots.free(to, p, spot)) at = spot;
+            Spots.move(p, to, at, traveller.getYRot());
             ITTeleportHelper.arriveVfx(p, MainSounds.TP.get());
             reseat(h.riders(), p, to, true);
             tell(p, "brought", "%s took you along.", true, traveller.getDisplayName());
@@ -161,7 +161,7 @@ public final class Shoulders {
             if (r.isRemoved() || !r.isAlive() || r.getVehicle() == carrier) continue;
             String why = ShoulderMath.reason(Arenas.holds(r) || Arenas.holds(carrier), keptInOtherworld(r, to), chamberShut(r, to));
             if ("ok".equals(why)) {
-                move(r, to, carrier.position(), carrier.getYRot());
+                Spots.move(r, to, carrier.position(), carrier.getYRot());
                 if (r.level() != to) why = "refused";
             }
             if (!"ok".equals(why)) {
@@ -217,14 +217,6 @@ public final class Shoulders {
         StatsDeltaSync.markDirty(traveller);
     }
 
-    private static void move(ServerPlayer p, ServerLevel to, Vec3 at, float yaw) {
-        if (p.isPassenger()) p.stopRiding();
-        if (p instanceof FakePlayer) p.moveTo(at.x, at.y, at.z, yaw, p.getXRot());
-        else p.teleportTo(to, at.x, at.y, at.z, yaw, p.getXRot());
-        p.fallDistance = 0;
-        p.setDeltaMovement(Vec3.ZERO);
-    }
-
     private static void seat(ServerPlayer rider, ServerPlayer carrier) {
         if (!rider.startRiding(carrier, true)) return;
         CarrierView.tell(carrier);
@@ -238,11 +230,6 @@ public final class Shoulders {
         if (!p.isAlive() || p.isSpectator() || p.isSleeping() || Arenas.holds(p)) return false;
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, p).orElse(null);
         return data == null || !data.getStatus().isStunned();
-    }
-
-    private static boolean free(ServerLevel level, ServerPlayer p, Vec3 at) {
-        return level.isLoaded(net.minecraft.core.BlockPos.containing(at))
-                && level.noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(at));
     }
 
     private static void tell(ServerPlayer player, String why, String english, boolean bright, Object... args) {

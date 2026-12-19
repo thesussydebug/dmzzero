@@ -1,6 +1,7 @@
 package com.dmzzero.beam;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.News;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.BeamMath.Contact;
 import com.dmzzero.beam.BeamMath.V;
@@ -405,10 +406,15 @@ public final class CombinedBeams {
         flashAt(level, at);
         Component line = Component.translatableWithFallback("message.dmzzero.beams.combined", "%s combine their beams!", listNames(ownerNames(g)));
         lastNews = line.getString();
-        double newsRange = ZeroConfig.SERVER.newsRange.get();
         for (ServerPlayer p : level.players()) {
-            if (p.distanceToSqr(at.x(), at.y(), at.z()) <= newsRange * newsRange) p.displayClientMessage(line, true);
+            if (firedBy(g, p) || News.hears(p, at.x(), at.y(), at.z())) p.displayClientMessage(line, true);
         }
+    }
+
+    private static boolean firedBy(Group g, ServerPlayer p) {
+        if (g.leader.getOwner() == p) return true;
+        for (KiWaveEntity h : g.helpers) if (h.getOwner() == p) return true;
+        return false;
     }
 
     private static void flashAt(ServerLevel level, V at) {

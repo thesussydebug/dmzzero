@@ -17,6 +17,10 @@ public final class SproutMath {
         return WEIGHTS.length;
     }
 
+    public static int kinds() {
+        return WEIGHTS.length;
+    }
+
     public static String entityPath(int kind) {
         return "saga_saibaman" + Math.max(1, Math.min(WEIGHTS.length, kind));
     }

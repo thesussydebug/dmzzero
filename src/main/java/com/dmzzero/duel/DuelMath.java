@@ -1,5 +1,6 @@
 package com.dmzzero.duel;
 
+import com.dmzzero.beam.BeamMath.V;
 import net.minecraft.nbt.CompoundTag;
 
 import java.util.HashMap;
@@ -14,6 +15,8 @@ public final class DuelMath {
     public static final int SCORE_WINS = 0;
     public static final int SCORE_LOSSES = 1;
     public static final int SCORE_DRAWS = 2;
+    public static final double EDGE_GAP = 1;
+    private static final double MIN_LENGTH = 1e-6;
     private static final String ROOT = "dmzzero";
     private static final String DUELS = "duels";
     private static final String OPTED_OUT = "noDuels";
@@ -37,6 +40,69 @@ public final class DuelMath {
         boolean insideTheCircle = dx * dx + dz * dz <= radius * radius;
         boolean withinHeight = Math.abs(dy) <= radius;
         return insideTheCircle && withinHeight;
+    }
+
+    public static boolean bothFit(double dx, double dy, double dz, double radius) {
+        return inRing(dx / 2, dy / 2, dz / 2, radius);
+    }
+
+    public static int fanOut(int i) {
+        int step = (i + 1) / 2;
+        return i % 2 == 0 ? -step : step;
+    }
+
+    public static double[][] exits(double dx, double dz, double radius, int count) {
+        double reach = radius + EDGE_GAP;
+        double facing = Math.hypot(dx, dz) < MIN_LENGTH ? 0 : Math.atan2(dz, dx);
+        double[][] spots = new double[count][];
+        for (int i = 0; i < count; i++) {
+            double angle = facing + fanOut(i) * 2 * Math.PI / count;
+            spots[i] = new double[]{Math.cos(angle) * reach, Math.sin(angle) * reach};
+        }
+        return spots;
+    }
+
+    public static final class Wall {
+        public static final int GAP = 10;
+        public static final int FRESH = 40;
+        public static final int MOVES = 4;
+        public static final int PER_TICK = 2;
+        private final Map<UUID, Guard> guards = new HashMap<>();
+
+        private static final class Guard {
+            V outside;
+            long seenAt;
+            Long triedAt;
+            int moves;
+        }
+
+        public void outside(UUID id, V at, long now) {
+            Guard g = guards.computeIfAbsent(id, k -> new Guard());
+            g.outside = at;
+            g.seenAt = now;
+            g.triedAt = null;
+            g.moves = 0;
+        }
+
+        public void forget(UUID id) {
+            guards.remove(id);
+        }
+
+        public boolean due(UUID id, long now) {
+            Guard g = guards.get(id);
+            return g == null || g.moves < MOVES && (g.triedAt == null || now - g.triedAt >= GAP);
+        }
+
+        public void tried(UUID id, long now, boolean moved) {
+            Guard g = guards.computeIfAbsent(id, k -> new Guard());
+            if (moved) g.moves++;
+            g.triedAt = now;
+        }
+
+        public V back(UUID id, long now) {
+            Guard g = guards.get(id);
+            return g != null && g.outside != null && now - g.seenAt <= FRESH ? g.outside : null;
+        }
     }
 
     public static final class Duel {

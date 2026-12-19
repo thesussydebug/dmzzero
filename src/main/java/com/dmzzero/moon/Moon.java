@@ -11,6 +11,7 @@ import com.dmzzero.network.MoonS2C;
 import com.dmzzero.network.MoonSpotS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.status.TickCost;
+import com.dragonminez.common.init.entities.ki.KiBlastEntity;
 import com.dragonminez.common.config.FormConfig;
 import com.dragonminez.common.events.DMZEvent;
 import com.dragonminez.common.network.NetworkHandler;
@@ -32,7 +33,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -142,7 +142,11 @@ public final class Moon {
     static boolean shrinkBack(ServerPlayer pl, MutableComponent told) {
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, pl).orElse(null);
         if (d == null || !oozaru(d.getCharacter().getActiveFormData())) return false;
-        if (fakeMoonNear(pl)) return false;
+        KiBlastEntity kept = FakeMoons.nearest(pl);
+        if (kept != null) {
+            FakeMoons.tag(pl, kept);
+            return false;
+        }
         if (!TransformationsHelper.revertToBaseForm(pl, d)) return false;
         NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(pl), pl);
         pl.sendSystemMessage(told.withStyle(ChatFormatting.GRAY));
@@ -156,10 +160,6 @@ public final class Moon {
     static boolean oozaru(ServerPlayer pl) {
         StatsData d = StatsProvider.get(StatsCapability.INSTANCE, pl).orElse(null);
         return d != null && oozaru(d.getCharacter().getActiveFormData());
-    }
-
-    static boolean fakeMoonNear(Player pl) {
-        return FakeMoons.nearest(pl) != null;
     }
 
     @SubscribeEvent
@@ -207,17 +207,22 @@ public final class Moon {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) sync(p);
+        if (event.getEntity() instanceof ServerPlayer p) arrive(p);
     }
 
     @SubscribeEvent
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) sync(p);
+        if (event.getEntity() instanceof ServerPlayer p) arrive(p);
     }
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) sync(p);
+        if (event.getEntity() instanceof ServerPlayer p) arrive(p);
+    }
+
+    private static void arrive(ServerPlayer p) {
+        sync(p);
+        if (ZeroConfig.SERVER.moonRevertsOozaru.get() && !FakeMoons.keeps(p)) shrink(p);
     }
 
     public static void sync(ServerPlayer p) {

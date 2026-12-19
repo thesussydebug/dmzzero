@@ -60,7 +60,10 @@ public final class PotentialEvents {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTpGain(DMZEvent.TPGainEvent event) {
-        if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+        if (!UltraTp.late() && event.getPlayer() instanceof ServerPlayer player) scale(player, event);
+    }
+
+    static void scale(ServerPlayer player, DMZEvent.TPGainEvent event) {
         int gain = event.getTpGain();
         if (gain <= 0) return;
         double multiplier = Potential.tpMultiplier(PotentialService.effective(player)) * ChamberDepths.tpMultiplier(player);

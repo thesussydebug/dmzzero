@@ -3,6 +3,7 @@ package com.dmzzero.chamber;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.diary.DiaryCommand;
+import com.dmzzero.potential.UltraTp;
 import com.dragonminez.common.events.DMZEvent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
@@ -48,10 +49,14 @@ public final class ChamberVisits {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTpGain(DMZEvent.TPGainEvent event) {
-        if (event.getTpGain() <= 0 || !(event.getPlayer() instanceof ServerPlayer p) || !ChamberDepths.inChamber(p)) return;
+        if (!UltraTp.late() && event.getPlayer() instanceof ServerPlayer p) gained(p, event.getTpGain());
+    }
+
+    public static void gained(ServerPlayer p, int gain) {
+        if (gain <= 0 || !ChamberDepths.inChamber(p)) return;
         CompoundTag visit = visit(p);
         if (!visit.contains("ticks")) return;
-        visit.putLong("tp", Math.max(0, visit.getLong("tp")) + event.getTpGain());
+        visit.putLong("tp", Math.max(0, visit.getLong("tp")) + gain);
         store(p, visit);
     }
 

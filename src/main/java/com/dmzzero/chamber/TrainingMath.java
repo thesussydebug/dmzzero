@@ -26,6 +26,10 @@ public final class TrainingMath {
     private TrainingMath() {
     }
 
+    public static boolean zeroTrains(boolean ultraTrains, TrainingOwner owner) {
+        return !ultraTrains || owner == TrainingOwner.ZERO;
+    }
+
     public record Beaten(String id, double health, double melee, double ki, int times) {
     }
 

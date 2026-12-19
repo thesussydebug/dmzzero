@@ -118,7 +118,7 @@ public final class FlightImpacts {
         return player.isAlive() && !player.isSpectator() && !player.onGround() && !player.isInWater() && !player.isPassenger();
     }
 
-    static boolean flySkill(Player player) {
+    public static boolean flySkill(Player player) {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, player).orElse(null);
         return data != null && data.getSkills().isSkillActive(FLY_SKILL);
     }

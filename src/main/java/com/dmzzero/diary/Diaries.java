@@ -3,6 +3,7 @@ package com.dmzzero.diary;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.ChamberDepths;
+import com.dmzzero.potential.UltraTp;
 import com.dmzzero.diary.DiaryMath.Days;
 import com.dmzzero.diary.DiaryMath.Frame;
 import com.dmzzero.diary.DiaryMath.Kind;
@@ -29,8 +30,11 @@ public final class Diaries {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onTpGain(DMZEvent.TPGainEvent event) {
-        int gain = event.getTpGain();
-        if (gain <= 0 || !(event.getPlayer() instanceof ServerPlayer player) || !ZeroConfig.SERVER.diary.get()) return;
+        if (!UltraTp.late() && event.getPlayer() instanceof ServerPlayer player) gained(player, event.getTpGain());
+    }
+
+    public static void gained(ServerPlayer player, int gain) {
+        if (gain <= 0 || !ZeroConfig.SERVER.diary.get()) return;
         record(player, today(), DiaryMath.place(caller(), ChamberDepths.inChamber(player)), gain);
     }
 

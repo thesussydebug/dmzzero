@@ -33,6 +33,7 @@ public final class AjissaGrowth {
     private static final ResourceLocation SAPLING = new ResourceLocation("dragonminez", "namek_ajissa_sapling");
     private static final long RETRY = 1_000;
     private static final long GIVE_UP = 3 * 24_000;
+    private static final int REACH = 3;
     private static final Set<ResourceKey<Level>> GROWING = new HashSet<>();
     private static final int COST = TickCost.id("world.ajissa", GROWING::size);
 
@@ -83,7 +84,7 @@ public final class AjissaGrowth {
                 if (!HealSave.get(level).queue().pending(s.pos())) save.forget(s.pos());
                 continue;
             }
-            if (now < s.due()) continue;
+            if (now < s.due() || !level.isAreaLoaded(pos, REACH)) continue;
             for (int i = 0; i < 2 && level.getBlockState(pos).is(sapling); i++) block.advanceTree(level, pos, level.getBlockState(pos), level.getRandom());
             if (!level.getBlockState(pos).is(sapling)) {
                 save.forget(s.pos());

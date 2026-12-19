@@ -248,6 +248,7 @@ public final class NullRealm {
 
     public static void sendHome(ServerPlayer p) {
         CompoundTag t = takeReturn(p);
+        if (!p.isAlive()) return;
         ServerLevel to = t == null ? null : returnLevel(p.server, t);
         if (canReturnTo(to, p)) {
             place(p, to, t.getDouble("x"), t.getDouble("y"), t.getDouble("z"), t.getFloat("yaw"), t.getFloat("pitch"));
@@ -308,7 +309,7 @@ public final class NullRealm {
 
     private static void playerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p) || !in(p)) return;
-        if (p.isCreative() || p.isSpectator()) return;
+        if (p.isCreative() || p.isSpectator() || !p.isAlive()) return;
         setFlying(p, false);
         if (p.tickCount % GUARD_EVERY_TICKS == 0) guard(p);
     }

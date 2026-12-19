@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -48,6 +49,7 @@ public final class Touchdowns {
     private static int landings;
     private static int flattened;
     private static Vec3 lastAt = Vec3.ZERO;
+    private static boolean testQuiet;
 
     private Touchdowns() {
     }
@@ -85,7 +87,9 @@ public final class Touchdowns {
         takeoffs++;
         lastAt = ground;
         dustRing(level, ground, strength, groundUnder(level, ground));
-        level.playSound(null, ground.x, ground.y, ground.z, MainSounds.ZANZOKEN.get(), SoundSource.PLAYERS, 0.4f + 0.4f * strength, 0.8f);
+        if (!quiet(ZeroConfig.SERVER.takeoffSound)) {
+            level.playSound(null, ground.x, ground.y, ground.z, MainSounds.ZANZOKEN.get(), SoundSource.PLAYERS, 0.4f + 0.4f * strength, 0.8f);
+        }
         if (ImpactWorld.destructionAllowed(player)) {
             double radius = TouchdownMath.ringRadius(strength) * FLATTENED_SHARE_OF_RING;
             int n = flatten(level, player, ground, radius);
@@ -101,6 +105,14 @@ public final class Touchdowns {
         lastAt = at;
         BlockState under = groundUnder(level, at);
         dustRing(level, at, strength, under);
+        if (!quiet(ZeroConfig.SERVER.landingSound)) landingSounds(level, player, at, strength, under);
+    }
+
+    private static boolean quiet(ForgeConfigSpec.BooleanValue sound) {
+        return testQuiet || !sound.get();
+    }
+
+    private static void landingSounds(ServerLevel level, ServerPlayer player, Vec3 at, float strength, BlockState under) {
         level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.7f + 0.5f * strength, 0.7f);
         if (!under.isAir()) {
             level.playSound(null, at.x, at.y, at.z, under.getSoundType(level, groundProbe(at), player).getFallSound(),
@@ -204,5 +216,9 @@ public final class Touchdowns {
 
     public static Vec3 lastAt() {
         return lastAt;
+    }
+
+    public static void setTestQuiet(boolean quiet) {
+        testQuiet = quiet;
     }
 }

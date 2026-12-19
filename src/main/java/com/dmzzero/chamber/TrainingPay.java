@@ -2,6 +2,7 @@ package com.dmzzero.chamber;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.potential.UltraTp;
 import com.dragonminez.common.events.DMZEvent;
 import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
@@ -109,6 +110,10 @@ public final class TrainingPay {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onTp(DMZEvent.TPGainEvent event) {
+        if (!UltraTp.late()) cutTp(event);
+    }
+
+    public static void cutTp(DMZEvent.TPGainEvent event) {
         if (open <= 0 || event.getTpGain() <= 0 || !(event.getPlayer() instanceof ServerPlayer player)
                 || player.getServer() == null || player.getServer().getTickCount() != fightsOpenInTick) return;
         int percent = ZeroConfig.SERVER.trainingTpPercent.get();

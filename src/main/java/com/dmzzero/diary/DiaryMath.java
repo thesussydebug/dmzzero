@@ -28,9 +28,10 @@ public final class DiaryMath {
 
     private static final String[] SKIP_PREFIX = {"java.", "jdk.", "sun.", "net.minecraftforge.eventbus.",
             "net.minecraftforge.common.util.LazyOptional", "com.dmzzero.diary."};
-    private static final String[] SKIP_CLASS = {"com.dragonminez.common.stats.character.Resources", "com.dragonminez.common.stats.StatsData"};
+    private static final String[] SKIP_CLASS = {"com.dragonminez.common.stats.character.Resources", "com.dragonminez.common.stats.StatsData",
+            "com.dmzzero.potential.UltraTp"};
     private static final String[] FIGHT = {"onentityhit", "onentitydeath", "combat", "raid", "tournament", "bioandroidevolution",
-            "rival", "underdog", "duel", "realm", "battle", "fight"};
+            "rival", "underdog", "duel", "realm", "battle", "fight", "killtp"};
     private static final String[] TRAIN = {"minigame", "training", "plowing", "mentor", "tutor", "gravity"};
     private static final String[] EVERY = {"onplayertick", "onblockbreak", "onitemcrafted"};
     private static final String[] QUEST = {"quest", "reward", "dialogue", "wish", "story"};

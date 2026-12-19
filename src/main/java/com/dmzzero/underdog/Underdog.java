@@ -57,6 +57,7 @@ public final class Underdog {
         int tp = UnderdogMath.tp((int) Math.round(KillTp.of(victim)), share);
         if (tp <= 0) return 0;
         int gained = KillTp.pay(killer, data, tp);
+        if (gained <= 0) return 0;
         if (key != null) remember(key, now);
         paid++;
         lastTp = gained;

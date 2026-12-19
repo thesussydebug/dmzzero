@@ -2,6 +2,7 @@ package com.dmzzero.status;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.chamber.Training;
 import com.dmzzero.compat.DmzPlus;
 import com.dmzzero.compat.DmzUltra;
 import com.dmzzero.compat.Links;
@@ -140,7 +141,7 @@ public final class DebugReport {
     private static ModConflicts.Facts facts() {
         return new ModConflicts.Facts(DmzUltra.hasPotential(), PotentialChoice.usesUltras(), ZeroConfig.SERVER.moonDestroyable.get(),
                 ZeroConfig.SERVER.moonWithPlus.get(), DmzPlus.drawsMoon(), DmzPlus.sharesMoon(),
-                PotentialChoice.ultraStillOn(), ZeroConfig.SERVER.senzuKeptInBackpacks.get());
+                PotentialChoice.ultraStillOn(), ZeroConfig.SERVER.senzuKeptInBackpacks.get(), Training.on(), DmzUltra.hasBeamClashes());
     }
 
     private static JsonObject dimensions(MinecraftServer server) {

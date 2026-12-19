@@ -14,6 +14,7 @@ import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -216,14 +217,25 @@ public final class Rivals {
         FightMastery.award(winner, FightMastery.Win.RIVAL);
         Titles.show(winner,
                 Component.translatableWithFallback("title.dmzzero.rival.defeated", "Rival Defeated").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
-                Component.translatableWithFallback("title.dmzzero.rival.defeated.sub", "%s  +%s TP", victim.getGameProfile().getName(), tp),
-                10, 60, 20);
-        winner.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.rival.won", "You beat your rival %s! +%s TP (%s)",
-                name(victim), tp, score(won)).withStyle(ChatFormatting.GOLD));
+                defeatedSub(victim, tp), 10, 60, 20);
+        winner.sendSystemMessage(wonLine(victim, tp, won).withStyle(ChatFormatting.GOLD));
         winner.serverLevel().playSound(null, winner.getX(), winner.getY(), winner.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE,
                 SoundSource.PLAYERS, 0.8f, 1.0f);
         DMZZero.LOG.info("{} beat their rival {} for {} TP", winner.getGameProfile().getName(), victim.getGameProfile().getName(), tp);
         return tp;
+    }
+
+    private static Component defeatedSub(ServerPlayer victim, int tp) {
+        String name = victim.getGameProfile().getName();
+        if (tp <= 0) return Component.literal(name);
+        return Component.translatableWithFallback("title.dmzzero.rival.defeated.sub", "%s  +%s TP", name, tp);
+    }
+
+    private static MutableComponent wonLine(ServerPlayer victim, int tp, CompoundTag won) {
+        if (tp <= 0) {
+            return Component.translatableWithFallback("message.dmzzero.rival.won_no_tp", "You beat your rival %s! (%s)", name(victim), score(won));
+        }
+        return Component.translatableWithFallback("message.dmzzero.rival.won", "You beat your rival %s! +%s TP (%s)", name(victim), tp, score(won));
     }
 
     static int payKillTp(ServerPlayer winner, ServerPlayer victim) {

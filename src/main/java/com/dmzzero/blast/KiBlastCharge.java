@@ -1,6 +1,7 @@
 package com.dmzzero.blast;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.News;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.beam.CombinedBeams;
 import com.dmzzero.charge.OverchargeSpend;
@@ -212,9 +213,8 @@ public final class KiBlastCharge {
         level.playSound(null, at.x, at.y, at.z, MainSounds.KI_EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, 0.6f, 1.4f);
         Component line = Component.translatableWithFallback("message.dmzzero.blast.joined", "%s combine their ki blasts!",
                 CombinedBeams.listNames(List.of(first.getName().getString(), second.getName().getString())));
-        double range = ZeroConfig.SERVER.newsRange.get();
         for (ServerPlayer p : level.players()) {
-            if (p.distanceToSqr(at) <= range * range) p.displayClientMessage(line, true);
+            if (p == first || p == second || News.hears(p, at.x, at.y, at.z)) p.displayClientMessage(line, true);
         }
     }
 

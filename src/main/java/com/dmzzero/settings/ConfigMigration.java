@@ -7,10 +7,11 @@ import java.util.List;
 import java.util.Objects;
 
 public final class ConfigMigration {
-    public static final int CURRENT = 3;
+    public static final int CURRENT = 4;
     static final String BEFORE_VERSIONS = "DMZ Zero 0.18.1 or older";
 
-    public static final List<Step> SERVER = List.of();
+    public static final List<Step> SERVER = List.of(
+            new Step(4, List.of(new NewDefault("server.messages.newsRange", 64, 0))));
     public static final List<Step> CLIENT = List.of();
 
     private ConfigMigration() {

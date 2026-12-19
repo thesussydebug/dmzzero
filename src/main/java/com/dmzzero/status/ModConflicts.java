@@ -6,7 +6,7 @@ import java.util.function.Function;
 
 public final class ModConflicts {
     public record Facts(boolean ultraFrom070, boolean ultraPotential, boolean moonOn, boolean moonWithPlus, boolean plusSky, boolean plusShared,
-                        boolean ultraStillOn, boolean senzuKept) {
+                        boolean ultraStillOn, boolean senzuKept, boolean zeroTraining, boolean ultraClash) {
     }
 
     public record Conflict(String key, String english) {
@@ -51,11 +51,13 @@ public final class ModConflicts {
     private static List<Conflict> ultra(Facts f) {
         List<Conflict> out = new ArrayList<>();
         if (f.ultraFrom070()) {
-            out.add(new Conflict("ultraTraining", "Time Chamber training: DMZ Ultra's has priority, and DMZ Zero's is off"));
+            out.add(f.zeroTraining() ? new Conflict("zeroTraining", "Time Chamber training: DMZ Zero's has priority on K, and Mr. Popo still offers DMZ Ultra's")
+                    : new Conflict("ultraTraining", "Time Chamber training: DMZ Ultra's has priority, and DMZ Zero's is off"));
             out.add(f.ultraPotential() ? new Conflict("ultraPotential", "Potential: DMZ Ultra's has priority, and DMZ Zero's is off")
                     : f.ultraStillOn() ? new Conflict("bothPotential", "Potential: both apply, since DMZ Zero couldn't switch DMZ Ultra's off")
                     : new Conflict("zeroPotential", "Potential: DMZ Zero's has priority, and DMZ Ultra's is off"));
         }
+        if (f.ultraClash()) out.add(new Conflict("ultraClash", "Beam clashes: DMZ Ultra has priority, so DMZ Zero's beam clash effects don't show"));
         out.add(new Conflict("ultraVehicles", "Vehicle speed: both apply, and DMZ Zero's setting multiplies DMZ Ultra's speed"));
         return out;
     }

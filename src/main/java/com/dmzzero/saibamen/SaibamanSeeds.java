@@ -124,6 +124,7 @@ public final class SaibamanSeeds {
         if (!up.canBeReplaced() || !up.getFluidState().isEmpty() || save.has(soil.asLong()) || !player.mayUseItemAt(above, face, stack)) {
             return "blocked";
         }
+        if (!room(level, soil)) return "blocked";
         int max = ZeroConfig.SERVER.sproutsPerPlayer.get();
         if (!SproutMath.canPlant(owned(level.getServer(), player.getUUID()), max)) {
             tell(player, "message.dmzzero.saibaman.too_many", "You already have %s Saibaman seeds growing.", max);
@@ -185,16 +186,28 @@ public final class SaibamanSeeds {
             if (!testNoWatcher && level.getNearestPlayer(soil.getX() + 0.5, soil.getY() + 1, soil.getZ() + 0.5, WATCHER_RANGE, false) == null) {
                 continue;
             }
-            if (sprout(level, soil, s.owner()) != null) out++;
+            if (room(level, soil) && sprout(level, soil, s.owner()) != null) out++;
             else Block.popResource(level, soil.above(), seed(1));
             save.remove(s);
         }
         return out;
     }
 
+    private static EntityType<?> type(int kind) {
+        return ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("dragonminez", SproutMath.entityPath(kind)));
+    }
+
+    private static boolean room(ServerLevel level, BlockPos soil) {
+        Vec3 at = Vec3.atBottomCenterOf(soil.above());
+        for (int kind = 1; kind <= SproutMath.kinds(); kind++) {
+            EntityType<?> type = type(kind);
+            if (type != null && !level.noCollision(type.getAABB(at.x, at.y, at.z))) return false;
+        }
+        return true;
+    }
+
     public static Entity sprout(ServerLevel level, BlockPos soil, UUID owner) {
-        int kind = SproutMath.kind(level.random.nextDouble());
-        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation("dragonminez", SproutMath.entityPath(kind)));
+        EntityType<?> type = type(SproutMath.kind(level.random.nextDouble()));
         if (type == null) return null;
         Entity e = type.spawn(level, soil.above(), MobSpawnType.MOB_SUMMONED);
         if (e == null) return null;

@@ -1,6 +1,7 @@
 package com.dmzzero;
 
 import com.dmzzero.command.CommandText;
+import com.dmzzero.chamber.TrainingOwner;
 import com.dmzzero.moon.SummonerGone;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.music.FightTrack;
@@ -123,8 +124,10 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue boomSpeed;
         public final ForgeConfigSpec.BooleanValue takeoffs;
         public final ForgeConfigSpec.DoubleValue takeoffSpeed;
+        public final ForgeConfigSpec.BooleanValue takeoffSound;
         public final ForgeConfigSpec.BooleanValue landings;
         public final ForgeConfigSpec.DoubleValue landingSpeed;
+        public final ForgeConfigSpec.BooleanValue landingSound;
         public final ForgeConfigSpec.BooleanValue throughTrees;
         public final ForgeConfigSpec.DoubleValue throughSpeed;
         public final ForgeConfigSpec.IntValue throughAhead;
@@ -190,6 +193,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue duelOptOut;
         public final ForgeConfigSpec.IntValue duelDeclineWait;
         public final ForgeConfigSpec.BooleanValue duelHeals;
+        public final ForgeConfigSpec.BooleanValue duelKeepOut;
+        public final ForgeConfigSpec.IntValue duelWatchRange;
         public final ForgeConfigSpec.DoubleValue potentialTp;
         public final ForgeConfigSpec.DoubleValue potentialMastery;
         public final List<ForgeConfigSpec.DoubleValue> potentialChances = new ArrayList<>();
@@ -386,6 +391,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue chamberWishDays;
         public final ForgeConfigSpec.DoubleValue chamberMastery;
         public final ForgeConfigSpec.BooleanValue training;
+        public final ForgeConfigSpec.EnumValue<TrainingOwner> trainingWithUltra;
         public final ForgeConfigSpec.BooleanValue trainingOnlyInChamber;
         public final ForgeConfigSpec.IntValue trainingMaxOpponents;
         public final ForgeConfigSpec.IntValue trainingTpPercent;
@@ -1058,10 +1064,14 @@ public final class ZeroConfig {
                     .define("takeoffs", true);
             takeoffSpeed = b.comment("Speed, in blocks per tick, that counts as taking off. Only the first few ticks off the ground count.")
                     .defineInRange("takeoffSpeed", 0.5, 0.1, 10.0);
+            takeoffSound = b.comment("Taking off fast plays a whoosh. Off keeps the dust and the grass blowing away.")
+                    .define("takeoffSound", true);
             landings = b.comment("A hard landing from a dive or a long fall kicks up dust with a thud. DMZ Zero players crouch a moment.")
                     .define("landings", true);
             landingSpeed = b.comment("Falling speed, in blocks per tick, that counts as a hard landing. 0.9 is about a 7 block fall.")
                     .defineInRange("landingSpeed", 0.9, 0.2, 10.0);
+            landingSound = b.comment("A hard landing plays a thud and the sound of the ground. Off keeps the dust and the crouch.")
+                    .define("landingSound", true);
             throughTrees = b.comment("Fast flight breaks leaves and glass in your path instead of stopping you. Needs destruction on.")
                     .define("throughTrees", true);
             throughSpeed = b.comment("Flight speed, in blocks per tick, that breaks through leaves and glass.")
@@ -1191,6 +1201,10 @@ public final class ZeroConfig {
                     .defineInRange("declineWaitSeconds", 60, 0, 3600);
             duelHeals = b.comment("When a duel ends, the damage in and around its ring heals right away, at the healing wish's speed.")
                     .define("healsAfter", true);
+            duelKeepOut = b.comment("Players can't walk into a duel's ring, and those inside move to a safe spot in sight. Creative and duels-off are free.")
+                    .define("keepOut", true);
+            duelWatchRange = b.comment("Players up to this many blocks outside the ring watch a duel: they're told how it starts and ends. 0 is nobody.")
+                    .defineInRange("watchRange", 16, 0, 256);
             b.pop();
 
             b.push("battles");
@@ -1276,10 +1290,10 @@ public final class ZeroConfig {
                     .define("revertsOozaru", true);
             moonDayReverts = b.comment("Saiyans who went Oozaru at night shrink back to normal when the day comes, unless a Fake Moon is near them.")
                     .define("dayRevertsOozaru", true);
-            moonGoldenNeedsMoon = b.comment("From base, Golden Oozaru needs the moon: looking at it at night, or a Fake Moon within 200 blocks.")
+            moonGoldenNeedsMoon = b.comment("From base, Golden Oozaru needs the moon or a Fake Moon, like Oozaru. Off: from base any time, as in DragonMineZ.")
                     .define("goldenNeedsMoon", true);
             moonGoldenByMoon = b.comment("An Oozaru with Golden Oozaru next turns Golden by looking at the moon, the way Oozaru starts, with no key.")
-                    .define("goldenByMoon", true);
+                    .define("goldenByMoon", false);
             moonOozaruAnyMoon = b.comment("Every moon but the new moon lets a Saiyan go Oozaru. Off: the full moon only, 1 night in 8, as in DragonMineZ.")
                     .define("oozaruAnyMoon", true);
             moonOozaruLookDegrees = b.comment("How far off the moon you can look to start the Oozaru charge. 0 is DragonMineZ's rule: looking straight up.")
@@ -1400,8 +1414,10 @@ public final class ZeroConfig {
                     .define("summary", true);
 
             b.push("training");
-            training = b.comment("Refight the bosses and mobs you've beaten as copies that drop nothing (key K). DMZ Ultra 0.7.0 or later turns it off.")
+            training = b.comment("Refight the bosses and mobs you've beaten as copies that drop nothing (key K). withUltra picks this or Ultra's.")
                     .define("enabled", true);
+            trainingWithUltra = b.comment("With DMZ Ultra 0.7.0 or later: ULTRA runs Ultra's training, ZERO runs DMZ Zero's on K (Mr. Popo still offers Ultra's).")
+                    .defineEnum("withUltra", TrainingOwner.ULTRA);
             trainingOnlyInChamber = b.comment("Training copies only come in the Time Chamber.")
                     .define("onlyInChamber", true);
             trainingMaxOpponents = b.comment("Training copies each player can have out at once. Every player training adds this many mobs.")
@@ -1716,8 +1732,8 @@ public final class ZeroConfig {
 
             b.push("server");
             b.push("messages");
-            newsRange = b.comment("Blocks within which others see duel news, first transformations and combined beams. 0 is nobody.")
-                    .defineInRange("newsRange", 64, 0, 1024);
+            newsRange = b.comment("Blocks within which bystanders also see duel news, first transformations and combined attacks. 0 is only those involved.")
+                    .defineInRange("newsRange", 0, 0, 1024);
             b.pop();
 
             b.push("status");

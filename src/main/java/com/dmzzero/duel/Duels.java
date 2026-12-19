@@ -1,9 +1,13 @@
 package com.dmzzero.duel;
 
+import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.ChatButtons;
 import com.dmzzero.DMZZero;
+import com.dmzzero.News;
+import com.dmzzero.Spots;
 import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.flight.FlightImpacts;
 import com.dmzzero.form.FightMastery;
 import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.network.FightMusicS2C;
@@ -34,7 +38,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.RegisterCommandsEvent;
@@ -68,7 +75,9 @@ public final class Duels {
     private static final int MAX_RING_PARTICLES = 120;
     private static final int RING_PARTICLES_PER_BLOCK = 3;
     private static final double RING_HEIGHT = 0.3;
-    private static final double NOBODY_HEARS = -1;
+    private static final int MAX_CLIMB = 8;
+    private static final int EXITS = 8;
+    private static final double NEAR = 16;
     private static final DustParticleOptions EDGE = new DustParticleOptions(new Vector3f(1f, 0.55f, 0.1f), 1.6f);
     private static final DuelMath.Challenges CHALLENGES = new DuelMath.Challenges(
             () -> ZeroConfig.SERVER.challengeSeconds.get() * SharedConstants.TICKS_PER_SECOND, () -> ZeroConfig.SERVER.duelDeclineWait.get() * SharedConstants.TICKS_PER_SECOND);
@@ -86,6 +95,7 @@ public final class Duels {
         ServerPlayer b;
         final boolean aFist;
         final boolean bFist;
+        final DuelMath.Wall wall = new DuelMath.Wall();
         UUID liftedParty;
         long lastTick;
 
@@ -131,7 +141,7 @@ public final class Duels {
         if (!ZeroConfig.SERVER.duels.get()) return refuse(from, "disabled", "Duels are turned off on this server.");
         if (from == to) return refuse(from, "self", "You can't duel yourself.");
         if (!hasCharacter(from) || !hasCharacter(to)) return refuse(from, "no_character", "Both of you need a character first.");
-        if (ZeroConfig.SERVER.duelOptOut.get() && DuelMath.optedOut(persisted(to))) {
+        if (optedOut(to)) {
             return refuse(from, "opted_out", "%s isn't taking duel challenges.", toName);
         }
         long declinedWait = CHALLENGES.waitLeft(from.getUUID(), to.getUUID(), from.server.getTickCount());
@@ -173,9 +183,18 @@ public final class Duels {
         return a.level() != b.level() || a.distanceTo(b) > range;
     }
 
+    private static boolean fitInRing(ServerPlayer a, ServerPlayer b) {
+        Vec3 gap = a.position().subtract(b.position());
+        return DuelMath.bothFit(gap.x, gap.y, gap.z, ZeroConfig.SERVER.duelRadius.get());
+    }
+
     public static boolean elsewhere(ServerPlayer p) {
         StatsData data = stats(p);
         if (!p.isAlive() || data != null && data.getStatus().isKnockedDown()) return true;
+        return otherFight(p);
+    }
+
+    private static boolean otherFight(ServerPlayer p) {
         return Battles.involved(p) || Tournament.Manager.runOf(p) != null || WorldBossManager.activeFor(p) != null;
     }
 
@@ -187,6 +206,7 @@ public final class Duels {
         if (outOfReach(from, to, ZeroConfig.SERVER.challengeRange.get() * ACCEPT_RANGE_FACTOR)) {
             return refuse(to, "accept_too_far", "%s is too far away now.", from.getGameProfile().getName());
         }
+        if (!fitInRing(from, to)) return refuse(to, "accept_apart", "You're too far apart to fit in the ring. Come closer.");
         CHALLENGES.take(from.getUUID(), to.getUUID(), now);
         start(from, to, now);
         return "ok";
@@ -271,8 +291,7 @@ public final class Duels {
         Component news = Component.translatableWithFallback(rivals ? "message.dmzzero.duel.begins_rivals" : "message.dmzzero.duel.begins",
                 rivals ? "Rivals %s and %s square off in a duel." : "%s and %s square off in a duel.",
                 arena.a.getGameProfile().getName(), arena.b.getGameProfile().getName()).withStyle(ChatFormatting.GOLD);
-        double reachSquared = newsReachSquared();
-        for (ServerPlayer p : arena.level.players()) if (p.distanceToSqr(arena.center) <= reachSquared) p.sendSystemMessage(news);
+        for (ServerPlayer p : arena.level.players()) if (p == arena.a || p == arena.b || hears(arena, p)) p.sendSystemMessage(news);
     }
 
     private static void giveFairStart(ServerPlayer p, StatsData data) {
@@ -325,7 +344,7 @@ public final class Duels {
     }
 
     private static void getUp(ServerPlayer p) {
-        StatsData data = p != null ? stats(p) : null;
+        StatsData data = p != null && p.isAlive() ? stats(p) : null;
         if (data == null || !data.getStatus().isKnockedDown()) return;
         CombatEvent.releaseKnockdown(p, data);
         float recovered = p.getMaxHealth() * RECOVERED_HEALTH_SHARE;
@@ -335,9 +354,10 @@ public final class Duels {
     private static DuelMath.Outcome tick(MinecraftServer server, Arena arena, long now) {
         DuelMath.Duel d = arena.duel;
         arena.lastTick = now;
+        guardRing(arena, arena.level.players(), now);
         callCountdown(arena, d.announce(now));
         if ((now - d.start) % SharedConstants.TICKS_PER_SECOND == 0) drawRing(arena);
-        DuelMath.Outcome o = d.tick(now, inRing(arena, arena.a), inRing(arena, arena.b), knockedDown(arena.a), knockedDown(arena.b),
+        DuelMath.Outcome o = d.tick(now, inRing(arena, arena.a), inRing(arena, arena.b), down(arena.a), down(arena.b),
                 online(server, arena.a), online(server, arena.b));
         if (o == null && d.phase(now) == DuelMath.Phase.FIGHTING) {
             warnOutsideRing(arena.a, d.outside(0, now), d.outsideLimit());
@@ -359,9 +379,96 @@ public final class Duels {
         }
     }
 
-    private static double newsReachSquared() {
-        double reach = ZeroConfig.SERVER.newsRange.get();
-        return reach <= 0 ? NOBODY_HEARS : reach * reach;
+    private static void guardRing(Arena arena, List<ServerPlayer> players, long now) {
+        if (!ZeroConfig.SERVER.duelKeepOut.get()) return;
+        int searches = 0;
+        for (ServerPlayer p : players) {
+            if (!inRing(arena, p)) note(arena, p, now);
+            else if (searches < DuelMath.Wall.PER_TICK) searches += guard(arena, p, now);
+        }
+    }
+
+    private static int guard(Arena arena, ServerPlayer p, long now) {
+        if (mayEnter(p) || !arena.wall.due(p.getUUID(), now)) return 0;
+        Entity mount = mount(p);
+        Vec3 mountSpot = mount == null ? null : exit(arena, p, mount, now);
+        Vec3 spot = mountSpot != null ? mountSpot : exit(arena, p, p, now);
+        int searches = mount != null && mountSpot == null ? 2 : 1;
+        arena.wall.tried(p.getUUID(), now, spot != null);
+        if (spot == null) return searches;
+        if (mountSpot != null) Spots.moveMount(mount, mountSpot);
+        else Spots.move(p, arena.level, spot, p.getYRot());
+        p.displayClientMessage(Component.translatableWithFallback("message.dmzzero.duel.keep_out", "%s and %s are dueling. Watch from outside the ring.",
+                arena.a.getGameProfile().getName(), arena.b.getGameProfile().getName()).withStyle(ChatFormatting.GRAY), true);
+        return searches;
+    }
+
+    private static void note(Arena arena, ServerPlayer p, long now) {
+        Entity body = mount(p) == null ? p : mount(p);
+        if (within(arena, p.level(), p.position(), arena.radius + NEAR)) arena.wall.outside(p.getUUID(), new V(body.getX(), body.getY(), body.getZ()), now);
+        else arena.wall.forget(p.getUUID());
+    }
+
+    private static boolean mayEnter(ServerPlayer p) {
+        return !p.isAlive() || p.isSpectator() || p.isCreative() || p.isSleeping() || inDuel(p) || optedOut(p)
+                || p.getVehicle() instanceof Player || otherFight(p);
+    }
+
+    private static Entity mount(ServerPlayer p) {
+        Entity vehicle = p.getVehicle();
+        if (vehicle == null || vehicle.isPassenger() || vehicle instanceof Player) return null;
+        for (Entity rider : vehicle.getIndirectPassengers())
+            if (rider != p && rider instanceof ServerPlayer other && mayEnter(other)) return null;
+        return vehicle;
+    }
+
+    private static Vec3 exit(Arena arena, ServerPlayer p, Entity body, long now) {
+        boolean flying = body == p ? p.getAbilities().flying || !p.onGround() && FlightImpacts.flySkill(p) : body.isNoGravity();
+        V back = arena.wall.back(p.getUUID(), now);
+        if (back != null) {
+            Vec3 at = new Vec3(back.x(), back.y(), back.z());
+            if (open(arena, body, at, flying)) return at;
+        }
+        return safeExit(arena, p, body, flying);
+    }
+
+    private static Vec3 safeExit(Arena arena, ServerPlayer p, Entity body, boolean flying) {
+        for (double[] d : DuelMath.exits(body.getX() - arena.center.x, body.getZ() - arena.center.z, arena.radius, EXITS)) {
+            for (int i = 0; i <= 2 * MAX_CLIMB; i++) {
+                Vec3 at = new Vec3(arena.center.x + d[0], body.getY() + DuelMath.fanOut(i), arena.center.z + d[1]);
+                if (open(arena, body, at, flying) && sees(p, at.add(p.position().subtract(body.position())))) return at;
+            }
+        }
+        return null;
+    }
+
+    private static boolean open(Arena arena, Entity body, Vec3 at, boolean flying) {
+        return Spots.safe(arena.level, body, at, flying) && !inAnyRing(arena.level, at) && ridersFit(arena.level, body, at);
+    }
+
+    private static boolean ridersFit(Level level, Entity body, Vec3 at) {
+        for (Entity rider : body.getIndirectPassengers())
+            if (!Spots.free(level, rider, at.add(rider.position().subtract(body.position())))) return false;
+        return true;
+    }
+
+    private static boolean inAnyRing(Level level, Vec3 at) {
+        for (Arena arena : ARENAS) if (within(arena, level, at, arena.radius)) return true;
+        return false;
+    }
+
+    private static boolean sees(ServerPlayer p, Vec3 at) {
+        Vec3 eye = p.getEyePosition(), to = at.add(0, p.getEyeHeight(), 0);
+        return Spots.loaded(p.level(), new AABB(eye, to)) && Spots.clear(p, eye, to);
+    }
+
+    private static boolean watching(Arena arena, ServerPlayer p) {
+        int range = ZeroConfig.SERVER.duelWatchRange.get();
+        return range > 0 && !arena.duel.has(p.getUUID()) && within(arena, p.level(), p.position(), arena.radius + range);
+    }
+
+    private static boolean hears(Arena arena, ServerPlayer p) {
+        return watching(arena, p) || News.hears(p, arena.center.x, arena.center.y, arena.center.z);
     }
 
     private static void warnOutsideRing(ServerPlayer p, long outside, int limit) {
@@ -382,8 +489,15 @@ public final class Duels {
     }
 
     static boolean inRing(Arena arena, ServerPlayer p) {
-        if (p.level() != arena.level) return false;
-        return DuelMath.inRing(p.getX() - arena.center.x, p.getY() - arena.center.y, p.getZ() - arena.center.z, arena.radius);
+        return within(arena, p.level(), p.position(), arena.radius);
+    }
+
+    private static boolean within(Arena arena, Level level, Vec3 at, double radius) {
+        return level == arena.level && DuelMath.inRing(at.x - arena.center.x, at.y - arena.center.y, at.z - arena.center.z, radius);
+    }
+
+    private static boolean down(ServerPlayer p) {
+        return !p.isAlive() || knockedDown(p);
     }
 
     private static boolean knockedDown(ServerPlayer p) {
@@ -450,10 +564,8 @@ public final class Duels {
     }
 
     private static void tellBystanders(Arena arena, Component line) {
-        double reachSquared = newsReachSquared();
         for (ServerPlayer p : arena.level.players()) {
-            if (p == arena.a || p == arena.b || p.distanceToSqr(arena.center) > reachSquared) continue;
-            p.sendSystemMessage(line);
+            if (p != arena.a && p != arena.b && hears(arena, p)) p.sendSystemMessage(line);
         }
     }
 
@@ -549,6 +661,7 @@ public final class Duels {
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CHALLENGES.forget(p.getUUID());
+        forgetWall(p);
         Arena arena = arena(p);
         if (arena != null) forfeitOnLogout(arena, p);
     }
@@ -562,6 +675,11 @@ public final class Duels {
     public static void onClone(PlayerEvent.Clone event) {
         if (ARENAS.isEmpty() || !(event.getEntity() instanceof ServerPlayer respawned) || !(event.getOriginal() instanceof ServerPlayer was)) return;
         for (Arena arena : ARENAS) arena.followRespawned(was, respawned);
+        forgetWall(respawned);
+    }
+
+    private static void forgetWall(ServerPlayer p) {
+        for (Arena arena : ARENAS) arena.wall.forget(p.getUUID());
     }
 
     @SubscribeEvent
@@ -604,6 +722,15 @@ public final class Duels {
         return arena != null && arena == arena(b);
     }
 
+    public static void keepOut(List<ServerPlayer> players, long now) {
+        for (Arena arena : ARENAS) guardRing(arena, players, now);
+    }
+
+    public static boolean watches(ServerPlayer p) {
+        for (Arena arena : ARENAS) if (watching(arena, p)) return true;
+        return false;
+    }
+
     public static boolean keptApart(ServerPlayer a, ServerPlayer b) {
         return arena(a) != arena(b) || Battles.keptApart(a, b);
     }
@@ -640,6 +767,10 @@ public final class Duels {
 
     private static CompoundTag persisted(ServerPlayer p) {
         return p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+    }
+
+    private static boolean optedOut(ServerPlayer p) {
+        return ZeroConfig.SERVER.duelOptOut.get() && DuelMath.optedOut(persisted(p));
     }
 
     private static void savePersisted(ServerPlayer p, CompoundTag persisted) {

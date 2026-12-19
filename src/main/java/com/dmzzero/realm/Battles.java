@@ -452,6 +452,7 @@ public final class Battles {
     private static void eliminateIfOut(MinecraftServer server, Battle b, UUID id, long now) {
         ServerPlayer p = find(server, id);
         if (p == null) eliminate(b, id, null, Out.LOGGED_OUT, null, now);
+        else if (!p.isAlive()) eliminate(b, id, null, Out.KNOCKDOWN, lastHitterWithin(id, now, KNOCKDOWN_CREDIT_WINDOW), now);
         else if (p.level() != b.level) eliminate(b, id, p, Out.LEFT, null, now);
         else if (BattleMath.ringOut(p.getY(), NullRealm.STAND_Y)) eliminate(b, id, p, Out.RING_OUT, lastHitterWithin(id, now, RING_OUT_CREDIT_WINDOW), now);
         else if (b.fight.fighting(now) && knockedDown(p)) eliminate(b, id, p, Out.KNOCKDOWN, lastHitterWithin(id, now, KNOCKDOWN_CREDIT_WINDOW), now);
@@ -540,6 +541,7 @@ public final class Battles {
     }
 
     private static void seatInStands(Battle b, ServerPlayer p) {
+        if (!p.isAlive()) return;
         StatsData d = stats(p);
         if (d != null && d.getStatus().isKnockedDown()) {
             CombatEvent.releaseKnockdown(p, d);
@@ -657,7 +659,7 @@ public final class Battles {
 
     private static void raiseToRecoveredHealth(ServerPlayer p) {
         float recovered = p.getMaxHealth() * RECOVERED_HEALTH_SHARE;
-        if (p.getHealth() < recovered) p.setHealth(recovered);
+        if (p.isAlive() && p.getHealth() < recovered) p.setHealth(recovered);
     }
 
     private static void record(ServerPlayer p, boolean won, int kos) {
@@ -808,7 +810,7 @@ public final class Battles {
     private static String ineligibleBecause(ServerPlayer p) {
         StatsData d = stats(p);
         if (d == null || !d.getStatus().isHasCreatedCharacter()) return "no_character";
-        if (!d.getStatus().isAlive()) return "dead";
+        if (!p.isAlive() || !d.getStatus().isAlive()) return "dead";
         if (d.getStatus().isKnockedDown()) return "knocked_down";
         if (Duels.inDuel(p)) return "in_duel";
         if (battleOf(p) != null) return "in_battle";

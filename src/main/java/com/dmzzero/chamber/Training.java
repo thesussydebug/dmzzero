@@ -142,7 +142,11 @@ public final class Training {
     }
 
     public static boolean on() {
-        return ZeroConfig.SERVER.training.get() && !DmzUltra.hasChamberTraining();
+        return ZeroConfig.read(ZeroConfig.SERVER.training, false) && zeroTrains();
+    }
+
+    public static boolean zeroTrains() {
+        return TrainingMath.zeroTrains(DmzUltra.hasChamberTraining(), ZeroConfig.read(ZeroConfig.SERVER.trainingWithUltra, TrainingOwner.ULTRA));
     }
 
     public static boolean isCopy(Entity e) {
@@ -320,9 +324,9 @@ public final class Training {
     }
 
     static Result blocked(ServerPlayer player) {
-        if (DmzUltra.hasChamberTraining()) {
+        if (!zeroTrains()) {
             return refuse("ultra", "message.dmzzero.training.ultra", "This server uses DMZ Ultra's Time Chamber training: press %s in the Time Chamber.",
-                    Component.keybind("key.dmzultra.time_chamber"));
+                    Component.keybind(DmzUltra.CHAMBER_KEY));
         }
         if (!ZeroConfig.SERVER.training.get()) {
             return refuse("off", "message.dmzzero.training.off", "Time Chamber training is off on this server.");

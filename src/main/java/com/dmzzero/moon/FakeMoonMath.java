@@ -3,7 +3,10 @@ package com.dmzzero.moon;
 import net.minecraft.SharedConstants;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public final class FakeMoonMath {
     static final long MINUTE = 60L * SharedConstants.TICKS_PER_SECOND;
@@ -54,5 +57,26 @@ public final class FakeMoonMath {
             out.add(new int[]{cx, cz});
         }
         return out;
+    }
+
+    static final class Recent {
+        private final int limit;
+        private final Set<UUID> ids = new LinkedHashSet<>();
+
+        Recent(int limit) {
+            this.limit = limit;
+        }
+
+        void add(UUID id) {
+            if (ids.add(id) && ids.size() > limit) ids.remove(ids.iterator().next());
+        }
+
+        boolean contains(UUID id) {
+            return ids.contains(id);
+        }
+
+        void clear() {
+            ids.clear();
+        }
     }
 }

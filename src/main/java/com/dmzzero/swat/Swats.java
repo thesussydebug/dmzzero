@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -141,8 +142,7 @@ public final class Swats {
 
     static boolean catchArrow(ServerLevel level, ServerPlayer p, V eye, V look, double reach) {
         Vec3 e = new Vec3(eye.x(), eye.y(), eye.z());
-        List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, new AABB(e, e).inflate(reach + 1),
-                a -> !a.isRemoved() && a.getOwner() != p && !((AbstractArrowAccess) a).dmzzero$inGround());
+        List<AbstractArrow> arrows = level.getEntitiesOfClass(AbstractArrow.class, new AABB(e, e).inflate(reach + 1), a -> catchable(a, p));
         AbstractArrow best = null;
         double bestD = Double.MAX_VALUE;
         for (AbstractArrow a : arrows) {
@@ -164,6 +164,12 @@ public final class Swats {
         level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.15, 0.15, 0.15, 0.2);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.6f, 1.6f);
         return true;
+    }
+
+    private static boolean catchable(AbstractArrow a, ServerPlayer p) {
+        AbstractArrowAccess access = (AbstractArrowAccess) a;
+        if (a.isRemoved() || a.getOwner() == p || access.dmzzero$inGround()) return false;
+        return a.pickup != AbstractArrow.Pickup.ALLOWED || access.dmzzero$pickupItem().is(ItemTags.ARROWS);
     }
 
     public static int caughtCount() {

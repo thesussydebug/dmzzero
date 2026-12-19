@@ -46,6 +46,7 @@ public final class SharedKills {
         StatsData data = StatsProvider.get(StatsCapability.INSTANCE, helper).orElse(null);
         if (data == null || !data.getStatus().isHasCreatedCharacter()) return;
         int gained = KillTp.pay(helper, data, tp);
+        if (gained <= 0) return;
         paid++;
         lastTp = gained;
         helper.displayClientMessage(Component.translatableWithFallback("message.dmzzero.beams.sharedKill", "You share %s's kill. +%s TP",

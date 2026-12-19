@@ -1,10 +1,10 @@
 package com.dmzzero.lift;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.Spots;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.status.TickCost;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +21,6 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityMountEvent;
@@ -163,8 +162,7 @@ public final class Carries {
     private static void setDown(ServerPlayer carrier, Entity carried) {
         double[] d = CarryMath.inFront(carrier.getYRot(), carrier.getBbWidth(), carried.getBbWidth());
         Vec3 spot = new Vec3(carrier.getX() + d[0], carrier.getY(), carrier.getZ() + d[1]);
-        AABB box = carried.getDimensions(carried.getPose()).makeBoundingBox(spot);
-        if (!carried.level().isLoaded(BlockPos.containing(spot)) || !carried.level().noCollision(carried, box)) spot = carrier.position();
+        if (!Spots.free(carried.level(), carried, spot)) spot = carrier.position();
         carried.teleportTo(spot.x, spot.y, spot.z);
     }
 

@@ -1,7 +1,7 @@
 package com.dmzzero.impact;
 
+import com.dmzzero.News;
 import com.dmzzero.Titles;
-import com.dmzzero.ZeroConfig;
 import com.dmzzero.network.ImpactPulseS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dragonminez.common.config.FormConfig;
@@ -35,9 +35,8 @@ public final class FirstMoment {
         ServerLevel level = player.serverLevel();
         Component news = Component.translatableWithFallback("message.dmzzero.first_form.nearby", "%s reached %s for the first time!",
                 player.getDisplayName(), formName(race, group, form, stack).withStyle(s -> s.withColor(TextColor.fromRgb(color))));
-        double newsRange = ZeroConfig.SERVER.newsRange.get();
         for (ServerPlayer other : level.players()) {
-            if (other != player && other.distanceTo(player) <= newsRange) other.displayClientMessage(news, true);
+            if (other != player && News.hears(other, player.getX(), player.getY(), player.getZ())) other.displayClientMessage(news, true);
         }
         ZeroNetwork.sendAround(level, player.position(), BURST_VISUAL_RANGE, new ImpactPulseS2C(player.getX(), player.getY() + 1, player.getZ(),
                 1.2f + 0.4f * p.tier(), 48f, washedTowardWhite(color), 0.45f, 0.12f));

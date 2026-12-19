@@ -1,6 +1,7 @@
 package com.dmzzero.moon;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.Spots;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.mixin.KiBlastAccess;
 import com.dmzzero.scouter.ScouterMath;
@@ -20,9 +21,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -34,11 +33,9 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
@@ -48,9 +45,10 @@ public final class FakeMoons {
     private static final String KEY = "dmzzero.fakeMoon";
     private static final String ROOT = "dmzzero";
     private static final String MADE = "fakeMoonOozaru";
+    private static final int GONE_LIMIT = 1024;
     private static final Map<UUID, KiBlastEntity> LOADED = new HashMap<>();
     private static final Map<UUID, Made> APES = new HashMap<>();
-    private static final Set<UUID> GONE = new HashSet<>();
+    private static final FakeMoonMath.Recent GONE = new FakeMoonMath.Recent(GONE_LIMIT);
     private static Boolean testAnyone;
     private static final int COST = TickCost.id("world.fakeMoon", () -> LOADED.size() + APES.size());
 
@@ -209,8 +207,7 @@ public final class FakeMoons {
         for (int[] chunk : chunks) {
             if (!p.level().hasChunk(chunk[0], chunk[1])) return false;
         }
-        ClipContext line = new ClipContext(p.getEyePosition(), to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p);
-        return p.level().clip(line).getType() == HitResult.Type.MISS;
+        return Spots.clear(p, eye, to);
     }
 
     private static void destroy(KiBlastEntity moon, ServerPlayer by) {
@@ -275,7 +272,6 @@ public final class FakeMoons {
                 if (p != null) check(p);
             }
         }
-        GONE.clear();
     }
 
     private static void checkSummoners(MinecraftServer server) {
@@ -302,7 +298,7 @@ public final class FakeMoons {
                 Component.translatableWithFallback("dmzzero.fakeMoon.shrink", "The Fake Moon is gone, and you shrink back to normal."));
     }
 
-    private static void tag(ServerPlayer p, KiBlastEntity moon) {
+    static void tag(ServerPlayer p, KiBlastEntity moon) {
         Made made = new Made(moon.getUUID(), data(moon).getBoolean("lasts"));
         APES.put(p.getUUID(), made);
         CompoundTag tag = new CompoundTag();
@@ -324,11 +320,21 @@ public final class FakeMoons {
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
     }
 
+    static boolean keeps(ServerPlayer p) {
+        Made made = saved(p);
+        return made != null && made.lasts() && FakeMoonSave.get(p.server).holds(made.moon());
+    }
+
+    private static Made saved(ServerPlayer p) {
+        CompoundTag tag = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT).getCompound(MADE);
+        return tag.hasUUID("moon") ? new Made(tag.getUUID("moon"), tag.getBoolean("lasts")) : null;
+    }
+
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
-        CompoundTag tag = p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(ROOT).getCompound(MADE);
-        if (tag.hasUUID("moon")) APES.put(p.getUUID(), new Made(tag.getUUID("moon"), tag.getBoolean("lasts")));
+        Made made = saved(p);
+        if (made != null) APES.put(p.getUUID(), made);
     }
 
     @SubscribeEvent

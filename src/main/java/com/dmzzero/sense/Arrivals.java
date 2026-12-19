@@ -16,6 +16,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -42,7 +43,7 @@ public final class Arrivals {
     private Arrivals() {
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || event.loadedFromDisk() || !(event.getEntity() instanceof LivingEntity e)) return;
         if (e instanceof net.minecraft.world.entity.player.Player || PENDING.size() >= MAX_PENDING) return;
@@ -71,7 +72,8 @@ public final class Arrivals {
             Pending p = it.next();
             if (p.due > now) continue;
             it.remove();
-            if (p.source.isAlive() && !p.source.isRemoved() && p.source.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            if (p.source.isAlive() && !p.source.isRemoved() && p.source.level() instanceof net.minecraft.server.level.ServerLevel level
+                    && level.getEntity(p.source.getUUID()) == p.source) {
                 feel(p.source, level.players(), now);
             }
         }
