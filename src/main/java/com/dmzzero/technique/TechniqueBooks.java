@@ -4,6 +4,7 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.kishare.TossMath;
+import com.dmzzero.twin.CombinedAttacks;
 import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.network.S2C.ProgressionSyncS2C;
 import com.dragonminez.common.stats.StatsData;
@@ -75,6 +76,7 @@ public final class TechniqueBooks {
         if (refused != null) return refused;
         String id = TechniqueBookMath.find(writable(data.getTechniques()), wanted);
         if (id == null) return refuse(player, "unknown", "You have no ki attack of your own called %s.", wanted);
+        if (CombinedAttacks.of(player, id) != null) return refuse(player, "combined", "%s is a combined attack, and a book only holds one.", wanted);
         ItemStack quill = player.getMainHandItem();
         if (!quill.is(Items.WRITABLE_BOOK)) return refuse(player, "quill", "Hold a Book and Quill to write a technique down.");
         if (!TechniqueBook.isBlank(quill)) return refuse(player, "writing", "This book has writing in it. Use an empty Book and Quill.");

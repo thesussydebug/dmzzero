@@ -76,7 +76,7 @@ public final class FusionMoments {
         var status = data.getStatus();
         if (!status.isFused() && status.getFusionPartnerUUID() == null) return;
         UUID partnerId = status.getFusionPartnerUUID();
-        ServerPlayer other = partnerId != null ? find(player.server, partnerId) : null;
+        ServerPlayer other = partnerOf(player, data);
         Partner known = PAIRS.remove(player.getUUID());
         if (partnerId != null) PAIRS.remove(partnerId);
         if (known != null && !known.id().equals(partnerId)) known = null;
@@ -93,6 +93,11 @@ public final class FusionMoments {
         UUID titled = partner == null && known == null ? null : leads ? partnerId : player.getUUID();
         PENDING.add(new Pending(leader, partner, titled, leader.position(), color(leader), partnerColor, true,
                 FusionRecord.name(status.getFusionName(), leader.getGameProfile().getName(), partnerName), now + 1));
+    }
+
+    public static ServerPlayer partnerOf(ServerPlayer player, StatsData data) {
+        UUID id = data.getStatus().getFusionPartnerUUID();
+        return id == null ? null : find(player.server, id);
     }
 
     private static ServerPlayer find(MinecraftServer server, UUID id) {

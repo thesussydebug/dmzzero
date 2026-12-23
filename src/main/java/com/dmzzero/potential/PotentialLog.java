@@ -14,7 +14,7 @@ public final class PotentialLog {
     private static final String ROOT = "dmzzero";
 
     public enum How {
-        ROLL, AWAKENING, WISH, OP
+        ROLL, AWAKENING, WISH, OP, ZENKAI
     }
 
     public record Entry(How how, int from, int to, String by, long at) {

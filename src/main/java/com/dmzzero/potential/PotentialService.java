@@ -1,6 +1,7 @@
 package com.dmzzero.potential;
 
 import com.dmzzero.DMZZero;
+import com.dmzzero.Titles;
 import com.dmzzero.network.ZeroNetwork;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
@@ -50,6 +51,16 @@ public final class PotentialService {
         PotentialData.store(player, potential);
         ZeroNetwork.sendPotential(player, potential);
         DMZZero.LOG.info("Potential of {} set to {}", player.getGameProfile().getName(), potential);
+    }
+
+    static void raise(ServerPlayer player, int before, int after, PotentialLog.How how, String by, Component line) {
+        set(player, after);
+        PotentialLog.add(player, how, before, after, by);
+        player.sendSystemMessage(line);
+        Titles.show(player,
+                Component.translatableWithFallback("title.dmzzero.potential.wish", "Potential Raised").withStyle(ChatFormatting.GOLD),
+                risen(before, after), 10, 60, 20);
+        celebrate(player);
     }
 
     public static void sync(ServerPlayer player) {

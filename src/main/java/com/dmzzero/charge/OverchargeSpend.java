@@ -9,13 +9,11 @@ import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.AABB;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class OverchargeSpend {
-    private static final double SEARCH = 48;
     private static int spent;
     private static float lastBonus;
 
@@ -30,7 +28,7 @@ public final class OverchargeSpend {
 
     public static float spend(ServerPlayer player, StatsData data, String techniqueId) {
         if (!ZeroConfig.SERVER.overchargeSpend.get() || data == null || techniqueId == null || bonus(data) <= 0f) return 0f;
-        AbstractKiProjectile shot = newest(player, techniqueId);
+        AbstractKiProjectile shot = OwnKi.newest(player, techniqueId);
         if (shot == null) return 0f;
         float bonus = take(player, data);
         shot.setKiDamage(shot.getKiDamage() * (1f + bonus));
@@ -57,16 +55,6 @@ public final class OverchargeSpend {
         spent++;
         lastBonus = bonus;
         return bonus;
-    }
-
-    private static AbstractKiProjectile newest(ServerPlayer player, String techniqueId) {
-        AABB area = player.getBoundingBox().inflate(SEARCH);
-        AbstractKiProjectile newest = null;
-        for (AbstractKiProjectile shot : player.serverLevel().getEntitiesOfClass(AbstractKiProjectile.class, area,
-                s -> player.getUUID().equals(s.getOwnerUUID()) && techniqueId.equals(s.getTechniqueId()))) {
-            if (newest == null || shot.tickCount < newest.tickCount) newest = shot;
-        }
-        return newest;
     }
 
     public static int spent() {

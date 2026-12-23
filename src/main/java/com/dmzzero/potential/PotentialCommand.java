@@ -10,6 +10,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -74,6 +75,7 @@ public final class PotentialCommand {
                     ? Component.translatableWithFallback("command.dmzzero.potential.log.wishAny", "%s  %s → %s, a wish", day, from, to)
                     : Component.translatableWithFallback("command.dmzzero.potential.log.wish", "%s  %s → %s, a wish to %s", day, from, to,
                     Component.translatable(e.by()));
+            case ZENKAI -> Component.translatableWithFallback("command.dmzzero.potential.log.zenkai", "%s  %s → %s, a Zenkai", day, from, to);
             case OP -> Component.translatableWithFallback("command.dmzzero.potential.log.op", "%s  %s → %s, set by %s", day, from, to, e.by());
         };
         return line.withStyle(ChatFormatting.GRAY);
@@ -84,12 +86,18 @@ public final class PotentialCommand {
         if (potential < Potential.MAX && Awakening.canAwaken(Awakening.enabled(), Awakening.awakened(player), potential)) {
             ways.add(Component.translatableWithFallback("command.dmzzero.potential.rise.awakening", "a master's awakening (Guru, Elder Kai or Babidi)"));
         }
+        if (ZenkaiPotential.canRaise(player, potential)) {
+            ways.add(Component.translatableWithFallback("command.dmzzero.potential.rise.zenkai", "a Zenkai (%s chance each time)",
+                    Potential.percentText(ZenkaiPotential.chance())));
+        }
         if (PotentialWish.on() && ZeroWishes.offered(PotentialWish.NAME) && Potential.wished(potential, PotentialWish.upTo()) != potential) {
             ways.add(Component.translatableWithFallback("command.dmzzero.potential.rise.wish", "a wish to a dragon, up to %s", PotentialWish.upTo()));
         }
         if (ways.isEmpty()) return Component.translatableWithFallback("command.dmzzero.potential.rise.none", "Nothing more can raise it.")
                 .withStyle(ChatFormatting.GRAY);
-        Component how = ways.size() == 1 ? ways.get(0) : Component.translatableWithFallback("command.dmzzero.potential.rise.or", "%s or %s", ways.get(0), ways.get(1));
+        Component last = ways.remove(ways.size() - 1);
+        Component how = ways.isEmpty() ? last : Component.translatableWithFallback("command.dmzzero.potential.rise.or", "%s or %s",
+                ComponentUtils.formatList(ways, Component.literal(", ")), last);
         return Component.translatableWithFallback("command.dmzzero.potential.rise", "Can still rise through %s.", how).withStyle(ChatFormatting.GRAY);
     }
 

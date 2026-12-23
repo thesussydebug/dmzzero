@@ -7,6 +7,9 @@ import java.util.regex.Pattern;
 
 public final class CalloutMath {
     public static final int MAX_LENGTH = 32;
+    public static final int MAX_JOINED = 2 * MAX_LENGTH + 1;
+    private static final int MAX_CHANT = 48;
+    private static final int TRAIL = 4;
     public static final int LIFE = 40;
     public static final int POP = 5;
     private static final int SHRINK = 8;
@@ -22,9 +25,17 @@ public final class CalloutMath {
     }
 
     public static String clean(String name) {
+        return clean(name, MAX_LENGTH);
+    }
+
+    public static String clean(String name, int longest) {
+        String s = plain(name);
+        return s == null || s.length() <= longest ? s : s.substring(0, longest).trim();
+    }
+
+    private static String plain(String name) {
         if (name == null) return null;
         String s = SPACE.matcher(CODES.matcher(name).replaceAll("")).replaceAll(" ").trim();
-        if (s.length() > MAX_LENGTH) s = s.substring(0, MAX_LENGTH).trim();
         return s.isEmpty() ? null : s;
     }
 
@@ -35,7 +46,7 @@ public final class CalloutMath {
 
     public static List<String> beats(String name, String stack) {
         List<String> out = new ArrayList<>();
-        String clean = clean(name);
+        String clean = plain(name);
         if (clean == null) return out;
         String prefix = clean(stack);
         if (prefix != null) out.add(prefix);
@@ -63,7 +74,9 @@ public final class CalloutMath {
     public static String chant(List<String> beats, int shown) {
         int n = Math.min(shown, beats.size() - 1);
         if (n <= 0) return null;
-        return String.join("... ", beats.subList(0, n)) + "...";
+        int from = 0, length = beats.subList(0, n).stream().mapToInt(b -> b.length() + TRAIL).sum() - 1;
+        while (length > MAX_CHANT && from < n - 1) length -= beats.get(from++).length() + TRAIL;
+        return String.join("... ", beats.subList(from, n)) + "...";
     }
 
     public static String finale(List<String> beats) {
@@ -72,7 +85,7 @@ public final class CalloutMath {
     }
 
     public static String whole(List<String> beats, String name) {
-        String clean = clean(name);
+        String clean = plain(name);
         if (clean == null) return null;
         String prefix = beats.size() > beats(clean, null).size() ? beats.get(0) + " " : "";
         return shout(prefix + clean);

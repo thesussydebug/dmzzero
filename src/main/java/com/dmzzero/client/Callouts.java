@@ -34,6 +34,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID, value = Dist.CLIENT)
@@ -56,12 +57,16 @@ public final class Callouts {
     private static final class Pending {
         final AbstractKiProjectile proj;
         final int born;
+        int since;
+        Component name;
+        boolean joined;
         List<String> beats;
         int shown;
 
         Pending(AbstractKiProjectile proj, int born) {
             this.proj = proj;
             this.born = born;
+            this.since = born;
         }
     }
 
@@ -114,6 +119,7 @@ public final class Callouts {
         Iterator<Pending> it = PENDING.iterator();
         while (it.hasNext()) {
             Pending p = it.next();
+            notice(p);
             if (!fired(p.proj)) {
                 if (p.proj.isRemoved() || ticks - p.born > FORGET_CHARGE_AFTER_TICKS) {
                     it.remove();
@@ -123,13 +129,14 @@ public final class Callouts {
                 chant(mc, p);
                 continue;
             }
-            String clean = CalloutMath.clean(nameOf(p.proj));
+            String clean = nameOf(p.proj);
             it.remove();
             if (clean == null) continue;
             Entity owner = owner(mc, p.proj);
             if (owner == null) continue;
-            List<String> beats = p.beats != null ? p.beats : CalloutMath.beats(clean, stackName(owner));
-            String text = p.shown > 0 ? CalloutMath.finale(beats) : CalloutMath.whole(beats, clean);
+            boolean chanted = p.shown > 0 && !p.joined;
+            List<String> beats = chanted ? p.beats : CalloutMath.beats(clean, stackName(owner));
+            String text = chanted ? CalloutMath.finale(beats) : CalloutMath.whole(beats, clean);
             if (text != null) shout(mc, owner, text, p.proj.getColor());
         }
         Iterator<Callout> shown = SHOWN.values().iterator();
@@ -141,7 +148,19 @@ public final class Callouts {
     }
 
     private static String nameOf(AbstractKiProjectile proj) {
-        return readable(proj.hasCustomName() ? proj.getCustomName().getString() : null, proj.getTechniqueId());
+        String name = readable(proj.hasCustomName() ? proj.getCustomName().getString() : null, proj.getTechniqueId());
+        return CalloutMath.clean(name, CalloutMath.MAX_JOINED);
+    }
+
+    private static void notice(Pending p) {
+        Component name = p.proj.getCustomName();
+        if (Objects.equals(name, p.name)) return;
+        p.joined = p.name != null;
+        p.name = name;
+        if (!p.joined) return;
+        p.since = ticks - ZeroConfig.CLIENT.chantTicks.get();
+        p.beats = null;
+        p.shown = 0;
     }
 
     static String readable(String name, String techniqueId) {
@@ -155,7 +174,7 @@ public final class Callouts {
     private static void chant(Minecraft mc, Pending p) {
         if (!ZeroConfig.CLIENT.chant.get()) return;
         int every = ZeroConfig.CLIENT.chantTicks.get();
-        int held = ticks - p.born - every;
+        int held = ticks - p.since - every;
         if (held < 0) return;
         Entity owner = owner(mc, p.proj);
         if (owner == null) return;

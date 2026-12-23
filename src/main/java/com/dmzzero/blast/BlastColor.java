@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 public final class BlastColor {
     public static final int NONE = -1;
     public static final String AURA = "aura";
+    private static final double DEEPER = 2;
     private static final Pattern HEX = Pattern.compile("#?[0-9a-fA-F]{6}");
 
     private BlastColor() {
@@ -28,5 +29,16 @@ public final class BlastColor {
     public static int or(String hex, int fallback) {
         int rgb = parse(hex);
         return rgb == NONE ? fallback : rgb;
+    }
+
+    public static int deep(int rgb) {
+        int red = rgb >> 16 & 0xFF, green = rgb >> 8 & 0xFF, blue = rgb & 0xFF;
+        int most = Math.max(red, Math.max(green, blue)), least = Math.min(red, Math.min(green, blue));
+        double by = most == least ? 1 : Math.min(DEEPER, (double) most / (most - least));
+        return deeper(red, most, by) << 16 | deeper(green, most, by) << 8 | deeper(blue, most, by);
+    }
+
+    private static int deeper(int channel, int most, double by) {
+        return (int) Math.round(most - (most - channel) * by);
     }
 }

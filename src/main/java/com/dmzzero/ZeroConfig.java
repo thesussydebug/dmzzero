@@ -2,6 +2,7 @@ package com.dmzzero;
 
 import com.dmzzero.command.CommandText;
 import com.dmzzero.chamber.TrainingOwner;
+import com.dmzzero.compat.UltraKeys;
 import com.dmzzero.moon.SummonerGone;
 import com.dmzzero.command.ZeroCommand;
 import com.dmzzero.music.FightTrack;
@@ -75,6 +76,11 @@ public final class ZeroConfig {
         }
     }
 
+    public static boolean serverHas(ForgeConfigSpec.ConfigValue<?> value) {
+        Map<ForgeConfigSpec.ConfigValue<?>, Object> sent = fromServer;
+        return sent == null || sent.get(value) != null;
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> T cast(Object v) {
         return (T) v;
@@ -112,13 +118,23 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue kiBlastLaser;
         public final ForgeConfigSpec.BooleanValue kiBlastSpread;
         public final ForgeConfigSpec.DoubleValue kiBlastSpreadDamage;
-        public final ForgeConfigSpec.DoubleValue kiBlastSpreadAngle;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadMin;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadMax;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadSlowest;
+        public final ForgeConfigSpec.DoubleValue kiBlastSpreadFastest;
         public final ForgeConfigSpec.BooleanValue kiBlastCharged;
         public final ForgeConfigSpec.IntValue kiBlastChargeSeconds;
         public final ForgeConfigSpec.DoubleValue kiBlastChargeDamage;
         public final ForgeConfigSpec.DoubleValue kiBlastChargeSize;
         public final ForgeConfigSpec.DoubleValue kiBlastChargeKi;
         public final ForgeConfigSpec.BooleanValue kiBlastChargeJoin;
+        public final ForgeConfigSpec.BooleanValue kiBlastTargets;
+        public final ForgeConfigSpec.IntValue kiBlastTargetsMax;
+        public final ForgeConfigSpec.DoubleValue kiBlastTargetSeconds;
+        public final ForgeConfigSpec.IntValue kiBlastTargetReach;
+        public final ForgeConfigSpec.DoubleValue kiBlastTargetFlight;
+        public final ForgeConfigSpec.DoubleValue kiBlastTargetDamage;
+        public final ForgeConfigSpec.DoubleValue kiBlastTargetKi;
         public final ForgeConfigSpec.DoubleValue wakeSpeed;
         public final ForgeConfigSpec.IntValue wakeHeight;
         public final ForgeConfigSpec.DoubleValue boomSpeed;
@@ -201,6 +217,8 @@ public final class ZeroConfig {
         public final Map<String, List<ForgeConfigSpec.DoubleValue>> potentialRaceChances;
         public final Map<String, List<ForgeConfigSpec.DoubleValue>> potentialClassChances;
         public final ForgeConfigSpec.DoubleValue zenkaiPerLevel;
+        public final ForgeConfigSpec.BooleanValue zenkaiRaises;
+        public final ForgeConfigSpec.DoubleValue zenkaiRaiseChance;
         public final ForgeConfigSpec.BooleanValue useUltraPotential;
         public final ForgeConfigSpec.BooleanValue sense;
         public final ForgeConfigSpec.IntValue senseRange;
@@ -256,6 +274,14 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue beamDamageShare;
         public final ForgeConfigSpec.DoubleValue beamSizeShare;
         public final ForgeConfigSpec.DoubleValue beamKillShare;
+        public final ForgeConfigSpec.BooleanValue twinBeam;
+        public final ForgeConfigSpec.DoubleValue twinDamageShare;
+        public final ForgeConfigSpec.DoubleValue twinDamageScale;
+        public final ForgeConfigSpec.DoubleValue twinSizeShare;
+        public final ForgeConfigSpec.DoubleValue twinKiShare;
+        public final ForgeConfigSpec.DoubleValue twinOverhaulPush;
+        public final ForgeConfigSpec.BooleanValue twinCreate;
+        public final ForgeConfigSpec.IntValue twinLimit;
         public final ForgeConfigSpec.BooleanValue beamRecoil;
         public final ForgeConfigSpec.DoubleValue recoilStrength;
         public final ForgeConfigSpec.BooleanValue smash;
@@ -573,6 +599,10 @@ public final class ZeroConfig {
             potentialClassChances = ownPotentialChances(b, Potential.CLASSES, "this class", "uses the general chance");
             zenkaiPerLevel = b.comment("Zenkai boost added for each Potential level above 1, in normal boosts. 0 turns it off.")
                     .defineInRange("zenkaiPerLevel", 1.0, 0.0, 4.0);
+            zenkaiRaises = b.comment("A Zenkai has a chance to raise Potential by 1, up to 5. zenkaiRaiseChance sets the chance.")
+                    .define("zenkaiRaises", false);
+            zenkaiRaiseChance = b.comment("Percent chance that a Zenkai raises Potential, when zenkaiRaises is on.")
+                    .defineInRange("zenkaiRaiseChance", 5.0, 0.0, 100.0);
             useUltraPotential = b.comment("With DMZ Ultra 0.7.0 or later, use Ultra's Potential instead of DMZ Zero's. A change takes effect after a restart.")
                     .define("useUltraPotential", false);
             b.pop();
@@ -862,6 +892,25 @@ public final class ZeroConfig {
                     .defineInRange("killShare", 0.5, 0.0, 1.0);
             b.pop();
 
+            b.push("twin");
+            twinBeam = b.comment("Tapping another ki attack's slot while charging one fires both as one. Both go on cooldown.")
+                    .define("enabled", true);
+            twinDamageShare = b.comment("Share of the second attack's damage the combined attack gains. At 1 it does the full damage of both. 0 adds none.")
+                    .defineInRange("damageShare", 1.0, 0.0, 5.0);
+            twinDamageScale = b.comment("How far the weaker attack's damage rises to the stronger one's. At 1 both count as the stronger. 0 turns this off.")
+                    .defineInRange("damageScale", 0.5, 0.0, 1.0);
+            twinSizeShare = b.comment("Share of the second attack's size the combined attack gains.")
+                    .defineInRange("sizeShare", 0.5, 0.0, 5.0);
+            twinKiShare = b.comment("Share of the cheaper attack's ki you pay, in either order. The costlier one costs its full ki. At 1 both do.")
+                    .defineInRange("kiShare", 0.25, 0.0, 5.0);
+            twinCreate = b.comment("Players can save two attacks as one in DragonMineZ's attack creation, for the TP of both.")
+                    .define("create", true);
+            twinLimit = b.comment("How many times attacks can be combined. At 1, a combined attack can't be combined again.")
+                    .defineInRange("limit", 1, 1, 5);
+            twinOverhaulPush = b.comment("With Overhaul, how much harder a combined attack pushes in a beam clash. 0.35 is 35% harder. 0 turns this off.")
+                    .defineInRange("overhaulPush", 0.35, 0.0, 5.0);
+            b.pop();
+
             b.push("recoil");
             beamRecoil = b.comment("Firing a beam pushes you back. Waves push the most, ki balls not at all.")
                     .define("enabled", true);
@@ -883,12 +932,18 @@ public final class ZeroConfig {
             b.push("blast");
             kiBlastLaser = b.comment("Players may fire a laser instead of the basic ki blast, at the same ki cost, damage and cooldown.")
                     .define("laser", true);
-            kiBlastSpread = b.comment("Players may tap a spread shot: three smaller blasts in a fan, for one blast's ki cost and cooldown.")
+            kiBlastSpread = b.comment("Players may tap a spread shot: three smaller blasts, for one blast's ki cost and cooldown.")
                     .define("spread", true);
             kiBlastSpreadDamage = b.comment("Damage of each spread blast, as a share of one basic ki blast's.")
                     .defineInRange("spreadDamage", 0.4, 0.1, 1.0);
-            kiBlastSpreadAngle = b.comment("Degrees between the spread's blasts.")
-                    .defineInRange("spreadAngle", 12.0, 2.0, 45.0);
+            kiBlastSpreadMin = b.comment("Fewest degrees a spread's two outer blasts turn away from your aim, in any direction, up and down included.")
+                    .defineInRange("spreadAngleMin", 5.0, 0.0, 90.0);
+            kiBlastSpreadMax = b.comment("Most degrees a spread's two outer blasts turn away from your aim. Each one picks its own at random.")
+                    .defineInRange("spreadAngleMax", 12.0, 0.0, 90.0);
+            kiBlastSpreadSlowest = b.comment("Slowest a spread blast can fly, times a basic ki blast's speed. Each one picks its own at random.")
+                    .defineInRange("spreadSlowest", 0.8, 0.1, 3.0);
+            kiBlastSpreadFastest = b.comment("Fastest a spread blast can fly, times a basic ki blast's speed.")
+                    .defineInRange("spreadFastest", 1.15, 0.1, 3.0);
             kiBlastCharged = b.comment("Players may hold for a charged ball: it grows in front of you and flies when you let go.")
                     .define("charged", true);
             kiBlastChargeSeconds = b.comment("Seconds until a charged ball is full. It flies on its own then.")
@@ -901,6 +956,20 @@ public final class ZeroConfig {
                     .defineInRange("chargeKiPerSecond", 0.05, 0.0, 1.0);
             kiBlastChargeJoin = b.comment("Allies' charged balls that touch while growing join into one, thrown by whoever lets go last.")
                     .define("chargeJoin", true);
+            kiBlastTargets = b.comment("Players may hold to place targets where they aim, and a ki blast hits each one when they let go.")
+                    .define("targets", true);
+            kiBlastTargetsMax = b.comment("Most targets one hold can place.")
+                    .defineInRange("targetsMax", 5, 1, 10);
+            kiBlastTargetSeconds = b.comment("Seconds between targets while you hold.")
+                    .defineInRange("targetSeconds", 0.5, 0.2, 2.0);
+            kiBlastTargetReach = b.comment("How far away a target can be, in blocks. The server's view and simulation distance limit it too.")
+                    .defineInRange("targetReach", 24, 4, 64);
+            kiBlastTargetFlight = b.comment("Seconds a blast flies before it lands on its target. It flies faster the farther the target is.")
+                    .defineInRange("targetFlightSeconds", 1.0, 0.5, 5.0);
+            kiBlastTargetDamage = b.comment("Damage of each blast at a target, times a basic ki blast's.")
+                    .defineInRange("targetDamage", 1.0, 0.1, 3.0);
+            kiBlastTargetKi = b.comment("Ki each target after the first takes, as a share of your max ki. The ki blast's own cost pays for the first.")
+                    .defineInRange("targetKi", 0.02, 0.0, 0.2);
             b.pop();
 
             b.push("share");
@@ -1835,6 +1904,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue nimbusTrails;
         public final ForgeConfigSpec.BooleanValue missingServerLine;
         public final ForgeConfigSpec.BooleanValue keyClashes;
+        public final ForgeConfigSpec.EnumValue<UltraKeys> ultraKeys;
         public final ForgeConfigSpec.BooleanValue techniqueSetName;
         public final ForgeConfigSpec.BooleanValue kiBlast;
         public final ForgeConfigSpec.EnumValue<BlastTap> kiBlastTap;
@@ -2032,6 +2102,8 @@ public final class ZeroConfig {
                     .define("missingServerLine", true);
             keyClashes = b.comment("When you join a world, say in chat if one of DMZ Zero's keys is on the same key as another key in Controls.")
                     .define("keyClashes", true);
+            ultraKeys = b.comment("DMZ Ultra's keys on K: MOVE takes them off it at the next start, once, then says MOVED. LEAVE doesn't touch them.")
+                    .defineEnum("ultraKeys", UltraKeys.MOVE);
             techniqueSetName = b.comment("Show the name of the technique set in your slots in the bottom left corner.")
                     .define("techniqueSetName", true);
             b.pop();

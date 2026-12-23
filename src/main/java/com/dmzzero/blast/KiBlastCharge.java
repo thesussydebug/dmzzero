@@ -37,11 +37,6 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class KiBlastCharge {
     private static final int ASK_TICKS = 10;
-    private static final double HAND_REACH = 1.1;
-    private static final double HAND_DROP = 0.35;
-    private static final float HAND_RISE = 0.35f;
-    private static final int HELD_LIFE = 99999;
-    private static final int HELD_CAST_TIME = 1;
     private static final double JOINED_REACH = 6.0;
     private static final Map<UUID, Charge> CHARGES = new HashMap<>();
     private static int launched;
@@ -100,16 +95,8 @@ public final class KiBlastCharge {
         c.since = now;
         c.damage = ball.getKiDamage();
         c.size = ball.getSize();
-        ball.setMaxLife(HELD_LIFE);
-        ball.setCastTime(HELD_CAST_TIME);
-        atHand(ball, ball.getSize());
-        ball.setPos(hand(player, ball.getSize()));
-        ball.setDeltaMovement(Vec3.ZERO);
+        HeldBall.hold(ball, player);
         return true;
-    }
-
-    private static void atHand(KiBlastEntity ball, float size) {
-        ball.setCastOffsets(0f, HAND_RISE, (float) HAND_REACH + size / 2);
     }
 
     private static int maxTicks() {
@@ -220,7 +207,7 @@ public final class KiBlastCharge {
 
     private static void keepUp(Charge lead) {
         Charge partner = lead.partner;
-        if (partner != null && hand(lead.player, lead.ball.getSize()).distanceTo(hand(partner.player, lead.ball.getSize())) > JOINED_REACH) {
+        if (partner != null && HeldBall.hand(lead.player, lead.ball.getSize()).distanceTo(HeldBall.hand(partner.player, lead.ball.getSize())) > JOINED_REACH) {
             CHARGES.remove(partner.player.getUUID());
             lead.partner = null;
             partner = null;
@@ -233,12 +220,7 @@ public final class KiBlastCharge {
         float size = ChargeMath.grown(lead.size, lead.share, sizeAtFull);
         if (partner != null) size += ChargeMath.grown(partner.size, partner.share, sizeAtFull);
         lead.ball.setSize(size);
-        atHand(lead.ball, size);
-    }
-
-    private static Vec3 hand(ServerPlayer player, float ballSize) {
-        Vec3 look = player.getLookAngle();
-        return player.getEyePosition().add(look.scale(HAND_REACH + ballSize)).subtract(0, HAND_DROP, 0);
+        HeldBall.atHand(lead.ball, size);
     }
 
     private static void launch(Charge lead, Charge partner) {

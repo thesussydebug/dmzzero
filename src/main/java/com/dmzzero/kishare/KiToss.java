@@ -243,7 +243,7 @@ public final class KiToss {
         KiBlastEntity bomb = KiShareService.chargingGenki(target);
         if (bomb != null && bomb.absorbGenkiDonation(f.amount / Math.max(1f, max))) return new Catch("genki", 0f, f.amount);
         boolean revived = Transfusion.burst(target, data, f.thrower);
-        TossCharge.Bought bought = revived ? TossCharge.NONE : TossCharge.buy(data, f.amount);
+        TossCharge.Bought bought = revived ? TossCharge.NONE : TossCharge.buy(target, data, f.amount);
         ChargeCancel.bought(target, data, bought.spent());
         float before = data.getResources().getCurrentEnergy();
         float wanted = before + f.amount - bought.spent();

@@ -14,8 +14,14 @@ import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.Map;
+import java.util.Set;
+
 @Mod.EventBusSubscriber(modid = DMZZero.MOD_ID)
 public final class TechniqueNames {
+    private static final Map<Set<String>, Component> KNOWN_PAIRS = Map.of(
+            Set.of("kamehameha", "final_flash"), Component.translatableWithFallback("technique.dmzzero.final_kamehameha", "Final Kamehameha"),
+            Set.of("kamehameha", "big_bang"), Component.translatableWithFallback("technique.dmzzero.big_bang_kamehameha", "Big Bang Kamehameha"));
     private static int named;
     private static AbstractKiProjectile lastNamed;
     private static int seen;
@@ -29,14 +35,30 @@ public final class TechniqueNames {
         if (event.getLevel().isClientSide() || event.loadedFromDisk() || !(event.getEntity() instanceof AbstractKiProjectile proj)) return;
         seen++;
         lastSeen = proj;
+        if (proj.getOwner() instanceof ServerPlayer owner) name(owner, proj, proj.getTechniqueId());
+    }
+
+    public static void name(ServerPlayer owner, AbstractKiProjectile proj, String techniqueId) {
         if (!ZeroConfig.SERVER.techniqueNames.get() || proj.hasCustomName()) return;
-        if (!(proj.getOwner() instanceof ServerPlayer owner)) return;
-        Component name = calledOut(owner, proj.getTechniqueId());
+        Component name = calledOut(owner, techniqueId);
         if (name == null) return;
         proj.setCustomName(name);
         proj.setCustomNameVisible(false);
         named++;
         lastNamed = proj;
+    }
+
+    public static void join(ServerPlayer owner, AbstractKiProjectile proj, String techniqueId) {
+        Component added = calledOut(owner, techniqueId);
+        if (!ZeroConfig.SERVER.techniqueNames.get() || added == null || !proj.hasCustomName()) return;
+        String first = proj.getTechniqueId();
+        boolean ownWords = BattleCries.of(owner, first) != null || BattleCries.of(owner, techniqueId) != null;
+        Component known = ownWords ? null : knownPair(first, techniqueId);
+        proj.setCustomName(known != null ? known : Component.empty().append(added).append(" ").append(proj.getCustomName()));
+    }
+
+    public static Component knownPair(String first, String second) {
+        return first.equals(second) ? null : KNOWN_PAIRS.get(Set.of(first, second));
     }
 
     public static AbstractKiProjectile lastNamed() {

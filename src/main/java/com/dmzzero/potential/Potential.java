@@ -117,6 +117,10 @@ public final class Potential {
         return isValid(potential) ? 1.0 + perLevel * (potential - 1) : 1.0;
     }
 
+    public static boolean zenkaiRaises(double r, double percent) {
+        return r * 100 < percent;
+    }
+
     public static TpScale scaleTp(int gain, double multiplier, double carry) {
         double exact = gain * multiplier + carry;
         if (exact >= Integer.MAX_VALUE) return new TpScale(Integer.MAX_VALUE, 0.0);

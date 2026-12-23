@@ -29,5 +29,10 @@ public final class KiBlastChannel {
                 .decoder(KiBlastChargeC2S::decode)
                 .consumerNetworkThread(KiBlastChargeC2S::handle)
                 .add();
+        CHANNEL.messageBuilder(KiBlastTargetsC2S.class, 2, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(KiBlastTargetsC2S::encode)
+                .decoder(KiBlastTargetsC2S::decode)
+                .consumerNetworkThread(KiBlastTargetsC2S::handle)
+                .add();
     }
 }

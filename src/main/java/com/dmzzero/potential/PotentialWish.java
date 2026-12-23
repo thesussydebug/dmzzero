@@ -1,7 +1,6 @@
 package com.dmzzero.potential;
 
 import com.dmzzero.DMZZero;
-import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.ZeroWishes;
 import com.dragonminez.common.wish.Wish;
@@ -53,15 +52,10 @@ public final class PotentialWish {
                     "The wish couldn't raise your Potential, so it did nothing.").withStyle(ChatFormatting.RED));
             return 0;
         }
-        PotentialService.set(player, after);
-        PotentialLog.add(player, PotentialLog.How.WISH, before, after, ZeroWishes.granterKey(player));
         DMZZero.LOG.info("{} wished their Potential from {} to {}", player.getGameProfile().getName(), before, after);
-        player.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.potential.wish.granted",
-                "Your wish is granted. Your Potential rises from %s to %s.", PotentialService.number(before), PotentialService.number(after)));
-        Titles.show(player,
-                Component.translatableWithFallback("title.dmzzero.potential.wish", "Potential Raised").withStyle(ChatFormatting.GOLD),
-                PotentialService.risen(before, after), 10, 60, 20);
-        PotentialService.celebrate(player);
+        PotentialService.raise(player, before, after, PotentialLog.How.WISH, ZeroWishes.granterKey(player),
+                Component.translatableWithFallback("message.dmzzero.potential.wish.granted",
+                        "Your wish is granted. Your Potential rises from %s to %s.", PotentialService.number(before), PotentialService.number(after)));
         return after;
     }
 

@@ -3,6 +3,7 @@ package com.dmzzero;
 import com.dmzzero.compat.DmzPlus;
 import com.dmzzero.garden.Compost;
 import com.dmzzero.network.KiBlastChannel;
+import com.dmzzero.network.TwinChannel;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.settings.ConfigFiles;
 import com.dmzzero.settings.ServerSettings;
@@ -42,6 +43,7 @@ public final class DMZZero {
     private void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(ZeroNetwork::register);
         event.enqueueWork(KiBlastChannel::register);
+        event.enqueueWork(TwinChannel::register);
         event.enqueueWork(Compost::register);
         event.enqueueWork(SettingCondition::register);
         event.enqueueWork(com.dmzzero.compat.Waystones::listen);
@@ -49,8 +51,9 @@ public final class DMZZero {
             if (com.dmzzero.magic.GlindMagic.install()) LOG.info("DMZ Zero: Glinds can cast spells");
         });
         ModList mods = ModList.get();
-        LOG.info("DMZ Zero {} with DragonMineZ {}, Overhaul {}, Sparking {}",
-                version(mods, MOD_ID), version(mods, "dragonminez"), version(mods, "dmzrevamp"), version(mods, "dmzsparking"));
+        LOG.info("DMZ Zero {} with DragonMineZ {}, Overhaul {}, Sparking {}, Ultra {}, Plus {}",
+                version(mods, MOD_ID), version(mods, "dragonminez"), version(mods, "dmzrevamp"), version(mods, "dmzsparking"),
+                version(mods, "dmzultra"), version(mods, "dmzplus"));
     }
 
     public static String version(ModList mods, String id) {

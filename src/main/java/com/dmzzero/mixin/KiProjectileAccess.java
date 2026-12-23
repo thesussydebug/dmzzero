@@ -9,4 +9,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface KiProjectileAccess {
     @Invoker("carveKiSphere")
     void dmzzero$carveKiSphere(BlockPos center, float radius, int flags);
+
+    @Invoker("setTechniqueIdInternal")
+    void dmzzero$setTechniqueId(String id, boolean animated);
 }
