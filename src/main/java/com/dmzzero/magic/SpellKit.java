@@ -4,6 +4,7 @@ import com.dmzzero.Pvp;
 import com.dmzzero.beam.BeamMath.V;
 import com.dmzzero.duel.Duels;
 import com.dragonminez.common.init.MainParticles;
+import com.dragonminez.common.init.entities.dragon.DragonWishEntity;
 import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
@@ -61,7 +62,7 @@ final class SpellKit {
     }
 
     static boolean offLimits(LivingEntity e, ServerPlayer caster) {
-        if (e instanceof ArmorStand || e instanceof AbstractVillager) return true;
+        if (e instanceof ArmorStand || e instanceof AbstractVillager || e instanceof DragonWishEntity) return true;
         return e instanceof OwnableEntity pet && pet.getOwnerUUID() != null && !pet.getOwnerUUID().equals(caster.getUUID());
     }
 

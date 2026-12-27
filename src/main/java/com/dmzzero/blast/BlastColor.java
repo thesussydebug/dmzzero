@@ -23,7 +23,11 @@ public final class BlastColor {
     }
 
     public static boolean valid(Object setting) {
-        return setting instanceof String s && (s.equals(AURA) || parse(s) != NONE);
+        return AURA.equals(setting) || isHex(setting);
+    }
+
+    public static boolean isHex(Object setting) {
+        return setting instanceof String s && parse(s) != NONE;
     }
 
     public static int or(String hex, int fallback) {

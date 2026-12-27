@@ -25,7 +25,7 @@ public final class BattleMath {
 
     public enum Join {OK, ALREADY, FULL, CLOSED}
 
-    public enum Out {KNOCKDOWN, RING_OUT, LEFT, LOGGED_OUT, FORFEIT}
+    public enum Out {KNOCKDOWN, RING_OUT, LEFT, LOGGED_OUT, FORFEIT, SIDELINED}
 
     public record Result(UUID winner, boolean timeUp, List<UUID> survivors) {
         public boolean draw() {

@@ -4,8 +4,10 @@ import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.ZeroWishes;
 import com.dmzzero.command.ZeroCommand;
+import com.dmzzero.kishare.TossMath;
 import com.dmzzero.network.ChamberClockS2C;
 import com.dmzzero.network.ZeroNetwork;
+import com.dmzzero.realm.NullRealm;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.server.world.dimension.HTCDimension;
 import com.mojang.brigadier.CommandDispatcher;
@@ -34,6 +36,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -51,6 +54,7 @@ public final class ChamberTime {
     private static final String BACK_Y = "y";
     private static final String BACK_Z = "z";
     private static final int STEP = 20;
+    private static final TossMath.Cooldowns REFUSALS = new TossMath.Cooldowns();
     private static int sentOut;
     private static int refused;
 
@@ -124,10 +128,13 @@ public final class ChamberTime {
             refuseTheDoor(p);
             return;
         }
-        rememberWayBack(p);
+        if (!NullRealm.in(p)) rememberWayBack(p);
     }
 
     private static void refuseTheDoor(ServerPlayer p) {
+        long now = p.server.getTickCount();
+        if (REFUSALS.remaining(p.getUUID(), now) > 0) return;
+        REFUSALS.start(p.getUUID(), now, SharedConstants.TICKS_PER_SECOND);
         refused++;
         p.sendSystemMessage(withWishHint(Component.translatableWithFallback("message.dmzzero.chamber.refused",
                 "The Time Chamber's door won't open for you anymore.")).withStyle(ChatFormatting.RED));
@@ -155,6 +162,11 @@ public final class ChamberTime {
         if (left == TimeLimit.NO_LIMIT) return;
         p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.chamber.enter", "You have %s in the Time Chamber.", time(left))
                 .withStyle(ChatFormatting.AQUA));
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        REFUSALS.clear();
     }
 
     static void sendOut(ServerPlayer p) {

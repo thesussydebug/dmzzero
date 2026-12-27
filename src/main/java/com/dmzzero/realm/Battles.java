@@ -6,8 +6,10 @@ import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.duel.Countdown;
 import com.dmzzero.duel.Duels;
+import com.dmzzero.duel.FightWait;
 import com.dmzzero.duel.PartyLift;
 import com.dmzzero.form.FightMastery;
+import com.dmzzero.fusion.FusionMoments;
 import com.dmzzero.network.FightMusicS2C;
 import com.dmzzero.network.ZeroNetwork;
 import com.dmzzero.realm.BattleMath.Fight;
@@ -235,6 +237,7 @@ public final class Battles {
         }
         Battle b = battleOf(p);
         if (b == null) return refuse(p, "not_in", "You're not in a battle.");
+        if (FusionMoments.ridesAlong(p)) return refuse(p, "fused", "You go where your fusion partner goes. Leave once you're apart.");
         if (b.stillFighting(p.getUUID())) eliminate(b, p.getUUID(), p, Out.FORFEIT, null, p.server.getTickCount());
         goHome(b, p);
         return "ok";
@@ -327,7 +330,7 @@ public final class Battles {
         List<ServerPlayer> fighters = new ArrayList<>();
         for (UUID id : started.fighters()) {
             ServerPlayer p = find(server, id);
-            if (p != null && ineligibleBecause(p) == null) fighters.add(p);
+            if (p != null && leftOutBecause(p) == null) fighters.add(p);
         }
         return fighters;
     }
@@ -335,7 +338,7 @@ public final class Battles {
     private static void tellLeftOut(MinecraftServer server, Lobby started, List<ServerPlayer> fighters) {
         for (UUID id : started.fighters()) {
             ServerPlayer p = find(server, id);
-            String why = p == null || fighters.contains(p) ? null : ineligibleBecause(p);
+            String why = p == null || fighters.contains(p) ? null : leftOutBecause(p);
             if (why == null) continue;
             p.sendSystemMessage(Component.translatableWithFallback("message.dmzzero.battle.left_out", "The battle started without you: %s",
                     Component.translatableWithFallback("message.dmzzero.battle." + why, reasonText(why))).withStyle(ChatFormatting.GRAY));
@@ -357,13 +360,26 @@ public final class Battles {
 
     private static void enterStage(Battle b, ServerPlayer p, Spot spot, Vec3 center) {
         StatsData d = stats(p);
-        NullRealm.saveReturn(p, d != null && d.getSkills().isSkillActive(FLY_SKILL));
+        boolean flying = d != null && d.getSkills().isSkillActive(FLY_SKILL);
+        NullRealm.saveReturn(p, flying);
+        ServerPlayer partner = fusionPartner(p);
+        if (partner != null) NullRealm.saveReturn(partner, p, flying);
         b.fist.put(p.getUUID(), d != null && d.getStatus().isFriendlyFistEnabled());
         b.players.put(p.getUUID(), p);
         LAST_HIT.remove(p.getUUID());
         prepareToFight(p, d);
         NullRealm.place(p, b.level, center.x + spot.x(), center.y, center.z + spot.z(), spot.yaw(), 0f);
         p.fallDistance = 0;
+    }
+
+    private static ServerPlayer fusionPartner(ServerPlayer leader) {
+        StatsData d = stats(leader);
+        return d == null || !d.getStatus().isFused() || !d.getStatus().isFusionLeader() ? null : FusionMoments.partnerOf(leader, d);
+    }
+
+    private static void forgetPartnerReturn(Battle b, ServerPlayer p) {
+        ServerPlayer partner = fusionPartner(p);
+        if (partner != null && !b.fight.has(partner.getUUID())) NullRealm.clearReturn(partner);
     }
 
     private static void liftPartyFire(MinecraftServer server, Battle b, Map<UUID, Integer> partySizes) {
@@ -454,6 +470,7 @@ public final class Battles {
         if (p == null) eliminate(b, id, null, Out.LOGGED_OUT, null, now);
         else if (!p.isAlive()) eliminate(b, id, null, Out.KNOCKDOWN, lastHitterWithin(id, now, KNOCKDOWN_CREDIT_WINDOW), now);
         else if (p.level() != b.level) eliminate(b, id, p, Out.LEFT, null, now);
+        else if (Duels.sidelined(p)) eliminate(b, id, p, Out.SIDELINED, null, now);
         else if (BattleMath.ringOut(p.getY(), NullRealm.STAND_Y)) eliminate(b, id, p, Out.RING_OUT, lastHitterWithin(id, now, RING_OUT_CREDIT_WINDOW), now);
         else if (b.fight.fighting(now) && knockedDown(p)) eliminate(b, id, p, Out.KNOCKDOWN, lastHitterWithin(id, now, KNOCKDOWN_CREDIT_WINDOW), now);
     }
@@ -474,9 +491,9 @@ public final class Battles {
     private static void seatInStands(MinecraftServer server, Battle b, long now) {
         for (Iterator<Map.Entry<UUID, Long>> it = b.toStands.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Long> due = it.next();
-            if (now < due.getValue()) continue;
-            it.remove();
             ServerPlayer p = find(server, due.getKey());
+            if (now < due.getValue() || p != null && Duels.sidelined(p)) continue;
+            it.remove();
             if (p != null && p.level() == b.level) seatInStands(b, p);
         }
     }
@@ -495,8 +512,10 @@ public final class Battles {
             case LEFT -> {
                 restore(b, p);
                 NullRealm.clearReturn(p);
+                forgetPartnerReturn(b, p);
                 b.home.add(id);
             }
+            case SIDELINED -> b.toStands.put(id, now);
             default -> {
             }
         }
@@ -536,6 +555,7 @@ public final class Battles {
             case LEFT -> Component.translatableWithFallback("message.dmzzero.battle.out_left", "%s is out: left the Null Realm.", name);
             case LOGGED_OUT -> Component.translatableWithFallback("message.dmzzero.battle.out_logged", "%s is out: logged out.", name);
             case FORFEIT -> Component.translatableWithFallback("message.dmzzero.battle.out_forfeit", "%s is out: forfeited.", name);
+            case SIDELINED -> Component.translatableWithFallback("message.dmzzero.battle.out_sidelined", "%s is out: no longer fighting.", name);
         };
         return line.withStyle(ChatFormatting.YELLOW);
     }
@@ -642,6 +662,7 @@ public final class Battles {
         restore(b, p);
         if (NullRealm.in(p)) NullRealm.sendHome(p);
         else NullRealm.clearReturn(p);
+        forgetPartnerReturn(b, p);
         b.home.add(p.getUUID());
     }
 
@@ -794,6 +815,10 @@ public final class Battles {
         return battleOf(p) != null;
     }
 
+    public static boolean sameLobby(ServerPlayer a, ServerPlayer b) {
+        return inLobby(a) && inLobby(b);
+    }
+
     public static boolean inLobby(ServerPlayer p) {
         return lobby != null && lobby.has(p.getUUID());
     }
@@ -804,7 +829,14 @@ public final class Battles {
 
     private static String refuseIfIneligible(ServerPlayer p) {
         String why = ineligibleBecause(p);
-        return why == null ? null : refuse(p, why, reasonText(why));
+        if (why != null) return refuse(p, why, reasonText(why));
+        long wait = FightWait.left(p);
+        return wait <= 0 ? null : refuse(p, "fought", "You were just in a fight. Try again in %s seconds.", Countdown.secondsLeft(wait));
+    }
+
+    private static String leftOutBecause(ServerPlayer p) {
+        String why = ineligibleBecause(p);
+        return why == null && FightWait.withPlayers(p) ? "fighting" : why;
     }
 
     private static String ineligibleBecause(ServerPlayer p) {
@@ -812,6 +844,7 @@ public final class Battles {
         if (d == null || !d.getStatus().isHasCreatedCharacter()) return "no_character";
         if (!p.isAlive() || !d.getStatus().isAlive()) return "dead";
         if (d.getStatus().isKnockedDown()) return "knocked_down";
+        if (Duels.sidelined(p)) return "sidelined";
         if (Duels.inDuel(p)) return "in_duel";
         if (battleOf(p) != null) return "in_battle";
         if (Tournament.Manager.runOf(p) != null) return "in_tournament";
@@ -824,6 +857,8 @@ public final class Battles {
             case "no_character" -> "You need a character first.";
             case "dead" -> "You can't fight while you're dead.";
             case "knocked_down" -> "Get back on your feet first.";
+            case "sidelined" -> "You can't fight as a spectator, or while your fusion partner is in control.";
+            case "fighting" -> "You were just in a fight with another player.";
             case "in_duel" -> "Finish your duel first.";
             case "in_battle" -> "You're already in a battle.";
             case "in_tournament" -> "Finish your tournament first.";

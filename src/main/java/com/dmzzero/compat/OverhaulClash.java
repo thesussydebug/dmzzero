@@ -14,6 +14,10 @@ public final class OverhaulClash {
     private OverhaulClash() {
     }
 
+    public static boolean present() {
+        return ModList.get().isLoaded("dmzrevamp");
+    }
+
     public static boolean weighsStats() {
         look();
         if (weighsStats == null) return false;
@@ -29,7 +33,7 @@ public final class OverhaulClash {
     private static void look() {
         if (looked) return;
         looked = true;
-        if (!ModList.get().isLoaded("dmzrevamp")) return;
+        if (!present()) return;
         try {
             config = Class.forName("com.dmzrevamp.config.KiClashConfigured").getMethod("get");
             weighsStats = config.getReturnType().getField("KiDMGInfluence");

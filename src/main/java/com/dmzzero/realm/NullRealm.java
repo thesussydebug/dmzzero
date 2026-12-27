@@ -208,13 +208,17 @@ public final class NullRealm {
     }
 
     public static void saveReturn(ServerPlayer p, boolean flying) {
+        saveReturn(p, p, flying);
+    }
+
+    public static void saveReturn(ServerPlayer p, ServerPlayer at, boolean flying) {
         CompoundTag t = new CompoundTag();
-        t.putString("dim", p.level().dimension().location().toString());
-        t.putDouble("x", p.getX());
-        t.putDouble("y", p.getY());
-        t.putDouble("z", p.getZ());
-        t.putFloat("yaw", p.getYRot());
-        t.putFloat("pitch", p.getXRot());
+        t.putString("dim", at.level().dimension().location().toString());
+        t.putDouble("x", at.getX());
+        t.putDouble("y", at.getY());
+        t.putDouble("z", at.getZ());
+        t.putFloat("yaw", at.getYRot());
+        t.putFloat("pitch", at.getXRot());
         t.putBoolean("fly", flying);
         CompoundTag persisted = persisted(p);
         CompoundTag root = persisted.getCompound(ROOT);

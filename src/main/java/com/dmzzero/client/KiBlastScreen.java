@@ -139,8 +139,7 @@ public final class KiBlastScreen extends AttackPanelScreen {
 
     private void changeTap(int direction) {
         tap = BlastAttack.next(BlastAttack.choices(BlastTap.values(), tap,
-                a -> a == BlastTap.BLAST || a == BlastTap.LASER && KiBlastKeys.laserAllowed() || a == BlastTap.SPREAD && KiBlastKeys.spreadAllowed()
-                        || filled(a)), tap, direction);
+                a -> allowed(a) || filled(a)), tap, direction);
         show(tap);
     }
 
@@ -148,6 +147,16 @@ public final class KiBlastScreen extends AttackPanelScreen {
         hold = BlastAttack.next(BlastAttack.choices(BlastHold.values(), hold,
                 a -> a == BlastHold.VOLLEY || allowed(a) || filled(a)), hold, direction);
         show(hold);
+    }
+
+    private static boolean allowed(BlastTap tap) {
+        return switch (tap) {
+            case BLAST -> true;
+            case LASER -> KiBlastKeys.laserAllowed();
+            case SPREAD -> KiBlastKeys.spreadAllowed();
+            case CHAIN -> KiBlastKeys.chainAllowed();
+            default -> false;
+        };
     }
 
     private static boolean allowed(BlastHold hold) {
@@ -268,8 +277,7 @@ public final class KiBlastScreen extends AttackPanelScreen {
 
     @Override
     protected void renderPanel(GuiGraphics g) {
-        renderRow(g, tapRow, TAP_Y, label(tap), tap == BlastTap.LASER && !KiBlastKeys.laserAllowed()
-                || tap == BlastTap.SPREAD && !KiBlastKeys.spreadAllowed());
+        renderRow(g, tapRow, TAP_Y, label(tap), tap.slot() < 0 && !allowed(tap));
         renderRow(g, holdRow, HOLD_Y, label(hold), (hold == BlastHold.CHARGED || hold == BlastHold.TARGETS) && !allowed(hold));
         renderRow(g, colorRow, COLOR_Y, own ? text("own", "Custom") : text("aura", "Aura"), false);
         if (!scopes.isEmpty()) renderScope(g);

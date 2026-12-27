@@ -27,4 +27,9 @@ public abstract class ResourcesTpMixin {
     private void dmzzero$late(double tp, boolean boosted, boolean shared, CallbackInfo ci, double old, DMZEvent.TPGainEvent event) {
         UltraTp.apply(event);
     }
+
+    @Inject(method = "addTrainingPoints(DZZ)V", at = @At("TAIL"), locals = LocalCapture.CAPTURE_FAILHARD)
+    private void dmzzero$settle(double tp, boolean boosted, boolean shared, CallbackInfo ci, double old, DMZEvent.TPGainEvent event) {
+        UltraTp.settle((Resources) (Object) this, old, event);
+    }
 }

@@ -9,6 +9,7 @@ import com.dmzzero.Titles;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.flight.FlightImpacts;
 import com.dmzzero.form.FightMastery;
+import com.dmzzero.fusion.FusionMoments;
 import com.dmzzero.heal.WorldHealing;
 import com.dmzzero.network.FightMusicS2C;
 import com.dmzzero.network.ZeroNetwork;
@@ -150,13 +151,23 @@ public final class Duels {
         }
         if (arena(from) != null) return refuse(from, "busy", "You're already in a duel.");
         if (arena(to) != null) return refuse(from, "target_busy", "%s is already in a duel.", toName);
+        if (sidelined(from)) return refuseSidelined(from);
         if (elsewhere(from)) return refuse(from, "elsewhere", "You can't duel right now. Finish your other fight first.");
-        if (elsewhere(to)) return refuse(from, "target_elsewhere", "%s can't duel right now.", toName);
+        if (elsewhere(to) || sidelined(to)) return refuse(from, "target_elsewhere", "%s can't duel right now.", toName);
         if (outOfReach(from, to, ZeroConfig.SERVER.challengeRange.get())) return refuse(from, "too_far", "%s is too far away.", toName);
         if (CHALLENGES.pending(from.getUUID(), to.getUUID(), from.server.getTickCount())) {
             return refuse(from, "already_sent", "You already challenged %s. Wait for their answer.", toName);
         }
-        return null;
+        return refuseWhileFighting(from);
+    }
+
+    private static String refuseWhileFighting(ServerPlayer who) {
+        long wait = FightWait.left(who);
+        return wait <= 0 ? null : refuse(who, "fought", "You were just in a fight. Try again in %s seconds.", Countdown.secondsLeft(wait));
+    }
+
+    private static String refuseSidelined(ServerPlayer who) {
+        return refuse(who, "sidelined", "You can't fight as a spectator, or while your fusion partner is in control.");
     }
 
     private static void sendChallenge(ServerPlayer from, ServerPlayer to) {
@@ -194,6 +205,10 @@ public final class Duels {
         return otherFight(p);
     }
 
+    public static boolean sidelined(ServerPlayer p) {
+        return p.isSpectator() || FusionMoments.ridesAlong(p);
+    }
+
     private static boolean otherFight(ServerPlayer p) {
         return Battles.involved(p) || Tournament.Manager.runOf(p) != null || WorldBossManager.activeFor(p) != null;
     }
@@ -202,11 +217,18 @@ public final class Duels {
         long now = to.server.getTickCount();
         if (!CHALLENGES.pending(from.getUUID(), to.getUUID(), now)) return refuseNoChallenge(to, from);
         if (arena(from) != null || arena(to) != null) return refuse(to, "accept_busy", "One of you is already in a duel.");
-        if (elsewhere(from) || elsewhere(to)) return refuse(to, "accept_elsewhere", "One of you is in another fight or down right now.");
+        if (sidelined(to)) return refuseSidelined(to);
+        if (elsewhere(from) || elsewhere(to) || sidelined(from)) return refuse(to, "accept_elsewhere", "One of you is in another fight or down right now.");
         if (outOfReach(from, to, ZeroConfig.SERVER.challengeRange.get() * ACCEPT_RANGE_FACTOR)) {
             return refuse(to, "accept_too_far", "%s is too far away now.", from.getGameProfile().getName());
         }
         if (!fitInRing(from, to)) return refuse(to, "accept_apart", "You're too far apart to fit in the ring. Come closer.");
+        String fighting = refuseWhileFighting(to);
+        if (fighting != null) return fighting;
+        long theirWait = FightWait.left(from);
+        if (theirWait > 0) {
+            return refuse(to, "accept_fought", "%s was just in a fight. Try again in %s seconds.", from.getGameProfile().getName(), Countdown.secondsLeft(theirWait));
+        }
         CHALLENGES.take(from.getUUID(), to.getUUID(), now);
         start(from, to, now);
         return "ok";
@@ -358,7 +380,7 @@ public final class Duels {
         callCountdown(arena, d.announce(now));
         if ((now - d.start) % SharedConstants.TICKS_PER_SECOND == 0) drawRing(arena);
         DuelMath.Outcome o = d.tick(now, inRing(arena, arena.a), inRing(arena, arena.b), down(arena.a), down(arena.b),
-                online(server, arena.a), online(server, arena.b));
+                stays(server, arena.a), stays(server, arena.b));
         if (o == null && d.phase(now) == DuelMath.Phase.FIGHTING) {
             warnOutsideRing(arena.a, d.outside(0, now), d.outsideLimit());
             warnOutsideRing(arena.b, d.outside(1, now), d.outsideLimit());
@@ -503,6 +525,10 @@ public final class Duels {
     private static boolean knockedDown(ServerPlayer p) {
         StatsData data = stats(p);
         return data != null && data.getStatus().isKnockedDown();
+    }
+
+    private static boolean stays(MinecraftServer server, ServerPlayer p) {
+        return online(server, p) && !sidelined(p);
     }
 
     private static boolean online(MinecraftServer server, ServerPlayer p) {

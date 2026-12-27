@@ -3,9 +3,11 @@ package com.dmzzero.client;
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.flight.TouchdownMath;
+import com.dragonminez.client.render.shader.ClientGravityState;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
+import com.dragonminez.server.util.GravityLogic;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -49,7 +51,7 @@ public final class LandingCrouch {
         }
         double landingSpeed = ZeroConfig.read(ZeroConfig.SERVER.landingSpeed, 0.9);
         TouchdownMath.Event e = feet.step(p.getX(), p.getY(), p.getZ(), p.onGround(), fly, ticks,
-                ZeroConfig.read(ZeroConfig.SERVER.takeoffSpeed, 0.5), landingSpeed);
+                ZeroConfig.read(ZeroConfig.SERVER.takeoffSpeed, 0.5), landingSpeed, GravityLogic.getFallExtra(ClientGravityState.getNetGravity()));
         if (e == TouchdownMath.Event.LANDING) {
             crouch = TouchdownMath.crouchTicks(TouchdownMath.strength(feet.speed(), landingSpeed));
             landed++;

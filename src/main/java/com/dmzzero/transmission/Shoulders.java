@@ -6,6 +6,7 @@ import com.dmzzero.ZeroConfig;
 import com.dmzzero.chamber.ChamberTime;
 import com.dmzzero.lift.Arenas;
 import com.dmzzero.lift.CarrierView;
+import com.dmzzero.lift.Lifts;
 import com.dmzzero.magic.SpellMath;
 import com.dragonminez.common.config.ConfigManager;
 import com.dragonminez.common.init.MainSounds;
@@ -139,15 +140,11 @@ public final class Shoulders {
 
     private static List<ServerPlayer> ridersGoing(ServerPlayer carrier) {
         List<ServerPlayer> going = new ArrayList<>();
-        for (ServerPlayer rider : ridersOf(carrier)) {
+        for (ServerPlayer rider : Lifts.riders(carrier)) {
             if (mayGo(rider)) going.add(rider);
             else letGo(rider, carrier);
         }
         return going;
-    }
-
-    private static List<ServerPlayer> ridersOf(ServerPlayer carrier) {
-        return carrier.getPassengers().stream().filter(e -> e instanceof ServerPlayer).map(e -> (ServerPlayer) e).toList();
     }
 
     private static void letGo(ServerPlayer rider, ServerPlayer carrier) {

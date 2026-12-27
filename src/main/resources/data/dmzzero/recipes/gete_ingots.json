@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "dmzzero:setting",
+      "path": "world.recipes.geteIngots"
+    }
+  ],
+  "category": "misc",
+  "group": "gete_ingot",
+  "ingredients": [
+    {
+      "item": "dragonminez:gete_block"
+    }
+  ],
+  "result": {
+    "item": "dragonminez:gete_ingot",
+    "count": 9
+  }
+}

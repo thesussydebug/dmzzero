@@ -298,6 +298,13 @@ public final class FakeMoons {
                 Component.translatableWithFallback("dmzzero.fakeMoon.shrink", "The Fake Moon is gone, and you shrink back to normal."));
     }
 
+    static boolean holds(ServerPlayer p) {
+        Made made = APES.get(p.getUUID());
+        if (made == null || !ZeroConfig.SERVER.fakeMoonDestroyable.get() || !ZeroConfig.SERVER.fakeMoonRevertsOozaru.get()) return false;
+        if (made.lasts()) return FakeMoonSave.get(p.server).holds(made.moon());
+        return p.serverLevel().getEntity(made.moon()) instanceof KiBlastEntity moon && live(moon);
+    }
+
     static void tag(ServerPlayer p, KiBlastEntity moon) {
         Made made = new Made(moon.getUUID(), data(moon).getBoolean("lasts"));
         APES.put(p.getUUID(), made);

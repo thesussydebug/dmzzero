@@ -12,6 +12,7 @@ import com.dmzzero.impact.ImpactWorld;
 import com.dmzzero.kishare.TossMath;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.init.MainParticles;
+import com.dragonminez.common.init.entities.dragon.DragonWishEntity;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.init.MainGameRules;
 import net.minecraft.core.BlockPos;
@@ -219,6 +220,7 @@ public final class RockLift implements Spell {
         FallingBlockEntity block = AttachedBlocks.during(level, pos, state, false, caster.getUUID(), () -> FallingBlockEntity.fall(level, pos, state));
         block.setNoGravity(true);
         block.disableDrop();
+        block.dropItem = false;
         block.time = 1;
         block.setDeltaMovement(0, 0.25, 0);
         Vec3 at = Vec3.atCenterOf(pos);
@@ -396,7 +398,7 @@ public final class RockLift implements Spell {
         Vec3 v = b.getDeltaMovement().add(0, -GRAVITY, 0);
         AABB sweep = b.getBoundingBox().expandTowards(v).inflate(0.3);
         LivingEntity hit = t.level.getEntitiesOfClass(LivingEntity.class, sweep, e -> e != t.caster && e.isAlive() && !e.isSpectator()
-                        && !t.hit.contains(e.getUUID()) && !(e instanceof Player p && !SpellKit.mayHurt(t.caster, p)))
+                        && !(e instanceof DragonWishEntity) && !t.hit.contains(e.getUUID()) && !(e instanceof Player p && !SpellKit.mayHurt(t.caster, p)))
                 .stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(b))).orElse(null);
         if (hit != null) {
             t.hit.add(hit.getUUID());

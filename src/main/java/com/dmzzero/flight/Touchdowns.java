@@ -9,6 +9,7 @@ import com.dmzzero.impact.ImpactWorld;
 import com.dragonminez.common.init.MainGameRules;
 import com.dragonminez.common.init.MainParticles;
 import com.dragonminez.common.init.MainSounds;
+import com.dragonminez.server.util.GravityLogic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -44,6 +45,7 @@ public final class Touchdowns {
     private static final double GROUND_PROBE_DEPTH = 0.2;
     private static final double FLATTENED_SHARE_OF_RING = 0.8;
     private static final float HARD_LANDING = 0.75f;
+    private static final double HEAVY_LOAD = 0.5;
     private static final Map<UUID, Feet> FEET = new HashMap<>();
     private static int takeoffs;
     private static int landings;
@@ -72,21 +74,29 @@ public final class Touchdowns {
             return Event.NONE;
         }
         Feet feet = FEET.computeIfAbsent(player.getUUID(), id -> new Feet());
-        double takeoffSpeed = ZeroConfig.SERVER.takeoffSpeed.get(), landingSpeed = ZeroConfig.SERVER.landingSpeed.get();
-        Event event = feet.step(at.x, at.y, at.z, onGround, flySkill, now, takeoffSpeed, landingSpeed);
+        double load = feet.dropped(at.y, onGround) ? load(player) : 0;
+        double takeoffSpeed = ZeroConfig.SERVER.takeoffSpeed.get();
+        double landingSpeed = TouchdownMath.landingSpeed(ZeroConfig.SERVER.landingSpeed.get(), ZeroConfig.SERVER.heavyLandingSpeed.get(), load);
+        double extraFall = feet.touchesDown(onGround) ? GravityLogic.getFallExtra(player) : 0;
+        Event event = feet.step(at.x, at.y, at.z, onGround, flySkill, now, takeoffSpeed, landingSpeed, extraFall);
         if (event == Event.TAKEOFF && ZeroConfig.SERVER.takeoffs.get()) {
             takeoff(player, new Vec3(feet.groundX(), feet.groundY(), feet.groundZ()), TouchdownMath.strength(feet.speed(), takeoffSpeed));
         } else if (event == Event.LANDING && ZeroConfig.SERVER.landings.get()) {
-            land(player, at, TouchdownMath.strength(feet.speed(), landingSpeed));
+            land(player, at, TouchdownMath.strength(feet.speed(), landingSpeed), load);
         }
         return event;
+    }
+
+    private static double load(ServerPlayer player) {
+        if (!ZeroConfig.SERVER.heavyLandings.get()) return 0;
+        return TouchdownMath.load(GravityLogic.getEffectiveWeight(player), GravityLogic.getIdealWeight(player));
     }
 
     static void takeoff(ServerPlayer player, Vec3 ground, float strength) {
         ServerLevel level = player.serverLevel();
         takeoffs++;
         lastAt = ground;
-        dustRing(level, ground, strength, groundUnder(level, ground));
+        dustRing(level, ground, strength, 0, groundUnder(level, ground));
         if (!quiet(ZeroConfig.SERVER.takeoffSound)) {
             level.playSound(null, ground.x, ground.y, ground.z, MainSounds.ZANZOKEN.get(), SoundSource.PLAYERS, 0.4f + 0.4f * strength, 0.8f);
         }
@@ -99,31 +109,34 @@ public final class Touchdowns {
         }
     }
 
-    static void land(ServerPlayer player, Vec3 at, float strength) {
+    static void land(ServerPlayer player, Vec3 at, float strength, double load) {
         ServerLevel level = player.serverLevel();
         landings++;
         lastAt = at;
         BlockState under = groundUnder(level, at);
-        dustRing(level, at, strength, under);
-        if (!quiet(ZeroConfig.SERVER.landingSound)) landingSounds(level, player, at, strength, under);
+        dustRing(level, at, strength, load, under);
+        if (!quiet(ZeroConfig.SERVER.landingSound)) landingSounds(level, player, at, strength, load, under);
     }
 
     private static boolean quiet(ForgeConfigSpec.BooleanValue sound) {
         return testQuiet || !sound.get();
     }
 
-    private static void landingSounds(ServerLevel level, ServerPlayer player, Vec3 at, float strength, BlockState under) {
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.7f + 0.5f * strength, 0.7f);
+    private static void landingSounds(ServerLevel level, ServerPlayer player, Vec3 at, float strength, double load, BlockState under) {
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_BIG_FALL, SoundSource.PLAYERS, 0.7f + 0.5f * strength, TouchdownMath.deeper(0.7f, load));
         if (!under.isAir()) {
             level.playSound(null, at.x, at.y, at.z, under.getSoundType(level, groundProbe(at), player).getFallSound(),
                     SoundSource.PLAYERS, 0.8f + 0.4f * strength, 0.6f);
         }
-        if (strength >= HARD_LANDING) level.playSound(null, at.x, at.y, at.z, MainSounds.KI_EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, 0.35f * strength, 0.7f);
+        if (strength >= HARD_LANDING || load >= HEAVY_LOAD) {
+            float volume = 0.35f * (float) Math.max(strength, load);
+            level.playSound(null, at.x, at.y, at.z, MainSounds.KI_EXPLOSION_IMPACT.get(), SoundSource.PLAYERS, volume, TouchdownMath.deeper(0.7f, load));
+        }
     }
 
-    private static void dustRing(ServerLevel level, Vec3 at, float strength, BlockState under) {
-        double reach = TouchdownMath.ringRadius(strength);
-        int n = 14 + Math.round(18 * strength);
+    private static void dustRing(ServerLevel level, Vec3 at, float strength, double load, BlockState under) {
+        double reach = TouchdownMath.heavier(TouchdownMath.ringRadius(strength), load);
+        int n = (int) Math.round(TouchdownMath.heavier(14 + 18 * strength, load));
         double out = reach / 9.0;
         for (int i = 0; i < n; i++) {
             double a = Math.PI * 2 * i / n + level.random.nextDouble() * 0.2;

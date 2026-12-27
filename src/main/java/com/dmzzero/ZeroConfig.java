@@ -122,6 +122,11 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.DoubleValue kiBlastSpreadMax;
         public final ForgeConfigSpec.DoubleValue kiBlastSpreadSlowest;
         public final ForgeConfigSpec.DoubleValue kiBlastSpreadFastest;
+        public final ForgeConfigSpec.BooleanValue kiBlastChain;
+        public final ForgeConfigSpec.IntValue kiBlastChainJumps;
+        public final ForgeConfigSpec.DoubleValue kiBlastChainReach;
+        public final ForgeConfigSpec.DoubleValue kiBlastChainDamage;
+        public final ForgeConfigSpec.DoubleValue kiBlastChainFlight;
         public final ForgeConfigSpec.BooleanValue kiBlastCharged;
         public final ForgeConfigSpec.IntValue kiBlastChargeSeconds;
         public final ForgeConfigSpec.DoubleValue kiBlastChargeDamage;
@@ -144,6 +149,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue landings;
         public final ForgeConfigSpec.DoubleValue landingSpeed;
         public final ForgeConfigSpec.BooleanValue landingSound;
+        public final ForgeConfigSpec.BooleanValue heavyLandings;
+        public final ForgeConfigSpec.DoubleValue heavyLandingSpeed;
         public final ForgeConfigSpec.BooleanValue throughTrees;
         public final ForgeConfigSpec.DoubleValue throughSpeed;
         public final ForgeConfigSpec.IntValue throughAhead;
@@ -200,6 +207,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.IntValue natureCooldown;
         public final ForgeConfigSpec.IntValue natureArea;
         public final ForgeConfigSpec.BooleanValue fusionMoments;
+        public final ForgeConfigSpec.IntValue fightWaitSeconds;
         public final ForgeConfigSpec.BooleanValue duels;
         public final ForgeConfigSpec.IntValue duelRadius;
         public final ForgeConfigSpec.IntValue duelMinutes;
@@ -296,6 +304,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue moonOnlyByWish;
         public final ForgeConfigSpec.BooleanValue moonRevertsOozaru;
         public final ForgeConfigSpec.BooleanValue moonDayReverts;
+        public final ForgeConfigSpec.BooleanValue moonHoldsOozaru;
         public final ForgeConfigSpec.BooleanValue moonGoldenNeedsMoon;
         public final ForgeConfigSpec.BooleanValue moonGoldenByMoon;
         public final ForgeConfigSpec.BooleanValue moonOozaruAnyMoon;
@@ -508,6 +517,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue patternWish;
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> patternWishDragons;
         public final ForgeConfigSpec.IntValue patternPicks;
+        public final ForgeConfigSpec.BooleanValue kikonoShiftClick;
+        public final ForgeConfigSpec.BooleanValue namekOreXp;
         public final ForgeConfigSpec.BooleanValue senzuGarden;
         public final ForgeConfigSpec.DoubleValue senzuRipenDays;
         public final ForgeConfigSpec.IntValue senzuBeans;
@@ -547,6 +558,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue farmersDelightRecipes;
         public final ForgeConfigSpec.BooleanValue botanyPotsRecipes;
         public final ForgeConfigSpec.BooleanValue flowerStew;
+        public final ForgeConfigSpec.BooleanValue geteIngots;
         public final ForgeConfigSpec.BooleanValue piglinGoods;
         public final ForgeConfigSpec.DoubleValue piglinGoodsChance;
         public final ForgeConfigSpec.BooleanValue snifferFinds;
@@ -559,6 +571,7 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue meditationRest;
         public final ForgeConfigSpec.DoubleValue meditationNights;
         public final ForgeConfigSpec.BooleanValue sleepRefill;
+        public final ForgeConfigSpec.DoubleValue sleepHealShare;
         public final ForgeConfigSpec.BooleanValue senzuKeptInBackpacks;
         public final ForgeConfigSpec.BooleanValue senzuAutoStore;
         public final ForgeConfigSpec.BooleanValue senzuRefill;
@@ -570,6 +583,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue gravityFuelWarning;
         public final ForgeConfigSpec.IntValue gravityFuelSeconds;
         public final ForgeConfigSpec.BooleanValue capsuleCase;
+        public final ForgeConfigSpec.BooleanValue healingBottles;
+        public final ForgeConfigSpec.DoubleValue healingBottleRestores;
+        public final ForgeConfigSpec.IntValue healingBottleCooldown;
 
         private static ForgeConfigSpec.ConfigValue<List<? extends String>> dragons(ForgeConfigSpec.Builder b, String key, String wish) {
             return b.comment("Dragons that offer " + wish + ", by id: shenron, porunga, porunga_daima or a datapack's own.")
@@ -944,6 +960,16 @@ public final class ZeroConfig {
                     .defineInRange("spreadSlowest", 0.8, 0.1, 3.0);
             kiBlastSpreadFastest = b.comment("Fastest a spread blast can fly, times a basic ki blast's speed.")
                     .defineInRange("spreadFastest", 1.15, 0.1, 3.0);
+            kiBlastChain = b.comment("Players may tap a chain shot: a blast that jumps from enemy to enemy, for one blast's ki cost and cooldown.")
+                    .define("chain", true);
+            kiBlastChainJumps = b.comment("Most jumps a chain shot makes after its first hit.")
+                    .defineInRange("chainJumps", 2, 1, 5);
+            kiBlastChainReach = b.comment("How far one jump can go, in blocks.")
+                    .defineInRange("chainReach", 8.0, 3.0, 16.0);
+            kiBlastChainDamage = b.comment("Damage of a chain shot's first hit, times a basic ki blast's. Each jump hits weaker than the one before.")
+                    .defineInRange("chainDamage", 0.75, 0.1, 2.0);
+            kiBlastChainFlight = b.comment("Seconds one jump takes.")
+                    .defineInRange("chainFlightSeconds", 0.3, 0.1, 2.0);
             kiBlastCharged = b.comment("Players may hold for a charged ball: it grows in front of you and flies when you let go.")
                     .define("charged", true);
             kiBlastChargeSeconds = b.comment("Seconds until a charged ball is full. It flies on its own then.")
@@ -1141,6 +1167,10 @@ public final class ZeroConfig {
                     .defineInRange("landingSpeed", 0.9, 0.2, 10.0);
             landingSound = b.comment("A hard landing plays a thud and the sound of the ground. Off keeps the dust and the crouch.")
                     .define("landingSound", true);
+            heavyLandings = b.comment("DragonMineZ's weights make you land harder: a deeper thud, more dust, and smaller drops count.")
+                    .define("heavyLandings", true);
+            heavyLandingSpeed = b.comment("Falling speed that counts with all the weight that suits you. 0.58 is about a 3 block fall.")
+                    .defineInRange("heavyLandingSpeed", 0.58, 0.2, 10.0);
             throughTrees = b.comment("Fast flight breaks leaves and glass in your path instead of stopping you. Needs destruction on.")
                     .define("throughTrees", true);
             throughSpeed = b.comment("Flight speed, in blocks per tick, that breaks through leaves and glass.")
@@ -1251,6 +1281,8 @@ public final class ZeroConfig {
             b.pop();
 
             b.push("versus");
+            fightWaitSeconds = b.comment("Seconds after you deal or take damage before you can start a duel or battle. 0 turns the wait off.")
+                    .defineInRange("fightWaitSeconds", 5, 0, 300);
             b.push("duels");
             duels = b.comment("/dmzzero duel <player> starts a one-on-one fight in a ring. Lethal hits knock down instead.")
                     .define("enabled", true);
@@ -1359,6 +1391,8 @@ public final class ZeroConfig {
                     .define("revertsOozaru", true);
             moonDayReverts = b.comment("Saiyans who went Oozaru at night shrink back to normal when the day comes, unless a Fake Moon is near them.")
                     .define("dayRevertsOozaru", true);
+            moonHoldsOozaru = b.comment("Oozaru can't descend to base themselves: only daybreak or destroying the moon or Fake Moon turns them back.")
+                    .define("holdsOozaru", false);
             moonGoldenNeedsMoon = b.comment("From base, Golden Oozaru needs the moon or a Fake Moon, like Oozaru. Off: from base any time, as in DragonMineZ.")
                     .define("goldenNeedsMoon", true);
             moonGoldenByMoon = b.comment("An Oozaru with Golden Oozaru next turns Golden by looking at the moon, the way Oozaru starts, with no key.")
@@ -1600,6 +1634,16 @@ public final class ZeroConfig {
                     .defineInRange("picks", 3, 1, 20);
             b.pop();
 
+            b.push("kikonoStation");
+            kikonoShiftClick = b.comment("Shift-clicking a pattern or base item at a Kikono Station puts it in its own slot, not in the crafting grid.")
+                    .define("shiftClick", true);
+            b.pop();
+
+            b.push("namekOres");
+            namekOreXp = b.comment("Namek's coal, lapis, diamond and emerald ores give experience like Earth's. Off: none, as in DragonMineZ.")
+                    .define("experience", true);
+            b.pop();
+
             b.push("gravityRoom");
             gravityRoomOff = b.comment("A Gravity Device switches itself off once no player has been in its room for a while.")
                     .define("enabled", true);
@@ -1618,6 +1662,15 @@ public final class ZeroConfig {
             b.push("capsuleCase");
             capsuleCase = b.comment("The Capsule Case opens. Off, it stays shut and keeps its capsules.")
                     .define("enabled", true);
+            b.pop();
+
+            b.push("healingBottle");
+            healingBottles = b.comment("Glass bottles fill with DragonMineZ's Healing Liquid. Off, they fill with water, and filled ones still work.")
+                    .define("enabled", true);
+            healingBottleRestores = b.comment("How much of your health, ki and stamina a bottle restores. 0.25 is a quarter.")
+                    .defineInRange("restores", 0.25, 0.01, 1.0);
+            healingBottleCooldown = b.comment("Seconds before you can drink another bottle.")
+                    .defineInRange("cooldownSeconds", 15, 0, 600);
             b.pop();
 
             b.push("senzuBag");
@@ -1686,6 +1739,8 @@ public final class ZeroConfig {
 
             b.push("sleep");
             sleepRefill = b.comment("A full night's sleep refills ki and stamina.").define("refill", true);
+            sleepHealShare = b.comment("How much of your health a full night's sleep heals. 1 is all of it, 0 none.")
+                    .defineInRange("healShare", 1.0, 0.0, 1.0);
             b.pop();
 
             b.push("recipes");
@@ -1699,6 +1754,8 @@ public final class ZeroConfig {
                     .define("botanyPots", true);
             flowerStew =b.comment("DragonMineZ's flowers make suspicious stew. A change takes effect after /reload or a restart.")
                     .define("flowerStew", true);
+            geteIngots = b.comment("A Gete Block crafts back into 9 Gete Ingots. A change takes effect after /reload or a restart.")
+                    .define("geteIngots", true);
             b.pop();
             b.pop();
 
@@ -1883,6 +1940,8 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue partyPotential;
         public final ForgeConfigSpec.BooleanValue jeiMasters;
         public final ForgeConfigSpec.BooleanValue jeiWishes;
+        public final ForgeConfigSpec.BooleanValue jeiKikono;
+        public final ForgeConfigSpec.BooleanValue jeiBlocks;
         public final ForgeConfigSpec.BooleanValue perServer;
         public final ForgeConfigSpec.IntValue frameTarget;
         public final ForgeConfigSpec.BooleanValue auraTint;
@@ -1906,6 +1965,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue keyClashes;
         public final ForgeConfigSpec.EnumValue<UltraKeys> ultraKeys;
         public final ForgeConfigSpec.BooleanValue techniqueSetName;
+        public final ForgeConfigSpec.BooleanValue effectHealth;
+        public final ForgeConfigSpec.ConfigValue<String> poisonHealth;
+        public final ForgeConfigSpec.ConfigValue<String> witherHealth;
         public final ForgeConfigSpec.BooleanValue kiBlast;
         public final ForgeConfigSpec.EnumValue<BlastTap> kiBlastTap;
         public final ForgeConfigSpec.EnumValue<BlastHold> kiBlastHold;
@@ -1931,6 +1993,9 @@ public final class ZeroConfig {
         public final ForgeConfigSpec.BooleanValue sleepBubble;
         public final ForgeConfigSpec.BooleanValue sleepFlat;
         public final ForgeConfigSpec.BooleanValue sleepBubblePop;
+        public final ForgeConfigSpec.BooleanValue dragonEyes;
+        public final ForgeConfigSpec.DoubleValue dragonEyeGlow;
+        public final ForgeConfigSpec.DoubleValue othersKi;
         public final ForgeConfigSpec.BooleanValue kiSounds;
         public final Map<KiSound, ForgeConfigSpec.DoubleValue> kiSoundVolumes = new EnumMap<>(KiSound.class);
 
@@ -2079,6 +2144,13 @@ public final class ZeroConfig {
             sleepBubblePop = b.comment("The bubble pops when its player wakes up or is hit. Your screen only.")
                     .define("pop", true);
             b.pop();
+
+            b.push("dragons");
+            dragonEyes = b.comment("A dragon's eyes flare red as it grants a wish. Your screen only.")
+                    .define("eyes", true);
+            dragonEyeGlow = b.comment("How far the glow round a dragon's eyes reaches. 1 is normal, 0 leaves only the red eyes.")
+                    .defineInRange("eyeGlow", 1.0, 0.0, 3.0);
+            b.pop();
             b.pop();
 
             b.push("hud");
@@ -2106,9 +2178,17 @@ public final class ZeroConfig {
                     .defineEnum("ultraKeys", UltraKeys.MOVE);
             techniqueSetName = b.comment("Show the name of the technique set in your slots in the bottom left corner.")
                     .define("techniqueSetName", true);
+            effectHealth = b.comment("Your DragonMineZ health bar changes color while you're poisoned or withering, like Minecraft's hearts.")
+                    .define("effectHealth", true);
+            poisonHealth = b.comment("The health bar's color while you're poisoned, like #8FA32B.")
+                    .define("poisonHealth", "#8FA32B", BlastColor::isHex);
+            witherHealth = b.comment("The health bar's color while you're withering, like #958B9F.")
+                    .define("witherHealth", "#958B9F", BlastColor::isHex);
             b.pop();
 
             b.push("sounds");
+            othersKi = b.comment("How loud other players' ki sounds are, on top of DragonMineZ's ki volume. 1 changes nothing, 0 mutes them.")
+                    .defineInRange("othersKi", 1.0, 0.0, 1.0);
             kiSounds = b.comment("Play the ki blast and form sounds below in place of DragonMineZ's. Your speakers only.")
                     .define("enabled", true);
             for (KiSound sound : KiSound.values()) {
@@ -2129,6 +2209,10 @@ public final class ZeroConfig {
                     .define("jeiMasters", true);
             jeiWishes = b.comment("List each dragon's wishes in JEI, with the items they give.")
                     .define("jeiWishes", true);
+            jeiKikono = b.comment("JEI's + button fills a Kikono Station for you. On a server, JEI has to be installed there too.")
+                    .define("jeiKikono", true);
+            jeiBlocks = b.comment("Show in JEI what burns in the Fuel Generator, and pages on DragonMineZ's machines, Punch Machine and ores.")
+                    .define("jeiBlocks", true);
             perServer = b.comment("Keep a separate copy of these settings for each server you join, and one for singleplayer.")
                     .define("perServer", false);
             b.pop();

@@ -5,7 +5,7 @@ public final class SoundTravel {
     public static final int MAX_DELAY_TICKS = 100;
     public static final float SOURCE_VOLUME = 3;
     public static final double FAR_COPY_DISTANCE = 4;
-    private static final double BLOCKS_PER_VOLUME = 16;
+    static final double BLOCKS_PER_VOLUME = 16;
     public static final double SOURCE_REACH = SOURCE_VOLUME * BLOCKS_PER_VOLUME;
     private static final double FAR_GAIN = 0.5;
     private static final double FAR_COPY_FADE = 1 - FAR_COPY_DISTANCE / BLOCKS_PER_VOLUME;

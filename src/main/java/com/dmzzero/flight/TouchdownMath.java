@@ -9,6 +9,11 @@ public final class TouchdownMath {
     private static final int FALL_SPAN = 3;
     private static final long LONG_AGO = Long.MIN_VALUE / 2;
     private static final double STRENGTH_AT_THRESHOLD = 0.25;
+    private static final double FASTEST_FALL = 3.92;
+    private static final double DRAG = 0.98;
+    private static final double HEAVY_DROP = 2.0;
+    private static final double HEAVY_REACH = 0.5;
+    private static final double HEAVY_PITCH = 0.2;
 
     public enum Event { NONE, TAKEOFF, LANDING }
 
@@ -26,8 +31,11 @@ public final class TouchdownMath {
         private int fallAt;
         private double blocksPerTick;
         private double groundX, groundY, groundZ;
+        private double highest;
+        private boolean flew;
 
-        public Event step(double x, double y, double z, boolean onGround, boolean flying, long now, double takeoffSpeed, double landingSpeed) {
+        public Event step(double x, double y, double z, boolean onGround, boolean flying, long now, double takeoffSpeed, double landingSpeed,
+                          double extraFall) {
             if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return Event.NONE;
             if (!known) {
                 known = true;
@@ -41,7 +49,7 @@ public final class TouchdownMath {
                 startOver(x, y, z, onGround, now);
                 return Event.NONE;
             }
-            if (onGround) return touchGround(x, y, z, dy, now, landingSpeed);
+            if (onGround) return touchGround(x, y, z, dy, now, landingSpeed, extraFall);
             if (ground) {
                 ground = false;
                 leftAt = now - 1;
@@ -52,6 +60,7 @@ public final class TouchdownMath {
                 blocksPerTick = moved;
                 launched = true;
             }
+            flew |= flying;
             fallAt = (fallAt + 1) % recentDrops.length;
             recentDrops[fallAt] = Math.max(0, -dy);
             move(x, y, z, false, now);
@@ -61,19 +70,23 @@ public final class TouchdownMath {
         private void startOver(double x, double y, double z, boolean onGround, long now) {
             ground = onGround;
             launched = !onGround;
+            highest = y;
+            flew = false;
             move(x, y, z, onGround, now);
         }
 
-        private Event touchGround(double x, double y, double z, double dy, long now, double landingSpeed) {
+        private Event touchGround(double x, double y, double z, double dy, long now, double landingSpeed, double extraFall) {
             Event event = Event.NONE;
             double deepestDrop = Math.max(fall(), -dy);
-            if (!ground && deepestDrop >= landingSpeed && now - landedAt >= LANDING_COOLDOWN) {
+            boolean real = flew || highest - y >= fallFor(landingSpeed, extraFall) || deepestDrop >= 2 * landingSpeed;
+            if (!ground && real && deepestDrop >= landingSpeed && now - landedAt >= LANDING_COOLDOWN) {
                 event = Event.LANDING;
                 blocksPerTick = deepestDrop;
                 landedAt = now;
             }
             ground = true;
             launched = false;
+            flew = false;
             Arrays.fill(recentDrops, 0);
             move(x, y, z, true, now);
             return event;
@@ -89,12 +102,21 @@ public final class TouchdownMath {
             lastX = x;
             lastY = y;
             lastZ = z;
+            highest = onGround ? y : Math.max(highest, y);
             if (onGround) {
                 groundX = x;
                 groundY = y;
                 groundZ = z;
                 leftAt = now;
             }
+        }
+
+        public boolean touchesDown(boolean onGround) {
+            return known && !ground && onGround;
+        }
+
+        public boolean dropped(double y, boolean onGround) {
+            return touchesDown(onGround) && highest - y >= HEAVY_DROP;
         }
 
         public double speed() {
@@ -124,12 +146,36 @@ public final class TouchdownMath {
         return (float) Math.min(1.0, STRENGTH_AT_THRESHOLD + (1 - STRENGTH_AT_THRESHOLD) * (speed - threshold) / threshold);
     }
 
+    static double fallFor(double speed, double extraFall) {
+        double fastest = FASTEST_FALL + extraFall / (1 - DRAG);
+        if (speed >= fastest) return Double.POSITIVE_INFINITY;
+        double ticks = Math.log(1 - speed / fastest) / Math.log(DRAG);
+        return fastest * ticks - speed * DRAG / (1 - DRAG);
+    }
+
+    public static double load(int worn, int suits) {
+        if (worn <= 0) return 0;
+        return suits <= 0 ? 1 : Math.min(1.0, worn / (double) suits);
+    }
+
+    public static double landingSpeed(double light, double heavy, double load) {
+        return light - (light - Math.min(light, heavy)) * load;
+    }
+
     public static int crouchTicks(float strength) {
         return 4 + Math.round(6 * clamp(strength));
     }
 
     public static double ringRadius(float strength) {
         return 1.5 + 2.0 * clamp(strength);
+    }
+
+    public static double heavier(double amount, double load) {
+        return amount * (1 + HEAVY_REACH * load);
+    }
+
+    public static float deeper(float pitch, double load) {
+        return (float) (pitch - HEAVY_PITCH * load);
     }
 
     private static float clamp(float s) {

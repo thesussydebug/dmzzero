@@ -88,9 +88,12 @@ public final class TwinKeys {
 
     private static boolean down(int slot) {
         KeyMapping[] slots = KeyBinds.TECHNIQUE_SLOTS;
-        KeyModifier first = slots[0].getKeyModifier(), second = slots[BAR].getKeyModifier();
-        boolean secondBar = second != first && KeyBinds.isBarModifierActive(second);
-        return KiBlastKeys.presses(slots[slot]) || (slot >= BAR || !secondBar) && KeyBinds.isChordDown(slots[slot]);
+        return KiBlastKeys.presses(slots[slot]) || !otherBar(slot) && KeyBinds.isChordDown(slots[slot]);
+    }
+
+    static boolean otherBar(int slot) {
+        KeyModifier first = KeyBinds.TECHNIQUE_SLOTS[0].getKeyModifier(), second = KeyBinds.TECHNIQUE_SLOTS[BAR].getKeyModifier();
+        return slot < BAR && second != first && KeyBinds.isBarModifierActive(second);
     }
 
     private static boolean other(Techniques techniques, int slot) {

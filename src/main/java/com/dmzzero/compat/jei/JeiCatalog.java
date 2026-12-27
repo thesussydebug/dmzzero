@@ -1,5 +1,6 @@
 package com.dmzzero.compat.jei;
 
+import com.dmzzero.ZeroConfig;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.vanilla.IJeiIngredientInfoRecipe;
@@ -24,6 +25,7 @@ final class JeiCatalog {
     private final LiveRecipes<MasterPage> masters = new LiveRecipes<>(MasterCategory.TYPE, pages::source, pages::all);
     private final LiveRecipes<WishRecipe> wishes = new LiveRecipes<>(WishCategory.TYPE, WishRecipes::source, WishRecipes::all);
     private final LiveRecipes<IJeiIngredientInfoRecipe> info = new LiveRecipes<>(RecipeTypes.INFORMATION, InfoPages::source, this::infoRecipes);
+    private final LiveRecipes<FuelRecipe> fuels = new LiveRecipes<>(FuelCategory.TYPE, ZeroConfig.CLIENT.jeiBlocks::get, () -> FuelRecipe.all(this.runtime));
     private final Consumer<TickEvent.ClientTickEvent> listener = this::onClientTick;
     private IIngredientManager ingredients;
     private IJeiRuntime runtime;
@@ -36,7 +38,7 @@ final class JeiCatalog {
 
     void registerCategories(IRecipeCategoryRegistration registration) {
         IGuiHelper gui = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new MasterCategory(npcs, gui), new WishCategory(gui));
+        registration.addRecipeCategories(new MasterCategory(npcs, gui), new WishCategory(gui), new FuelCategory(gui));
     }
 
     void registerRecipes(IRecipeRegistration registration) {
@@ -45,6 +47,7 @@ final class JeiCatalog {
         masters.register(registration);
         wishes.register(registration);
         info.register(registration);
+        fuels.register(registration);
         registered = true;
     }
 
@@ -53,6 +56,7 @@ final class JeiCatalog {
         if (runtime == null) MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, listener);
         runtime = available;
         ticks = 0;
+        fuels.replace(runtime.getRecipeManager());
     }
 
     void stop() {
@@ -62,6 +66,7 @@ final class JeiCatalog {
         masters.forget();
         wishes.forget();
         info.forget();
+        fuels.forget();
         npcs.forget();
     }
 
@@ -74,6 +79,7 @@ final class JeiCatalog {
         }
         if (wishes.changed()) wishes.replace(runtime.getRecipeManager());
         if (info.changed()) info.replace(runtime.getRecipeManager());
+        if (fuels.changed()) fuels.replace(runtime.getRecipeManager());
     }
 
     private List<IJeiIngredientInfoRecipe> infoRecipes() {

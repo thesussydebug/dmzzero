@@ -15,6 +15,7 @@ import com.dragonminez.common.network.StatsDeltaSync;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
+import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -75,10 +76,25 @@ public final class KiBlastCharge {
     }
 
     public static void start(ServerPlayer player) {
-        if (!ZeroConfig.SERVER.kiBlastCharged.get() || !player.isAlive() || player.isSpectator()) return;
+        if (!ZeroConfig.SERVER.kiBlastCharged.get() || !player.isAlive() || player.isSpectator() || chargesTechnique(player)) return;
         Charge old = CHARGES.get(player.getUUID());
         if (old != null && old.ball != null) return;
         CHARGES.put(player.getUUID(), new Charge(player, player.server.getTickCount()));
+    }
+
+    private static boolean chargesTechnique(ServerPlayer player) {
+        return StatsProvider.get(StatsCapability.INSTANCE, player).map(d -> d.getTechniques().isTechniqueCharging()).orElse(false);
+    }
+
+    public static boolean refusesTechnique(ServerPlayer player) {
+        Charge c = CHARGES.get(player.getUUID());
+        if (c == null || c.ball == null || c.done && !c.leads()) return false;
+        player.displayClientMessage(handsFull(), true);
+        return true;
+    }
+
+    public static Component handsFull() {
+        return Component.translatableWithFallback("message.dmzzero.blast.hands_full", "Throw your ki blast first.").withStyle(ChatFormatting.GRAY);
     }
 
     public static void release(ServerPlayer player) {

@@ -60,14 +60,18 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityMobGriefingEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -75,6 +79,7 @@ import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -627,7 +632,26 @@ public final class Training {
 
     @SubscribeEvent
     public static void onAttack(LivingAttackEvent event) {
-        if (isCopy(event.getEntity()) && trainer(event.getSource()) != null) event.setCanceled(true);
+        boolean copyHitsCopy = isCopy(event.getEntity()) && trainer(event.getSource()) != null;
+        if (copyHitsCopy || strayWither(event.getSource(), event.getEntity())) event.setCanceled(true);
+    }
+
+    private static boolean strayWither(DamageSource source, LivingEntity hurt) {
+        return source.getEntity() instanceof WitherBoss wither && isCopy(wither) && !hurt.getUUID().equals(ownerOf(wither));
+    }
+
+    @SubscribeEvent
+    public static void onGrief(EntityMobGriefingEvent event) {
+        Entity by = event.getEntity();
+        boolean copyShot = by instanceof Projectile shot && shooterOf(shot) != null;
+        if (copyShot || isCopy(by)) event.setResult(Event.Result.DENY);
+    }
+
+    @SubscribeEvent
+    public static void onImpact(ProjectileImpactEvent event) {
+        if (!(event.getProjectile() instanceof WitherSkull skull) || skull.getOwner() != null || rememberedShooter(skull) == null) return;
+        event.setImpactResult(ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE);
+        skull.discard();
     }
 
     @SubscribeEvent

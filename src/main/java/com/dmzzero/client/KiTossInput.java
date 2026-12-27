@@ -28,7 +28,7 @@ public final class KiTossInput {
         player.swing(InteractionHand.MAIN_HAND);
         Player target = KiShareInput.pickTarget(player, PICK_RANGE);
         long now = player.level().getGameTime();
-        if (target != null && now - lastSent >= RESEND_TICKS) {
+        if (target != null && (now < lastSent || now - lastSent >= RESEND_TICKS)) {
             lastSent = now;
             send(target.getId());
         }

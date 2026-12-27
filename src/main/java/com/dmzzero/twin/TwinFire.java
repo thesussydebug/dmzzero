@@ -77,7 +77,7 @@ public final class TwinFire {
     }
 
     private static void afterClash(AbstractKiProjectile shot, Fired fired) {
-        if (shot.getKiDamage() != fired.clashing) shot.setKiDamage(shot.getKiDamage() + fired.added);
+        if (OverhaulClash.present() && shot.getKiDamage() != fired.clashing) shot.setKiDamage(shot.getKiDamage() + fired.added);
         fired.clashing = null;
     }
 

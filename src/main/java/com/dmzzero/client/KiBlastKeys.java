@@ -7,6 +7,7 @@ import com.dmzzero.blast.BlastColor;
 import com.dmzzero.blast.BlastHold;
 import com.dmzzero.blast.BlastShot;
 import com.dmzzero.blast.BlastStyle;
+import com.dmzzero.blast.KiBlastCharge;
 import com.dmzzero.network.KiBlastChannel;
 import com.dmzzero.mixin.client.KiBlastC2SAccess;
 import com.dmzzero.network.KiBlastChargeC2S;
@@ -19,6 +20,7 @@ import com.dragonminez.common.network.NetworkHandler;
 import com.dragonminez.common.stats.StatsCapability;
 import com.dragonminez.common.stats.StatsData;
 import com.dragonminez.common.stats.StatsProvider;
+import com.dragonminez.common.stats.techniques.KiAttackData;
 import com.dragonminez.common.stats.techniques.TechniqueData;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -56,6 +58,10 @@ public final class KiBlastKeys {
 
     static boolean spreadAllowed() {
         return reachesServer() && ZeroConfig.read(ZeroConfig.SERVER.kiBlastSpread, false);
+    }
+
+    static boolean chainAllowed() {
+        return reachesServer() && ZeroConfig.serverHas(ZeroConfig.SERVER.kiBlastChain) && ZeroConfig.read(ZeroConfig.SERVER.kiBlastChain, false);
     }
 
     static boolean chargeAllowed() {
@@ -149,7 +155,26 @@ public final class KiBlastKeys {
     }
 
     public static boolean presses(KeyMapping key) {
-        return BIND.presses(Arrays.asList(KeyBinds.TECHNIQUE_SLOTS).indexOf(key));
+        return BIND.presses(slotOf(key));
+    }
+
+    public static boolean slotDown(KeyMapping key) {
+        return presses(key) || KeyBinds.isChordDown(key) && !refuses(slotOf(key));
+    }
+
+    private static int slotOf(KeyMapping key) {
+        return Arrays.asList(KeyBinds.TECHNIQUE_SLOTS).indexOf(key);
+    }
+
+    private static boolean refuses(int slot) {
+        Player player = Minecraft.getInstance().player;
+        if (!charging || player == null || TwinKeys.otherBar(slot) || !(technique(slot) instanceof KiAttackData) || !holdsBall(player)) return false;
+        player.displayClientMessage(KiBlastCharge.handsFull(), true);
+        return true;
+    }
+
+    private static boolean holdsBall(Player player) {
+        return heldBalls(player).stream().anyMatch(b -> player.getUUID().equals(b.getOwnerUUID()));
     }
 
     public static boolean pressing() {
@@ -184,10 +209,15 @@ public final class KiBlastKeys {
             if (!heldBalls(mc.player).isEmpty()) ballSeen = true;
             else if (ballSeen) endShot();
         }
-        BlastShot shot = on() ? BlastShot.of(KiBlastForms.current().tap()) : BlastShot.BALL;
+        BlastShot shot = tapped();
         if (shot == shotAsked || !reachesServer()) return;
         shotAsked = shot;
         KiBlastChannel.CHANNEL.sendToServer(new KiBlastShotC2S(shot));
+    }
+
+    private static BlastShot tapped() {
+        BlastShot shot = on() ? BlastShot.of(KiBlastForms.current().tap()) : BlastShot.BALL;
+        return shot == BlastShot.CHAIN && !chainAllowed() ? BlastShot.BALL : shot;
     }
 
     @SubscribeEvent

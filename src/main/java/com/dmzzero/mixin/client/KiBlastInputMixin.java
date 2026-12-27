@@ -54,7 +54,7 @@ public abstract class KiBlastInputMixin {
     @Redirect(method = KEYS, require = 0, at = @At(value = "INVOKE",
             target = "Lcom/dragonminez/client/util/KeyBinds;isChordDown(Lnet/minecraft/client/KeyMapping;)Z"))
     private static boolean dmzzero$slotDown(KeyMapping slot) {
-        return KiBlastKeys.presses(slot) || KeyBinds.isChordDown(slot);
+        return KiBlastKeys.slotDown(slot);
     }
 
     @Redirect(method = KEYS, require = 0, at = @At(value = "INVOKE",

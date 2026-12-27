@@ -2,6 +2,7 @@ package com.dmzzero.compat.jei;
 
 import com.dmzzero.ZeroConfig;
 import com.dmzzero.ZeroRegistry;
+import com.dmzzero.bottle.HealingBottle;
 import com.dmzzero.garden.SenzuMath;
 import com.dmzzero.saibamen.SaibamanSeeds;
 import net.minecraft.network.chat.Component;
@@ -22,7 +23,7 @@ final class InfoPages {
     private static final ResourceLocation AJISSA_SAPLING = new ResourceLocation("dragonminez", "namek_ajissa_sapling");
     private static final List<Supplier<Page>> PAGES = List.of(
             InfoPages::senzuBean, InfoPages::senzuBush, InfoPages::saibamanSeed, InfoPages::bottomlessBag,
-            InfoPages::capsuleCase, InfoPages::mightTreeFruit, InfoPages::ajissaSapling);
+            InfoPages::capsuleCase, InfoPages::healingBottle, InfoPages::mightTreeFruit, InfoPages::ajissaSapling);
 
     record Page(ItemStack stack, List<Component> lines) {
     }
@@ -35,7 +36,7 @@ final class InfoPages {
     }
 
     static List<Page> all() {
-        List<Page> pages = new ArrayList<>();
+        List<Page> pages = new ArrayList<>(BlockPages.all());
         if (!ZeroRegistry.registeredHere()) return pages;
         for (Supplier<Page> page : PAGES) {
             Page p = page.get();
@@ -87,7 +88,15 @@ final class InfoPages {
     private static Page capsuleCase() {
         if (!on(ZeroConfig.SERVER.capsuleCase)) return null;
         return new Page(new ItemStack(ZeroRegistry.CAPSULE_CASE.get()), List.of(
-                text("capsule_case", "Holds DMZ's stat, mastery and empty capsules, a stack in each of its 12 compartments. With DMZ Ultra installed, it holds Ultra's capsules too. Use it to open it, or right-click capsules onto it.")));
+                text("capsule_case", "Holds DMZ's stat, mastery and empty capsules, a stack in each of its 12 compartments. With DMZ Ultra or the Capsule mod installed, it holds their capsules too. Use it to open it, or right-click capsules onto it.")));
+    }
+
+    private static Page healingBottle() {
+        if (!ZeroRegistry.HEALING_BOTTLE.isPresent() || !on(ZeroConfig.SERVER.healingBottles)) return null;
+        return new Page(new ItemStack(ZeroRegistry.HEALING_BOTTLE.get()), List.of(
+                text("healing_bottle", "Right-click Healing Liquid with a glass bottle to fill it. The liquid stays where it is."),
+                text("healing_bottle_drink", "Drinking it restores %s%% of your health, ki and stamina. You can drink one every %s seconds.",
+                        HealingBottle.percent(), ZeroConfig.read(ZeroConfig.SERVER.healingBottleCooldown, 15))));
     }
 
     private static Page mightTreeFruit() {
@@ -117,7 +126,7 @@ final class InfoPages {
         return item == null || item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    private static Component text(String page, String english, Object... args) {
+    static Component text(String page, String english, Object... args) {
         return Component.translatableWithFallback("jei.dmzzero.info." + page, english, args);
     }
 }

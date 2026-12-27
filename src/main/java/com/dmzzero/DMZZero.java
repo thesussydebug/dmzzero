@@ -1,6 +1,7 @@
 package com.dmzzero;
 
 import com.dmzzero.compat.DmzPlus;
+import com.dmzzero.bottle.DispenserFill;
 import com.dmzzero.garden.Compost;
 import com.dmzzero.network.KiBlastChannel;
 import com.dmzzero.network.TwinChannel;
@@ -17,6 +18,7 @@ import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLPaths;
 import org.slf4j.Logger;
@@ -28,6 +30,7 @@ public final class DMZZero {
 
     public DMZZero() {
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::setup);
+        FMLJavaModLoadingContext.get().getModEventBus().addListener(this::loaded);
         ZeroRegistry.register(FMLJavaModLoadingContext.get().getModEventBus());
         ServerSettings.prepare(FMLPaths.CONFIGDIR.get());
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ZeroConfig.SERVER_SPEC, ConfigFiles.SERVER);
@@ -38,6 +41,10 @@ public final class DMZZero {
         GeckoCheck.register();
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.SettingsScreen.register();
         if (FMLEnvironment.dist == Dist.CLIENT) com.dmzzero.client.PerServer.register();
+    }
+
+    private void loaded(FMLLoadCompleteEvent event) {
+        event.enqueueWork(DispenserFill::register);
     }
 
     private void setup(FMLCommonSetupEvent event) {

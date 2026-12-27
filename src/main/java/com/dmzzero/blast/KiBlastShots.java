@@ -41,6 +41,7 @@ public final class KiBlastShots {
         BlastShot shot = WANTED.getOrDefault(player.getUUID(), BlastShot.BALL);
         if (shot == BlastShot.LASER && ZeroConfig.SERVER.kiBlastLaser.get()) return level.addFreshEntity(KiBlastLaser.laser(player, ball));
         if (shot == BlastShot.SPREAD && ZeroConfig.SERVER.kiBlastSpread.get() && ball instanceof KiBlastEntity) return spread(level, player, ball);
+        if (shot == BlastShot.CHAIN && ZeroConfig.SERVER.kiBlastChain.get() && ball instanceof KiBlastEntity) return level.addFreshEntity(new ChainBall(player, ball));
         return level.addFreshEntity(ball);
     }
 
@@ -55,16 +56,20 @@ public final class KiBlastShots {
 
     private static KiBlastEntity beside(Level level, ServerPlayer player, AbstractKiProjectile middle, double roll) {
         KiBlastEntity ball = new KiBlastEntity(level, player);
-        ball.setup(player, middle.getKiDamage(), middle.getSize(), middle.getKiSpeed(), middle.getColor(), middle.getColorBorder(), middle.getColorOutline());
-        ball.setKiType(middle.getKiType());
-        ball.setMaxLife(middle.getMaxLife());
-        ball.setPos(middle.getX(), middle.getY(), middle.getZ());
-        ball.fireHability(ball.getMaxLife());
+        launch(ball, player, middle);
         double angle = random(level, ZeroConfig.SERVER.kiBlastSpreadMin, ZeroConfig.SERVER.kiBlastSpreadMax);
         Vec3 aimed = ball.getDeltaMovement(), turned = ChargeMath.turned(aimed, angle, roll);
         ball.shoot(turned.x, turned.y, turned.z, (float) aimed.length(), 0f);
         pace(ball);
         return ball;
+    }
+
+    static void launch(KiBlastEntity ball, ServerPlayer player, AbstractKiProjectile model) {
+        ball.setup(player, model.getKiDamage(), model.getSize(), model.getKiSpeed(), model.getColor(), model.getColorBorder(), model.getColorOutline());
+        ball.setKiType(model.getKiType());
+        ball.setMaxLife(model.getMaxLife());
+        ball.setPos(model.getX(), model.getY(), model.getZ());
+        ball.fireHability(ball.getMaxLife());
     }
 
     private static void pace(AbstractKiProjectile ball) {

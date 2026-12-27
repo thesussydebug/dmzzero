@@ -1,6 +1,8 @@
 package com.dmzzero.compat.jei;
 
+import com.dmzzero.garden.SenzuMath;
 import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.CommonComponents;
@@ -12,6 +14,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 final class JeiText {
     static final int COLOR = 0x404040;
@@ -23,6 +26,19 @@ final class JeiText {
 
     static Component cost(int tp) {
         return Component.translatableWithFallback("jei.dmzzero.masters.cost", "%s TP", tp);
+    }
+
+    static String number(int amount) {
+        return String.format(Locale.ROOT, "%,d", amount);
+    }
+
+    static Component energy(int amount) {
+        return Component.translatableWithFallback("jei.dmzzero.fuel.energy", "%s Star Energy", number(amount));
+    }
+
+    static Component burns(int ticks) {
+        return Component.translatableWithFallback("jei.dmzzero.fuel.burns", "Burns for %s seconds",
+                SenzuMath.plain((double) ticks / SharedConstants.TICKS_PER_SECOND));
     }
 
     static Component page(int number, int count) {

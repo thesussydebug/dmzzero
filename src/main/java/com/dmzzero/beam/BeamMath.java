@@ -47,6 +47,11 @@ public final class BeamMath {
         return new V(f1 * f2, f3, f * f2);
     }
 
+    public static double gap(V from, V unit, double length, V at) {
+        double along = Math.max(0, Math.min(length, at.sub(from).dot(unit)));
+        return at.sub(from.add(unit.scale(along))).length();
+    }
+
     public static double angleDeg(V a, V b) {
         double dot = Math.max(-1.0, Math.min(1.0, a.dot(b)));
         return Math.toDegrees(Math.acos(dot));

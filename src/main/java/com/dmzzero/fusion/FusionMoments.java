@@ -95,6 +95,11 @@ public final class FusionMoments {
                 FusionRecord.name(status.getFusionName(), leader.getGameProfile().getName(), partnerName), now + 1));
     }
 
+    public static boolean ridesAlong(ServerPlayer player) {
+        return StatsProvider.get(StatsCapability.INSTANCE, player).map(StatsData::getStatus)
+                .map(status -> status.isFused() && !status.isFusionLeader()).orElse(false);
+    }
+
     public static ServerPlayer partnerOf(ServerPlayer player, StatsData data) {
         UUID id = data.getStatus().getFusionPartnerUUID();
         return id == null ? null : find(player.server, id);

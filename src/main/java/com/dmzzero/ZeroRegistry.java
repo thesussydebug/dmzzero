@@ -1,5 +1,6 @@
 package com.dmzzero;
 
+import com.dmzzero.bottle.HealingBottle;
 import com.dmzzero.capsule.CapsuleCaseItem;
 import com.dmzzero.capsule.CapsuleCaseMenu;
 import com.dmzzero.condition.FormCondition;
@@ -58,6 +59,8 @@ public final class ZeroRegistry {
             () -> new BottomlessBagItem(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> CAPSULE_CASE = ITEMS.register("capsule_case",
             () -> new CapsuleCaseItem(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> HEALING_BOTTLE = ITEMS.register("healing_liquid_bottle",
+            () -> new HealingBottle(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<MenuType<CapsuleCaseMenu>> CAPSULE_CASE_MENU = MENUS.register("capsule_case",
             () -> IForgeMenuType.create(CapsuleCaseMenu::onClient));
     private static final RegistryObject<Item> TAB_ICON = ITEMS.register("tab_icon", () -> new Item(new Item.Properties()));
@@ -79,6 +82,7 @@ public final class ZeroRegistry {
                     if (!registeredHere()) return;
                     output.accept(BOTTOMLESS_SENZU_BAG.get());
                     output.accept(CAPSULE_CASE.get());
+                    HEALING_BOTTLE.ifPresent(output::accept);
                     output.accept(SENZU_BUSH_ITEM.get());
                 })
                 .build();

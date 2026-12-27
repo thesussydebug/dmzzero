@@ -2,6 +2,7 @@ package com.dmzzero.lift;
 
 import com.dmzzero.DMZZero;
 import com.dmzzero.ZeroConfig;
+import com.dmzzero.fusion.FusionMoments;
 import com.dmzzero.status.TickCost;
 import com.dragonminez.common.quest.PartyManager;
 import com.dragonminez.common.stats.StatsCapability;
@@ -25,6 +26,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -156,20 +158,27 @@ public final class Lifts {
             }
         }
         for (ServerPlayer carrier : carriers) {
-            if (!(carrier.getFirstPassenger() instanceof ServerPlayer rider)) {
+            List<ServerPlayer> riders = riders(carrier);
+            if (riders.isEmpty()) {
                 CROUCHING.remove(carrier.getUUID());
                 continue;
             }
-            if (down(carrier) || carrier.isSleeping() || Arenas.holds(carrier) || Arenas.holds(rider)) {
-                drop(carrier);
+            if (down(carrier) || carrier.isSleeping() || Arenas.holds(carrier) || riders.stream().anyMatch(Arenas::holds)) {
+                drop(carrier, riders);
                 continue;
             }
             int t = carrier.isShiftKeyDown() && carrier.onGround() ? CROUCHING.getOrDefault(carrier.getUUID(), 0) + 1 : 0;
             CROUCHING.put(carrier.getUUID(), t);
             if (LiftMath.setsDown(carrier.onGround(), t)) {
-                drop(carrier);
+                drop(carrier, riders);
             }
         }
+    }
+
+    public static List<ServerPlayer> riders(ServerPlayer carrier) {
+        if (!carrier.isVehicle()) return List.of();
+        return carrier.getPassengers().stream().filter(e -> e instanceof ServerPlayer rider && !FusionMoments.ridesAlong(rider))
+                .map(e -> (ServerPlayer) e).toList();
     }
 
     public static boolean climbOn(ServerPlayer clicker, ServerPlayer carrier) {
@@ -184,8 +193,8 @@ public final class Lifts {
         return true;
     }
 
-    private static void drop(ServerPlayer carrier) {
-        carrier.ejectPassengers();
+    private static void drop(ServerPlayer carrier, List<ServerPlayer> riders) {
+        riders.forEach(ServerPlayer::stopRiding);
         CarrierView.tell(carrier);
         CROUCHING.remove(carrier.getUUID());
     }

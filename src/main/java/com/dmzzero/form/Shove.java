@@ -3,6 +3,7 @@ package com.dmzzero.form;
 import com.dmzzero.Pvp;
 import com.dmzzero.duel.Duels;
 import com.dragonminez.common.combat.logic.player.TargetHelper;
+import com.dragonminez.common.init.entities.dragon.DragonWishEntity;
 import com.dragonminez.server.events.players.combat.KnockbackHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +17,7 @@ public final class Shove {
     }
 
     public static boolean shovable(ServerPlayer source, LivingEntity e) {
-        if (e == source || !e.isAlive() || e.isSpectator() || e.isRemoved()) return false;
+        if (e == source || !e.isAlive() || e.isSpectator() || e.isRemoved() || e instanceof DragonWishEntity) return false;
         if (e.isPassenger() && e.getVehicle() == source) return false;
         if (e instanceof ServerPlayer p && (Duels.keptApart(source, p) || Duels.countingDown(source, p))) return false;
         TargetHelper.Relation rel = TargetHelper.getRelation(source, e);

@@ -130,32 +130,37 @@ public final class Carries {
         while (it.hasNext()) {
             Map.Entry<UUID, UUID> e = it.next();
             ServerPlayer carrier = lookup.apply(e.getKey());
-            Entity first = carrier == null ? null : carrier.getFirstPassenger();
-            if (first == null || !first.getUUID().equals(e.getValue())) {
+            Entity carried = carrier == null ? null : held(carrier, e.getValue());
+            if (carried == null) {
                 it.remove();
                 CROUCHING.remove(e.getKey());
                 continue;
             }
             if (Lifts.down(carrier) || carrier.isSleeping()) {
                 it.remove();
-                drop(carrier);
+                drop(carrier, carried);
                 continue;
             }
             int t = carrier.isShiftKeyDown() && carrier.onGround() ? CROUCHING.getOrDefault(carrier.getUUID(), 0) + 1 : 0;
             CROUCHING.put(carrier.getUUID(), t);
             if (LiftMath.setsDown(carrier.onGround(), t)) {
                 it.remove();
-                drop(carrier);
+                drop(carrier, carried);
                 setDown++;
             }
         }
     }
 
-    private static void drop(ServerPlayer carrier) {
+    private static Entity held(ServerPlayer carrier, UUID id) {
+        return carrier.getPassengers().stream().filter(e -> e.getUUID().equals(id)).findFirst().orElse(null);
+    }
+
+    private static void drop(ServerPlayer carrier, Entity carried) {
         CROUCHING.remove(carrier.getUUID());
-        Entity carried = carrier.getFirstPassenger();
-        carrier.ejectPassengers();
-        if (carried != null && !(carried instanceof Player)) setDown(carrier, carried);
+        if (carried != null) {
+            carried.stopRiding();
+            setDown(carrier, carried);
+        }
         CarrierView.tell(carrier);
     }
 
@@ -167,7 +172,8 @@ public final class Carries {
     }
 
     public static void release(ServerPlayer carrier) {
-        if (CARRIED.remove(carrier.getUUID()) != null) drop(carrier);
+        UUID id = CARRIED.remove(carrier.getUUID());
+        if (id != null) drop(carrier, held(carrier, id));
     }
 
     @SubscribeEvent

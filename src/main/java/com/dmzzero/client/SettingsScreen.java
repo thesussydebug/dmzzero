@@ -8,6 +8,7 @@ import com.dmzzero.hud.MasteryPlace;
 import com.dmzzero.moon.SummonerGone;
 import com.dmzzero.music.FightTrack;
 import com.dmzzero.settings.ConfigFiles;
+import com.dmzzero.settings.ServerProfile;
 import com.dmzzero.settings.ServerSettings;
 import com.dmzzero.settings.SettingsEdits;
 import com.dmzzero.settings.SettingsText;
@@ -30,6 +31,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraftforge.client.ConfigScreenHandler;
+import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.ModLoadingContext;
 import org.lwjgl.glfw.GLFW;
 
@@ -142,8 +144,12 @@ public final class SettingsScreen extends Screen {
         rebuild();
     }
 
+    private ForgeConfigSpec spec() {
+        return world ? ZeroConfig.SERVER_SPEC : ZeroConfig.CLIENT_SPEC;
+    }
+
     private List<SettingsTree.Item> items() {
-        return SettingsTree.of(world ? ZeroConfig.SERVER_SPEC : ZeroConfig.CLIENT_SPEC);
+        return SettingsTree.of(spec());
     }
 
     private List<SettingsTree.Item> matching() {
@@ -205,6 +211,16 @@ public final class SettingsScreen extends Screen {
 
     private static boolean isChoice(SettingsTree.Item i) {
         return i.type().isEnum();
+    }
+
+    private static boolean isText(SettingsTree.Item i) {
+        return i.type() == String.class;
+    }
+
+    private Object typed(String text, SettingsTree.Item i) {
+        Object value = ServerProfile.value(text.trim(), i.type(), i.min(), i.max());
+        ForgeConfigSpec.ValueSpec rule = spec().getSpec().get(i.path());
+        return value != null && rule.test(value) ? value : null;
     }
 
     private SettingsEdits edits() {
@@ -383,16 +399,9 @@ public final class SettingsScreen extends Screen {
         } else if (isNumber(item)) {
             g.blit(BUTTONS, valLeft() + 3, vy, 142, atOrPast(value, item.min(), -1) ? 10 : 0, 10, 10);
             g.blit(BUTTONS, valRight() - 13, vy, 0, atOrPast(value, item.max(), 1) ? 10 : 0, 10, 10);
-            int bx = valLeft() + 15, bw = valRight() - valLeft() - 30;
-            if (item == typingItem) PanelSkin.FIELD_EDITING.draw(g, bx, y + 3, bw, 14);
-            else {
-                g.fill(bx, y + 3, bx + bw, y + 17, NUMBER_BOX);
-                g.renderOutline(bx, y + 3, bw, 14, NUMBER_EDGE);
-            }
-            if (item != typingItem) {
-                String text = fit(SettingsText.show(value), valRight() - valLeft() - 34);
-                g.drawCenteredString(font, text, cx, y + 6, changed(item) ? CHANGED : WHITE);
-            }
+            renderField(g, item, value, y);
+        } else if (isText(item)) {
+            renderField(g, item, value, y);
         } else if (isChoice(item)) {
             arrow(g, valLeft() + 8, y, 180);
             arrow(g, valRight() - 8, y, 0);
@@ -400,6 +409,17 @@ public final class SettingsScreen extends Screen {
         } else {
             g.drawCenteredString(font, fit(SettingsText.show(value), valRight() - valLeft() - 8), cx, y + 6, MUTED);
         }
+    }
+
+    private void renderField(GuiGraphics g, SettingsTree.Item item, Object value, int y) {
+        int x = valLeft() + 15, w = valRight() - valLeft() - 30;
+        if (item == typingItem) {
+            PanelSkin.FIELD_EDITING.draw(g, x, y + 3, w, 14);
+            return;
+        }
+        g.fill(x, y + 3, x + w, y + 17, NUMBER_BOX);
+        g.renderOutline(x, y + 3, w, 14, NUMBER_EDGE);
+        g.drawCenteredString(font, fit(SettingsText.show(value), w - 4), (valLeft() + valRight()) / 2, y + 6, changed(item) ? CHANGED : WHITE);
     }
 
     private void renderBar(GuiGraphics g, int mx, int my) {
@@ -478,7 +498,7 @@ public final class SettingsScreen extends Screen {
         typing.setBordered(false);
         typing.setMaxLength(24);
         typing.setValue(SettingsText.show(current(item)));
-        typing.setResponder(text -> typing.setTextColor(SettingsText.parse(text, item.type(), item.min(), item.max()) == null ? BAD : WHITE));
+        typing.setResponder(text -> typing.setTextColor(typed(text, item) == null ? BAD : WHITE));
         addRenderableWidget(typing);
         setFocused(typing);
         placeTyping();
@@ -499,7 +519,7 @@ public final class SettingsScreen extends Screen {
 
     private void stopTyping(boolean keep) {
         if (typing == null) return;
-        if (keep) set(typingItem, SettingsText.parse(typing.getValue(), typingItem.type(), typingItem.min(), typingItem.max()));
+        if (keep) set(typingItem, typed(typing.getValue(), typingItem));
         removeWidget(typing);
         typing = null;
         typingItem = null;
@@ -518,7 +538,7 @@ public final class SettingsScreen extends Screen {
         if (rows.get(index) instanceof Header h) toggleSection(h);
         else if (rows.get(index) instanceof Setting s) {
             if (current(s.item()) instanceof Boolean b) set(s.item(), !b);
-            else if (isNumber(s.item())) startTyping(s.item());
+            else if (isNumber(s.item()) || isText(s.item())) startTyping(s.item());
             else if (isChoice(s.item())) nudge(s.item(), 1);
         }
     }
@@ -596,6 +616,8 @@ public final class SettingsScreen extends Screen {
             if (inside(mx, my, valLeft() + 1, y + 3, 14, 14)) hold(item, -1);
             else if (inside(mx, my, valRight() - 15, y + 3, 14, 14)) hold(item, 1);
             else if (mx >= valLeft()) startTyping(item);
+        } else if (isText(item) && mx >= valLeft()) {
+            startTyping(item);
         } else if (isChoice(item) && mx >= valLeft()) {
             hold(item, mx < (valLeft() + valRight()) / 2.0 ? -1 : 1);
         }

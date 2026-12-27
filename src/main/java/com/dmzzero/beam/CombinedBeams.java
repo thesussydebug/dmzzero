@@ -162,12 +162,12 @@ public final class CombinedBeams {
 
     private static void levelTick(TickEvent.LevelTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) return;
+        List<KiWaveEntity> known = WAVES.get(level.dimension());
+        if (known != null) known.removeIf(w -> w.isRemoved() || w.level() != level);
         if (!enabled()) {
             if (!GROUPS.isEmpty()) dissolveAll(level);
             return;
         }
-        List<KiWaveEntity> known = WAVES.get(level.dimension());
-        if (known != null) known.removeIf(w -> w.isRemoved() || w.level() != level);
         if ((known == null || known.isEmpty()) && GROUPS.isEmpty() && FIRED.isEmpty()) return;
         List<KiWaveEntity> firing = new ArrayList<>();
         if (known != null) for (KiWaveEntity w : known) if (w.isFiring() && w.getOwner() instanceof Player) firing.add(w);

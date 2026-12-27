@@ -25,6 +25,7 @@
     { "id": "dmzultra:home_capsule_camping", "required": false },
     { "id": "dmzultra:home_capsule_house", "required": false },
     { "id": "dmzultra:home_capsule_dome", "required": false },
-    { "id": "dmzultra:craft_capsule", "required": false }
+    { "id": "dmzultra:craft_capsule", "required": false },
+    { "id": "capsule:capsule", "required": false }
   ]
 }

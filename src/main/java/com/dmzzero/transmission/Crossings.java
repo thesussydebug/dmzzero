@@ -5,6 +5,7 @@ import com.dmzzero.ZeroConfig;
 import com.dmzzero.lift.Arenas;
 import com.dmzzero.lift.Carries;
 import com.dmzzero.lift.CarryMath;
+import com.dmzzero.lift.Lifts;
 import com.dmzzero.status.TickCost;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -78,7 +79,7 @@ public final class Crossings {
         if (!ZeroConfig.SERVER.liftThroughPortals.get() || !carrier.isVehicle()) return;
         Entity mob = carrier.getPassengers().stream().filter(Carries::heldByPlayer).findFirst().orElse(null);
         List<UUID> riders = Shoulders.moving(carrier) ? List.of()
-                : carrier.getPassengers().stream().filter(e -> e instanceof ServerPlayer).map(Entity::getUUID).toList();
+                : Lifts.riders(carrier).stream().map(Entity::getUUID).toList();
         if (mob == null && riders.isEmpty()) return;
         TRIPS.put(carrier.getUUID(), new Trip(carrier.level().dimension(), mob == null ? null : mob.getUUID(),
                 mob == null ? null : mob.getDisplayName(), riders, NOT_YET));
